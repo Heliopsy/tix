@@ -69,7 +69,7 @@ func (l *Local) createTask(ctx context.Context, in core.CreateTaskInput) (*core.
 
 		parentID := ""
 		if in.ParentRef != "" {
-			parent, err := taskByRef(ctx, m.tx, in.ParentRef)
+			parent, err := liveTaskByRef(ctx, m.tx, in.ParentRef)
 			if err != nil {
 				return core.OnField(err, "parent")
 			}
@@ -121,11 +121,19 @@ func (l *Local) createTask(ctx context.Context, in core.CreateTaskInput) (*core.
 				return core.OnField(err, "tags")
 			}
 		}
+		linked := map[string]bool{}
 		for _, ref := range in.DependsOn {
-			dep, err := taskByRef(ctx, m.tx, ref)
+			dep, err := liveTaskByRef(ctx, m.tx, ref)
 			if err != nil {
 				return core.OnField(err, "depends_on")
 			}
+			if err := l.authorizeTask(ctx, authz.ActionTaskUpdate, dep); err != nil {
+				return core.OnField(err, "depends_on")
+			}
+			if linked[dep.ID] {
+				continue
+			}
+			linked[dep.ID] = true
 			if err := linkDependency(ctx, m.tx, task, dep); err != nil {
 				return core.OnField(err, "depends_on")
 			}
@@ -797,7 +805,7 @@ func (l *Local) DeleteTask(ctx context.Context, ref core.TaskRef, in core.Delete
 			}
 		}
 		if len(subtree) > 1 && !in.Cascade {
-			return core.Precondition("task %q has %d descendant task(s); pass cascade or delete them first",
+			return core.Precondition("task %q has %d subtask(s); delete them first, or delete it together with its subtasks (cascade)",
 				task.Ref, len(subtree)-1).WithDetail("descendants", len(subtree)-1)
 		}
 		for i := range subtree {
@@ -982,6 +990,18 @@ func taskByRef(ctx context.Context, tx store.Tx, ref string) (*core.Task, error)
 	return tx.GetTask(ctx, parsed)
 }
 
+// liveTaskByRef resolves a reference to a task that has not been soft deleted.
+func liveTaskByRef(ctx context.Context, tx store.Tx, ref string) (*core.Task, error) {
+	task, err := taskByRef(ctx, tx, ref)
+	if err != nil {
+		return nil, err
+	}
+	if task.Deleted() {
+		return nil, core.NotFound("task %q", strings.TrimSpace(ref))
+	}
+	return task, nil
+}
+
 // liveTask loads a task that has not been soft deleted.
 func liveTask(ctx context.Context, tx store.Tx, ref core.TaskRef) (*core.Task, error) {
 	task, err := tx.GetTask(ctx, ref)
@@ -1068,6 +1088,12 @@ func resolveParent(ctx context.Context, tx store.Tx, task *core.Task, ref string
 	if err != nil {
 		return "", err
 	}
+	if parent.ID == task.ParentID {
+		return parent.ID, nil
+	}
+	if parent.Deleted() {
+		return "", core.NotFound("task %q", strings.TrimSpace(ref))
+	}
 	if parent.ID == task.ID {
 		return "", core.Invalid("a task cannot be its own parent")
 	}
@@ -1078,7 +1104,7 @@ func resolveParent(ctx context.Context, tx store.Tx, task *core.Task, ref string
 			return "", err
 		}
 		if next.ID == task.ID {
-			return "", core.Invalid("task %q is already an ancestor of %q", task.Ref, parent.Ref)
+			return "", core.Invalid("task %q cannot go under %q, which already sits under it", task.Ref, parent.Ref)
 		}
 		if seen[next.ID] {
 			return "", core.Invalid("task %q sits under a parent cycle; repair it before reparenting", parent.Ref)
