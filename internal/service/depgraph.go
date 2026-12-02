@@ -127,11 +127,7 @@ func (w *depWalk) visit(ctx context.Context, id string, side int) error {
 		return nil
 	}
 	task, err := w.tx.GetTask(ctx, core.TaskRef{ID: id})
-	switch {
-	case err == nil:
-	case core.IsKind(err, core.KindNotFound):
-		task = nil
-	default:
+	if err := ignoreNotFound(err); err != nil {
 		return err
 	}
 	if task == nil || task.Deleted() || w.l.authorizeTask(ctx, authz.ActionTaskRead, task) != nil {
@@ -140,6 +136,15 @@ func (w *depWalk) visit(ctx context.Context, id string, side int) error {
 	}
 	w.take(task, side)
 	return nil
+}
+
+// ignoreNotFound drops a not found error, which for the walk means a task
+// that went away between reading an edge and reading its far end.
+func ignoreNotFound(err error) error {
+	if core.IsKind(err, core.KindNotFound) {
+		return nil
+	}
+	return err
 }
 
 func (w *depWalk) dependencies(ctx context.Context, id string) ([]core.Dependency, error) {
