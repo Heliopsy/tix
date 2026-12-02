@@ -57,6 +57,7 @@ func (h *handler) taskRoutes() []route {
 		post(RouteTaskReclaim, h.reclaimTask, "ForceReclaim"),
 		post(RouteTaskDeps, h.addDependency, "AddDependency"),
 		post(RouteTaskDepDel, h.removeDependency, "RemoveDependency"),
+		get(RouteTaskDepGraph, "depgraph.html", h.showDependencyGraph, "GetTask", "DependencyGraph"),
 		post(RouteTaskTags, h.addTag, "AddTag"),
 		post(RouteTaskTagDel, h.removeTag, "RemoveTag"),
 		get(RouteTaskCopy, "taskcopy.html", h.showCopyTask, "GetTask", "ListProjects"),

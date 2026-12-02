@@ -208,6 +208,7 @@ const (
 	RouteTaskReclaim     = "/tasks/{ref}/reclaim"
 	RouteTaskDeps        = "/tasks/{ref}/deps"
 	RouteTaskDepDel      = "/tasks/{ref}/deps/remove"
+	RouteTaskDepGraph    = "/tasks/{ref}/deps/graph"
 	RouteTaskTags        = "/tasks/{ref}/tags"
 	RouteTaskTagDel      = "/tasks/{ref}/tags/remove"
 	RouteTaskStar        = "/tasks/{ref}/star"

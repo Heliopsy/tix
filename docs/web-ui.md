@@ -1135,6 +1135,22 @@ under them was placeholdered `infra-2`, so the screen disagreed with itself abou
 task. A dependency this reader may not read keeps its shortened identifier and gains no link, so a
 dependency they cannot open is still visible as one rather than missing from the list.
 
+### The dependency graph
+
+The **Graph** button beside the Dependencies heading opens `/tasks/REF/deps/graph`, which draws every
+task this one waits on and every task that waits on it, each followed through every step. What the task
+waits on sits in columns to its left, what waits on it to its right, and the task itself in the middle,
+highlighted. A task sits in the column of the longest chain between it and the middle, so every arrow runs
+left to right, from a task to the one waiting on it. Each box shows the reference, the start of the title
+and the status, is outlined in its state's colour (dashed once its state is terminal), and links to the
+task; Tab walks the boxes. The button is there even when the task waits on nothing, since something may
+still wait on it.
+
+Under the drawing every edge is listed as text, "INFRA-3 waits on INFRA-1", which is also what a screen
+reader reads. On a phone only the drawing scrolls sideways. Tasks you cannot read and deleted tasks are
+left out, and the graph does not reach past them. A graph stops at 200 tasks, the nearest first, and says
+so. The same graph is `tix dep graph REF` and `GET /v1/tasks/REF/deps/graph`.
+
 ### Reacting to a comment
 
 Under each comment sit its reactions: one chip per emoji with how many people left it. A chip you left is

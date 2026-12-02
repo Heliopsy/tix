@@ -862,6 +862,7 @@ minutes needs no progress comments; its closing `--comment` is enough.
 ```sh
 tix dep add default-3 default-2     # default-3 waits for default-2 to finish
 tix dep ls default-3
+tix dep graph default-3 -o json   # everything it waits on and everything waiting on it
 tix dep rm default-3 default-2
 ```
 
