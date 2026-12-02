@@ -445,7 +445,7 @@ func (h *handler) attachRelations(r *http.Request, ref core.TaskRef, data *taskV
 	if err != nil {
 		return err
 	}
-	data.Dependencies = h.namedDependencies(r, deps)
+	data.Dependencies = namedDependencies(deps)
 	if data.Comments, err = h.svc.ListComments(r.Context(), ref); err != nil {
 		return err
 	}
@@ -457,18 +457,13 @@ func (h *handler) attachRelations(r *http.Request, ref core.TaskRef, data *taskV
 	return nil
 }
 
-// namedDependencies resolves each dependency to the reference and title a
-// reader recognises. One lookup per dependency, not per row of any listing: a
-// task waits on a handful of others, and the alternative is showing a ULID.
-// A task the reader may not read keeps its identifier and gains no link.
-func (h *handler) namedDependencies(r *http.Request, deps []core.Dependency) []depRow {
+// namedDependencies turns each dependency into the reference and title a
+// reader recognises, which ListDependencies fills in. A row the service could
+// not name keeps its identifier and gains no link.
+func namedDependencies(deps []core.Dependency) []depRow {
 	out := make([]depRow, 0, len(deps))
 	for _, d := range deps {
-		row := depRow{ID: d.DependsOn}
-		if task, err := h.svc.GetTask(r.Context(), core.TaskRef{ID: d.DependsOn}); err == nil && task != nil {
-			row.Ref, row.Title, row.Status = task.Ref, task.Title, task.Status
-		}
-		out = append(out, row)
+		out = append(out, depRow{ID: d.DependsOn, Ref: d.DependsOnRef, Title: d.DependsOnTitle, Status: d.DependsOnStatus})
 	}
 	return out
 }

@@ -837,7 +837,11 @@ func refLines(tasks []core.Task) []string {
 func dependencyLines(deps []core.Dependency) []string {
 	out := make([]string, 0, len(deps))
 	for _, d := range deps {
-		out = append(out, "  depends on "+d.DependsOn)
+		if d.DependsOnRef == "" {
+			out = append(out, "  depends on "+d.DependsOn)
+			continue
+		}
+		out = append(out, "  depends on "+output.ShowRef(d.DependsOnRef)+" ["+d.DependsOnStatus+"] "+d.DependsOnTitle)
 	}
 	return out
 }
