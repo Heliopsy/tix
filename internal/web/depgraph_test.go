@@ -95,7 +95,7 @@ func TestTheGraphDrawsBothSidesAndListsTheEdges(t *testing.T) {
 			t.Errorf("%s is not coloured by its state category: %q", ref, n.Class)
 		}
 	}
-	if !(nodes[up].X < nodes[mid].X && nodes[mid].X < nodes[down].X) {
+	if nodes[up].X >= nodes[mid].X || nodes[mid].X >= nodes[down].X {
 		t.Errorf("columns = %d, %d, %d, want what it waits on left of it and what waits on it right",
 			nodes[up].X, nodes[mid].X, nodes[down].X)
 	}

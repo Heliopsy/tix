@@ -128,13 +128,13 @@ func (w *depWalk) visit(ctx context.Context, id string, side int) error {
 	}
 	task, err := w.tx.GetTask(ctx, core.TaskRef{ID: id})
 	switch {
+	case err == nil:
 	case core.IsKind(err, core.KindNotFound):
-		w.refused[id] = true
-		return nil
-	case err != nil:
+		task = nil
+	default:
 		return err
 	}
-	if task.Deleted() || w.l.authorizeTask(ctx, authz.ActionTaskRead, task) != nil {
+	if task == nil || task.Deleted() || w.l.authorizeTask(ctx, authz.ActionTaskRead, task) != nil {
 		w.refused[id] = true
 		return nil
 	}
