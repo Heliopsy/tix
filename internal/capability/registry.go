@@ -83,6 +83,7 @@ const (
 	tplWorkflow  = "workflow.html"
 	tplTasks     = "tasks.html"
 	tplTask      = "task.html"
+	tplDepGraph  = "depgraph.html"
 	tplActors    = "actors.html"
 	tplActor     = "actor.html"
 	tplActivity  = "activity.html"
@@ -657,6 +658,15 @@ var registry = []Operation{
 		HTTP:  apiGet(wire.RouteTaskDeps),
 		Web:   webGet(web.RouteTask, tplTask),
 		TUI:   "detail",
+	},
+	{
+		Name: "dependency.graph", Method: "DependencyGraph",
+		Scope: core.ScopeTaskRead,
+		CLI:   "tix dep graph",
+		HTTP:  apiGet(wire.RouteTaskDepGraph),
+		Web:   webGet(web.RouteTaskDepGraph, tplDepGraph),
+		Exempt: []Exemption{off(SurfaceTUI, "the detail pane lists what a task waits on in text, and a terminal "+
+			"cell grid has no room for a layered drawing; tix dep graph prints the same graph as a tree")},
 	},
 	{
 		Name: "tag.add", Method: "AddTag", Contract: Contract{Body: httpapi.TagRequest{}},

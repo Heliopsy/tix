@@ -294,6 +294,12 @@ type TaskService interface {
 	// ListDependencies lists the tasks a task waits for, leaving out edges to
 	// tasks the caller cannot read.
 	ListDependencies(ctx context.Context, ref TaskRef) ([]Dependency, error)
+	// DependencyGraph returns the dependency graph around a task: what it
+	// waits on and what waits on it, both followed transitively, as tasks and
+	// the edges between them. Tasks the caller cannot read and deleted tasks
+	// are left out, and the walk does not pass through them. A graph larger
+	// than MaxDependencyGraphNodes is cut there and reported truncated.
+	DependencyGraph(ctx context.Context, ref TaskRef) (*DependencyGraph, error)
 
 	// AddTag puts a tag on a task, creating the tag in the tenant when it is new.
 	// Tagging a task that already carries the tag changes nothing.

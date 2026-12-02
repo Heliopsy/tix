@@ -117,6 +117,11 @@ func (c *Client) ListDependencies(ctx context.Context, ref core.TaskRef) ([]core
 	return listAll[core.Dependency](ctx, c, taskPath(wire.RouteTaskDeps, ref), nil)
 }
 
+// DependencyGraph returns the dependency graph around a task.
+func (c *Client) DependencyGraph(ctx context.Context, ref core.TaskRef) (*core.DependencyGraph, error) {
+	return call[core.DependencyGraph](ctx, c, http.MethodGet, taskPath(wire.RouteTaskDepGraph, ref), nil, nil)
+}
+
 // AddTag attaches a tag to a task.
 func (c *Client) AddTag(ctx context.Context, ref core.TaskRef, tag string) error {
 	body := struct {

@@ -10137,6 +10137,57 @@ paths:
       summary: AddDependency records that a task waits for another task
       tags:
         - dependency
+  /api/v1/tasks/{ref}/deps/graph:
+    get:
+      description: |-
+        DependencyGraph returns the dependency graph around a task: what it waits on and what waits on it, both followed transitively, as tasks and the edges between them. Tasks the caller cannot read and deleted tasks are left out, and the walk does not pass through them. A graph larger than MaxDependencyGraphNodes is cut there and reported truncated.
+
+        Command line: `tix dep graph`.
+      operationId: dependency.graph
+      parameters:
+        - description: 'Task reference: the project key and number, such as INFRA-42,
+            with the key not case sensitive, or the task''s ID.'
+          in: path
+          name: ref
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DependencyGraph'
+          description: 'DependencyGraph is the dependency graph around one task: every
+            task it waits on, transitively, and every task that waits on it, transitively.'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - task:read
+        - session:
+            - task:read
+      summary: 'DependencyGraph returns the dependency graph around a task: what it
+        waits on and what waits on it, both followed transitively, as tasks and the
+        edges between them'
+      tags:
+        - dependency
   /api/v1/tasks/{ref}/deps/{dep}:
     delete:
       description: |-
@@ -16175,6 +16226,72 @@ components:
           type: string
         tenant_id:
           description: TenantID is the tenant that owns both tasks.
+          type: string
+      type: object
+    DependencyEdge:
+      description: DependencyEdge is one dependency between two tasks of a graph.
+      properties:
+        depends_on:
+          description: DependsOn is the reference of the task it waits on.
+          type: string
+        task:
+          description: Task is the reference of the task that waits.
+          type: string
+      type: object
+    DependencyGraph:
+      description: 'DependencyGraph is the dependency graph around one task: every
+        task it waits on, transitively, and every task that waits on it, transitively.'
+      properties:
+        edges:
+          description: Edges are the dependencies between drawn tasks, ordered by
+            the waiting task and then by the task waited on.
+          items:
+            $ref: '#/components/schemas/DependencyEdge'
+          type:
+            - array
+            - "null"
+        nodes:
+          description: Nodes are the tasks drawn, ordered by layer and then by reference.
+          items:
+            $ref: '#/components/schemas/DependencyNode'
+          type:
+            - array
+            - "null"
+        root:
+          description: Root is the reference of the task the graph was asked about.
+          type: string
+        truncated:
+          description: Truncated reports that the walk stopped at MaxDependencyGraphNodes
+            and more tasks are connected than were drawn.
+          type: boolean
+      type: object
+    DependencyNode:
+      description: DependencyNode is one task of a dependency graph.
+      properties:
+        blocked:
+          description: Blocked reports that the task waits on at least one unfinished
+            task.
+          type: boolean
+        category:
+          $ref: '#/components/schemas/StateCategory'
+          description: Category is the category of that state in the task's own workflow.
+        finished:
+          description: Finished reports that the state is terminal, so the task no
+            longer holds up anything that waits on it.
+          type: boolean
+        layer:
+          description: 'Layer places the task relative to the root: negative for what
+            the root waits on, the longest chain of dependencies away; zero for the
+            root; positive for what waits on the root.'
+          type: integer
+        ref:
+          description: Ref is the task's reference.
+          type: string
+        status:
+          description: Status is the key of the task's state.
+          type: string
+        title:
+          description: Title is the task's title.
           type: string
       type: object
     DependencyRequest:

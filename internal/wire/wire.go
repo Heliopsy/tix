@@ -147,6 +147,7 @@ const (
 	RouteTaskTree       = APIPrefix + "/tasks/{ref}/tree"
 	RouteTaskDeps       = APIPrefix + "/tasks/{ref}/deps"
 	RouteTaskDep        = APIPrefix + "/tasks/{ref}/deps/{dep}"
+	RouteTaskDepGraph   = APIPrefix + "/tasks/{ref}/deps/graph"
 	RouteTaskLabels     = APIPrefix + "/tasks/{ref}/tags"
 	RouteTaskLabel      = APIPrefix + "/tasks/{ref}/tags/{name}"
 	RouteTaskStar       = APIPrefix + "/tasks/{ref}/star"

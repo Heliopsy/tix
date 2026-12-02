@@ -151,7 +151,7 @@ the routes the server registers. The areas are the first segment of each operati
 | comment | `PATCH /comments/{id}`, `DELETE /comments/{id}`, `PUT /comments/{id}/reactions/{emoji}`, `DELETE /comments/{id}/reactions/{emoji}`, `GET /tasks/{ref}/comments`, `POST /tasks/{ref}/comments` |
 | connection | `GET /connections`, `DELETE /connections/{id}` |
 | dav | `GET /dav`, `GET /dav/passwords`, `POST /dav/passwords`, `DELETE /dav/passwords/{id}` |
-| dependency | `GET /tasks/{ref}/deps`, `POST /tasks/{ref}/deps`, `DELETE /tasks/{ref}/deps/{dep}` |
+| dependency | `GET /tasks/{ref}/deps`, `POST /tasks/{ref}/deps`, `GET /tasks/{ref}/deps/graph`, `DELETE /tasks/{ref}/deps/{dep}` |
 | domain | `GET /domains`, `POST /domains`, `GET /domains/{hostname}`, `PATCH /domains/{hostname}`, `DELETE /domains/{hostname}` |
 | event | `GET /events`, `GET /events/poll` |
 | field | `GET /projects/{ref}/fields`, `PUT /projects/{ref}/fields`, `DELETE /projects/{ref}/fields/{key}` |

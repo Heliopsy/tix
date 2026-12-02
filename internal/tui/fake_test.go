@@ -593,6 +593,9 @@ func (f *fakeService) ListDependencies(context.Context, core.TaskRef) ([]core.De
 	defer f.mu.Unlock()
 	return f.dependencies, nil
 }
+func (f *fakeService) DependencyGraph(context.Context, core.TaskRef) (*core.DependencyGraph, error) {
+	return &core.DependencyGraph{}, nil
+}
 func (f *fakeService) AddTag(_ context.Context, _ core.TaskRef, tag string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
