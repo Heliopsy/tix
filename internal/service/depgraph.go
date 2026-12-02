@@ -130,7 +130,7 @@ func (w *depWalk) visit(ctx context.Context, id string, side int) error {
 	if err := ignoreNotFound(err); err != nil {
 		return err
 	}
-	if task == nil || task.Deleted() || w.l.authorizeTask(ctx, authz.ActionTaskRead, task) != nil {
+	if task == nil || task.Deleted() || !w.readable(ctx, task) {
 		w.refused[id] = true
 		return nil
 	}
@@ -145,6 +145,11 @@ func ignoreNotFound(err error) error {
 		return nil
 	}
 	return err
+}
+
+// readable reports whether the caller may read a task the walk reached.
+func (w *depWalk) readable(ctx context.Context, task *core.Task) bool {
+	return w.l.authorizeTask(ctx, authz.ActionTaskRead, task) == nil
 }
 
 func (w *depWalk) dependencies(ctx context.Context, id string) ([]core.Dependency, error) {
