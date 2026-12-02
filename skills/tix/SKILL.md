@@ -868,7 +868,11 @@ tix dep rm default-3 default-2
 A dependency is released when the task it points at reaches a **terminal**
 state: `done` or `cancelled` in the built-in workflow, not merely "moved on".
 `dep add` fails exit `2` on a self-edge or a cycle (`invalid`, not
-`precondition_failed`).
+`precondition_failed`); the cycle error spells out the existing chain, such as
+`default-3 -> default-2 -> default-1`. Adding an edge that already exists
+fails exit `4` (`conflict`). `dep ls -o json` carries `depends_on_ref`,
+`depends_on_title`, `depends_on_status` and `depends_on_open` beside the IDs.
+A task that is itself finished or deleted never counts as blocked.
 
 `dep add` needs `task:write` (not just `task:claim`/`task:transition`) and
 checks authority over *both* ends of the edge: a project-scoped token can only
