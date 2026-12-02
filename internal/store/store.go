@@ -222,6 +222,9 @@ type TaskTx interface {
 	AddDependency(ctx context.Context, d *core.Dependency) error
 	RemoveDependency(ctx context.Context, taskID, dependsOn string) error
 	ListDependencies(ctx context.Context, taskID string) ([]core.Dependency, error)
+	// ListDependents returns the edges arriving at a task, the tasks that wait
+	// on it, ordered by the waiting task and capped at limit.
+	ListDependents(ctx context.Context, taskID string, limit int) ([]core.Dependency, error)
 	// DependencyPathExists reports whether following dependencies from one task
 	// reaches another, which is how a cycle is detected before it is created.
 	DependencyPathExists(ctx context.Context, from, to string) (bool, error)

@@ -4,6 +4,7 @@ package postgres
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/heliopsy/tix/internal/core"
@@ -148,5 +149,77 @@ func TestBlockedFilterFollowsDependencies(t *testing.T) {
 		return nil
 	}); err != nil {
 		t.Fatalf("completing the dependency: %v", err)
+	}
+}
+
+func TestListDependentsReadsEdgesArrivingAtATask(t *testing.T) {
+	ctx := context.Background()
+	s, clk := newStore(t)
+	f := seed(t, s, clk, "acme")
+	other := seed(t, s, clk, "other")
+	target := f.newTask(t, "target", core.PriorityNormal)
+	c := f.newTask(t, "c", core.PriorityNormal)
+	a := f.newTask(t, "a", core.PriorityNormal)
+	b := f.newTask(t, "b", core.PriorityNormal)
+	upstream := f.newTask(t, "upstream", core.PriorityNormal)
+
+	if err := s.Update(ctx, f.scope, func(tx store.Tx) error {
+		for _, waiting := range []core.Task{c, a, b} {
+			if err := tx.AddDependency(ctx, &core.Dependency{TaskID: waiting.ID, DependsOn: target.ID}); err != nil {
+				return err
+			}
+		}
+		return tx.AddDependency(ctx, &core.Dependency{TaskID: target.ID, DependsOn: upstream.ID})
+	}); err != nil {
+		t.Fatalf("adding dependencies: %v", err)
+	}
+
+	want := []string{c.ID, a.ID, b.ID}
+	slices.Sort(want)
+	if err := s.View(ctx, f.scope, func(tx store.Tx) error {
+		all, err := tx.ListDependents(ctx, target.ID, 10)
+		if err != nil {
+			return err
+		}
+		var got []string
+		for _, d := range all {
+			if d.DependsOn != target.ID || d.TenantID != f.scope.TenantID || d.CreatedAt.IsZero() {
+				t.Errorf("edge = %+v, want one arriving at the target in this tenant", d)
+			}
+			got = append(got, d.TaskID)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("dependents = %v, want %v in order", got, want)
+		}
+		capped, err := tx.ListDependents(ctx, target.ID, 2)
+		if err != nil {
+			return err
+		}
+		if len(capped) != 2 || capped[0].TaskID != want[0] || capped[1].TaskID != want[1] {
+			t.Errorf("capped dependents = %+v, want the first two", capped)
+		}
+		none, err := tx.ListDependents(ctx, c.ID, 10)
+		if err != nil {
+			return err
+		}
+		if len(none) != 0 {
+			t.Errorf("dependents of a task nothing waits on = %+v", none)
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("listing dependents: %v", err)
+	}
+
+	if err := s.View(ctx, other.scope, func(tx store.Tx) error {
+		leaked, err := tx.ListDependents(ctx, target.ID, 10)
+		if err != nil {
+			return err
+		}
+		if len(leaked) != 0 {
+			t.Errorf("another tenant read %d edges", len(leaked))
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("listing from another tenant: %v", err)
 	}
 }

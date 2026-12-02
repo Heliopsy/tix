@@ -70,6 +70,35 @@ func (t *tx) ListDependencies(ctx context.Context, taskID string) ([]core.Depend
 	return out, mapRowsErr(rows, "listing dependencies")
 }
 
+// ListDependents returns the edges arriving at a task, ordered by the
+// waiting task and capped at limit.
+func (t *tx) ListDependents(ctx context.Context, taskID string, limit int) ([]core.Dependency, error) {
+	b := t.builder("task_deps").
+		Select("tenant_id", "task_id", "depends_on", "created_at").
+		Where("depends_on = ?", taskID).
+		OrderBy("task_id", core.Ascending).
+		Limit(limit)
+	rows, err := t.query(ctx, b, "listing dependents")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	out := []core.Dependency{}
+	for rows.Next() {
+		var (
+			d       core.Dependency
+			created sql.NullTime
+		)
+		if err := rows.Scan(&d.TenantID, &d.TaskID, &d.DependsOn, &created); err != nil {
+			return nil, mapErr(err, "scanning dependent")
+		}
+		d.CreatedAt = scanTime(created)
+		out = append(out, d)
+	}
+	return out, mapRowsErr(rows, "listing dependents")
+}
+
 // DependencyPathExists reports whether dependencies lead from one task to another.
 func (t *tx) DependencyPathExists(ctx context.Context, from, to string) (bool, error) {
 	q, args, err := sqlb.DependencyPathQuery(dialect, t.scope, from, to)
