@@ -187,6 +187,10 @@ func (t *tableFormatter) Format(w io.Writer, data any) error {
 		return renderRows(w, p, savedFilterHeader, []core.SavedFilter{v}, savedFilterRow)
 	case *core.SavedFilter:
 		return renderRows(w, p, savedFilterHeader, []core.SavedFilter{*v}, savedFilterRow)
+	case *core.DependencyGraph:
+		return renderDependencyGraph(w, p, v)
+	case core.DependencyGraph:
+		return renderDependencyGraph(w, p, &v)
 	case *core.SyncResult:
 		return renderSyncResult(w, p, v)
 	case core.SyncResult:

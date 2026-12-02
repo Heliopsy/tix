@@ -64,6 +64,7 @@ func (rt *Router) registerTaskRoutes() {
 	rt.mux.HandleFunc("GET "+wire.RouteTaskDeps, rt.handleListDependencies)
 	rt.mux.HandleFunc("POST "+wire.RouteTaskDeps, rt.handleAddDependency)
 	rt.mux.HandleFunc("DELETE "+wire.RouteTaskDep, rt.handleRemoveDependency)
+	rt.mux.HandleFunc("GET "+wire.RouteTaskDepGraph, rt.handleDependencyGraph)
 
 	rt.mux.HandleFunc("GET "+wire.RouteTaskLabels, rt.handleTaskLabels)
 	rt.mux.HandleFunc("POST "+wire.RouteTaskLabels, rt.handleAddLabel)
@@ -649,6 +650,21 @@ func (rt *Router) handleListDependencies(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	writeList(w, r, deps, "")
+}
+
+// handleDependencyGraph returns the dependency graph around a task.
+func (rt *Router) handleDependencyGraph(w http.ResponseWriter, r *http.Request) {
+	ref, err := taskRef(r)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	g, err := rt.cfg.Service.DependencyGraph(r.Context(), ref)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, g)
 }
 
 // handleAddDependency makes a task wait for another.

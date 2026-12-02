@@ -18,7 +18,7 @@ func newDepCmd(g *globals) *cobra.Command {
 		Args:    noArgs,
 		RunE:    helpRunner,
 	}
-	cmd.AddCommand(depAddCmd(g), depRmCmd(g), depLsCmd(g))
+	cmd.AddCommand(depAddCmd(g), depRmCmd(g), depLsCmd(g), depGraphCmd(g))
 	return cmd
 }
 
@@ -105,6 +105,35 @@ func depLsCmd(g *globals) *cobra.Command {
 				return err
 			}
 			return g.render(cmd, deps)
+		},
+		ValidArgsFunction: g.completeTaskRefs,
+	}
+}
+
+func depGraphCmd(g *globals) *cobra.Command {
+	return &cobra.Command{
+		Use:   "graph REF",
+		Short: "Show every task a task waits on and every task waiting on it",
+		Long: "Show the dependency graph around a task: what it waits on and what waits on it, both followed " +
+			"through every step. The table lists one task per row by layer, negative for what the task waits " +
+			"on and positive for what waits on it. Tasks you cannot read are left out.\n\n" +
+			"Exit codes: 3 unknown reference, 5 permission denied.",
+		Example: "  tix dep graph default-2\n  tix dep graph default-2 -o json",
+		Args:    exactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ref, err := parseRef(args[0])
+			if err != nil {
+				return err
+			}
+			conn, ctx, err := g.dial(cmd)
+			if err != nil {
+				return err
+			}
+			graph, err := conn.Service.DependencyGraph(ctx, ref)
+			if err != nil {
+				return err
+			}
+			return g.render(cmd, graph)
 		},
 		ValidArgsFunction: g.completeTaskRefs,
 	}
