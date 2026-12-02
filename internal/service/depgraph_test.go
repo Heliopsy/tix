@@ -103,6 +103,16 @@ func TestDependencyGraphShapes(t *testing.T) {
 			nodes: []string{"a@0", "b@-2", "c@-1", "d@-3"}, want: []string{"a>b", "a>c", "b>d", "c>b"},
 		},
 		{
+			name: "a direct edge does not pull a task nearer", titles: []string{"x", "y", "r"},
+			edges: []string{"r>x", "r>y", "y>x"}, root: "r",
+			nodes: []string{"r@0", "x@-2", "y@-1"}, want: []string{"r>x", "r>y", "y>x"},
+		},
+		{
+			name: "the same downstream", titles: []string{"x", "y", "r"},
+			edges: []string{"x>r", "y>r", "x>y"}, root: "r",
+			nodes: []string{"r@0", "x@2", "y@1"}, want: []string{"x>r", "x>y", "y>r"},
+		},
+		{
 			name: "an edge the walk did not follow", titles: []string{"up", "root", "down"},
 			edges: []string{"root>up", "down>root", "down>up"}, root: "root",
 			nodes: []string{"down@1", "root@0", "up@-1"}, want: []string{"down>root", "down>up", "root>up"},
