@@ -280,7 +280,7 @@ update and skip with the reason for each skip.
 ```console
 $ tix task rm default-1 -o json
 [{"ref":"default-1","status":"failed","code":"precondition_failed",
-  "error":"task \"default-1\" has 1 descendant task(s); pass cascade or delete them first"}]
+  "error":"task \"default-1\" has 1 subtask(s); delete them first, or delete it together with its subtasks (cascade)"}]
 ```
 
 The process exit code reflects the failure, and the per-record `status` and `code` say which reference failed and

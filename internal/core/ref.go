@@ -54,7 +54,7 @@ func ParseTaskRef(s string) (TaskRef, error) {
 	}
 
 	if !validID(s) {
-		return TaskRef{}, Invalid("task reference %q is not a valid identifier or project reference", s)
+		return TaskRef{}, Invalid("task reference %q is neither a task ID nor a project key and number such as infra-2", s)
 	}
 	return TaskRef{ID: s}, nil
 }
