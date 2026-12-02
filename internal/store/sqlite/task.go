@@ -575,10 +575,12 @@ func taggedWithAny(tags []string) (string, []any) {
 		" WHERE tl.tenant_id = tasks.tenant_id AND tl.task_id = tasks.id AND l.name IN (" + marks + "))", args
 }
 
-// blockingSubquery matches a task with at least one unfinished dependency.
+// blockingSubquery matches an unfinished task with at least one unfinished
+// dependency. A finished or deleted task waits on nothing.
 const blockingSubquery = `(SELECT 1 FROM task_deps d JOIN tasks dep
    ON dep.id = d.depends_on AND dep.tenant_id = d.tenant_id
  WHERE d.tenant_id = tasks.tenant_id AND d.task_id = tasks.id
+   AND tasks.deleted_at IS NULL AND tasks.completed_at IS NULL
    AND dep.deleted_at IS NULL AND dep.completed_at IS NULL)`
 
 func validFieldKey(s string) bool {
@@ -644,7 +646,7 @@ func (t *tx) fillTaskRelations(ctx context.Context, tasks []core.Task) error {
 		OrderBy("dep.seq", core.Ascending)
 	blocked.WhereIn("task_deps.task_id", ids)
 	return t.eachPair(ctx, blocked, "loading blocked tasks", func(taskID, ref string) {
-		if task := index[taskID]; task != nil {
+		if task := index[taskID]; task != nil && task.CompletedAt == nil && !task.Deleted() {
 			task.Blocked = true
 			task.WaitingOn = append(task.WaitingOn, ref)
 		}
