@@ -16153,6 +16153,23 @@ components:
           description: DependsOn is the ID of the task waited for, which must reach
             a terminal state.
           type: string
+        depends_on_open:
+          description: DependsOnOpen is true while the task waited for has neither
+            finished nor been deleted, so the edge still holds the waiting task back.
+          type: boolean
+        depends_on_ref:
+          description: DependsOnRef is the human reference of the task waited for.
+          type: string
+        depends_on_status:
+          description: DependsOnStatus is the workflow status of the task waited for.
+          type: string
+        depends_on_title:
+          description: DependsOnTitle is the title of the task waited for.
+          type: string
+        ref:
+          description: Ref is the human reference of the task that waits. Filled when
+            the dependency is listed; empty in an export.
+          type: string
         task_id:
           description: TaskID is the ID of the task that waits.
           type: string
