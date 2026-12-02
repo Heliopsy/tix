@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.70.0](https://github.com/Heliopsy/tix/compare/v0.69.0...v0.70.0) (2026-12-02)
+
+
+### Features
+
+* dependency graph around a task, over the API and as tix dep graph ([df5efca](https://github.com/Heliopsy/tix/commit/df5efca986c45d6a632b6ea8875db0e339764fd3))
+* **dep:** list dependencies with the ref, title and status of the task waited for ([f9474ce](https://github.com/Heliopsy/tix/commit/f9474cef4dea6773f6f350824754a648b7fd7501))
+* **store:** list the tasks waiting on a task ([dfeee3c](https://github.com/Heliopsy/tix/commit/dfeee3cf619f5dc6fbf9cda98be93729616cbab9))
+* **web:** draw a task's dependency graph from the Dependencies heading ([b734976](https://github.com/Heliopsy/tix/commit/b7349762873c33d51e871ddf7b5d0ef6cc3547a5))
+
+
+### Bug Fixes
+
+* **service:** name tasks by reference in dependency and subtask refusals ([7b0a517](https://github.com/Heliopsy/tix/commit/7b0a5171733daca3ff10ea2d360cf798c01ffb3e))
+* **store:** stop counting a finished or deleted task as waiting on its dependencies ([5a6fb56](https://github.com/Heliopsy/tix/commit/5a6fb56d99a2fb3ac1c1221127b953a0a8b8647a))
+
 ## [0.69.0](https://github.com/Heliopsy/tix/compare/v0.68.3...v0.69.0) (2026-11-25)
 
 
