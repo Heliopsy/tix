@@ -825,6 +825,18 @@ type Dependency struct {
 	DependsOn string `json:"depends_on" yaml:"depends_on"`
 	// CreatedAt is when the dependency was added, RFC 3339.
 	CreatedAt time.Time `json:"created_at" yaml:"created_at"`
+	// Ref is the human reference of the task that waits. Filled when the
+	// dependency is listed; empty in an export.
+	Ref string `json:"ref,omitempty" yaml:"ref,omitempty"`
+	// DependsOnRef is the human reference of the task waited for.
+	DependsOnRef string `json:"depends_on_ref,omitempty" yaml:"depends_on_ref,omitempty"`
+	// DependsOnTitle is the title of the task waited for.
+	DependsOnTitle string `json:"depends_on_title,omitempty" yaml:"depends_on_title,omitempty"`
+	// DependsOnStatus is the workflow status of the task waited for.
+	DependsOnStatus string `json:"depends_on_status,omitempty" yaml:"depends_on_status,omitempty"`
+	// DependsOnOpen is true while the task waited for has neither finished nor
+	// been deleted, so the edge still holds the waiting task back.
+	DependsOnOpen bool `json:"depends_on_open,omitempty" yaml:"depends_on_open,omitempty"`
 }
 
 // Tag is a free-form tag.

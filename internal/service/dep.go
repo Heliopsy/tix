@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"strings"
 
 	"github.com/heliopsy/tix/internal/authz"
 	"github.com/heliopsy/tix/internal/core"
@@ -66,6 +67,9 @@ func (l *Local) RemoveDependency(ctx context.Context, ref, dependsOn core.TaskRe
 			return err
 		}
 		if err := m.tx.RemoveDependency(ctx, task.ID, dep.ID); err != nil {
+			if core.IsKind(err, core.KindNotFound) {
+				return core.NotFound("task %q does not depend on %q", task.Ref, dep.Ref)
+			}
 			return err
 		}
 		return m.Record("dependency.remove", core.EventTaskUpdated, "task", task.ID, task.ProjectID,
@@ -105,6 +109,9 @@ func (l *Local) ListDependencies(ctx context.Context, ref core.TaskRef) ([]core.
 			if l.authorizeTask(ctx, authz.ActionTaskRead, other) != nil {
 				continue
 			}
+			edge.Ref, edge.DependsOnRef = task.Ref, other.Ref
+			edge.DependsOnTitle, edge.DependsOnStatus = other.Title, other.Status
+			edge.DependsOnOpen = other.CompletedAt == nil && !other.Deleted()
 			out = append(out, edge)
 		}
 		return nil
@@ -115,17 +122,73 @@ func (l *Local) ListDependencies(ctx context.Context, ref core.TaskRef) ([]core.
 	return out, nil
 }
 
-// linkDependency adds an edge after refusing a self edge and any cycle.
+// linkDependency adds an edge after refusing a self edge, a repeat and any cycle.
 func linkDependency(ctx context.Context, tx store.Tx, task, dep *core.Task) error {
 	if task.ID == dep.ID {
 		return core.Invalid("a task cannot depend on itself")
+	}
+	edges, err := tx.ListDependencies(ctx, task.ID)
+	if err != nil {
+		return err
+	}
+	for _, edge := range edges {
+		if edge.DependsOn == dep.ID {
+			return core.Conflict("task %q already depends on %q", task.Ref, dep.Ref)
+		}
 	}
 	cycles, err := tx.DependencyPathExists(ctx, dep.ID, task.ID)
 	if err != nil {
 		return err
 	}
 	if cycles {
-		return core.Invalid("task %q already depends on %q, so this edge would close a cycle", dep.Ref, task.Ref)
+		path, err := dependencyPath(ctx, tx, dep.ID, task.ID)
+		if err != nil {
+			return err
+		}
+		return core.Invalid("task %q already depends on %q (%s), so this edge would close a cycle",
+			dep.Ref, task.Ref, path)
 	}
 	return tx.AddDependency(ctx, &core.Dependency{TaskID: task.ID, DependsOn: dep.ID})
+}
+
+// dependencyPath names the shortest chain of dependencies leading from one
+// task to another as references joined by "->". The walk stops after
+// maxSubtreeSize tasks, answering just the two ends when it finds no chain.
+func dependencyPath(ctx context.Context, tx store.Tx, from, to string) (string, error) {
+	prev := map[string]string{from: ""}
+	queue := []string{from}
+	for len(queue) > 0 && len(prev) <= maxSubtreeSize {
+		cur := queue[0]
+		queue = queue[1:]
+		if cur == to {
+			break
+		}
+		edges, err := tx.ListDependencies(ctx, cur)
+		if err != nil {
+			return "", err
+		}
+		for _, edge := range edges {
+			if _, seen := prev[edge.DependsOn]; !seen {
+				prev[edge.DependsOn] = cur
+				queue = append(queue, edge.DependsOn)
+			}
+		}
+	}
+	ids := []string{to}
+	if _, found := prev[to]; found {
+		for cur := prev[to]; cur != ""; cur = prev[cur] {
+			ids = append(ids, cur)
+		}
+	} else {
+		ids = append(ids, from)
+	}
+	refs := make([]string, len(ids))
+	for i, id := range ids {
+		task, err := tx.GetTask(ctx, core.TaskRef{ID: id})
+		if err != nil {
+			return "", err
+		}
+		refs[len(ids)-1-i] = task.Ref
+	}
+	return strings.Join(refs, " -> "), nil
 }

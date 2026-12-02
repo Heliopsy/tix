@@ -650,6 +650,10 @@ func tagNames(tags []core.Tag) []string {
 func dependencyRefs(deps []core.Dependency) []string {
 	out := make([]string, 0, len(deps))
 	for _, d := range deps {
+		if d.DependsOnRef != "" {
+			out = append(out, d.DependsOnRef)
+			continue
+		}
 		out = append(out, d.DependsOn)
 	}
 	return out

@@ -221,7 +221,7 @@ var (
 	issuedHeader          = table.Row{"ID", "NAME", "SCOPES", "CLAIM", "TOKEN", "EXPIRES"}
 	claimHeader           = table.Row{"REF", "TITLE", "STATUS", "LEASE EXPIRES", "TOKEN"}
 	fieldHeader           = table.Row{"KEY", "LABEL", "TYPE", "REQUIRED", "OPTIONS"}
-	depHeader             = table.Row{"TASK", "DEPENDS ON", "CREATED"}
+	depHeader             = table.Row{"TASK", "DEPENDS ON", "TITLE", "STATUS", "OPEN", "CREATED"}
 	deliveryHeader        = table.Row{"ID", "ENDPOINT", "EVENT", "STATUS", "ATTEMPTS", "NEXT ATTEMPT", "CODE"}
 	inboxHeader           = table.Row{"ID", "KIND", "TASK", "TITLE", "BY", "WHAT", "CREATED", "READ"}
 	channelHeader         = table.Row{"ID", "NAME", "FORMAT", "KINDS", "ON", "URL", "CREATED"}
@@ -390,7 +390,15 @@ func fieldRow(f core.FieldDef) table.Row {
 }
 
 func (p Painter) depRow(d core.Dependency) table.Row {
-	return table.Row{d.TaskID, d.DependsOn, p.style.Format(d.CreatedAt)}
+	task, dep := d.TaskID, d.DependsOn
+	if d.Ref != "" {
+		task = ShowRef(d.Ref)
+	}
+	if d.DependsOnRef != "" {
+		dep = ShowRef(d.DependsOnRef)
+	}
+	return table.Row{task, dep, truncate(d.DependsOnTitle, 50), d.DependsOnStatus, yesNo(d.DependsOnOpen),
+		p.style.Format(d.CreatedAt)}
 }
 
 func (p Painter) deliveryRow(d core.WebhookDelivery) table.Row {
