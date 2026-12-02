@@ -1,0 +1,31 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* The dependency graph screen (templates/depgraph.html) and the Graph link
+   beside the task screen's Dependencies heading. The drawing is inline SVG
+   placed on the server; each node carries its state category's cat-* class,
+   which sets --state, so every theme colours it without a rule here. */
+
+.tsec-head .dg-open { margin-left: auto; gap: var(--space-1); }
+
+.dg-legend { display: flex; justify-content: space-between; gap: var(--space-3); color: var(--muted); font-size: var(--text-sm); margin: 0 0 var(--space-2); }
+.dg-legend span { display: inline-flex; align-items: center; gap: var(--space-1); }
+
+/* Only the drawing scrolls sideways; the page keeps its width on a phone. */
+.dg-scroll { max-width: 100%; overflow-x: auto; overflow-y: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); margin: 0 0 var(--space-5); }
+.dg-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg.dg { display: block; max-width: none; }
+
+.dg-edge { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.dg-arrowhead { fill: var(--muted); }
+
+.dg-node rect { fill: var(--bg); stroke: var(--state, var(--line-strong)); stroke-width: 2; }
+.dg-node.is-root rect { fill: var(--accent-soft); stroke-width: 4; }
+.dg-node.is-finished rect { stroke-dasharray: 5 3; }
+.dg-node text { fill: var(--ink); font-size: 12px; }
+.dg-node .dg-ref { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; }
+.dg-node .dg-status { fill: var(--state, var(--muted)); font-size: 11px; }
+.dg-node:hover rect { stroke-width: 3; }
+.dg-node:focus { outline: none; }
+.dg-node:focus-visible rect { stroke: var(--accent); stroke-width: 4; }
+
+.flash.dg-cut { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }

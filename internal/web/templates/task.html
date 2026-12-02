@@ -295,7 +295,7 @@
   </section>
 
   <section class="tsec" id="{{.IDPrefix}}dependencies">
-    <div class="tsec-head"><h2>{{t "Dependencies"}}</h2>{{with .Data.Dependencies}}<span class="tsec-count">{{len .}}</span>{{end}}{{template "tip" (tip "Dependencies" "This task waits for the tasks listed here. It is shown as waiting on them, and claim next never hands it out, until each of them reaches a terminal state of its own workflow." "docs/workflows.md")}}</div>
+    <div class="tsec-head"><h2>{{t "Dependencies"}}</h2>{{with .Data.Dependencies}}<span class="tsec-count">{{len .}}</span>{{end}}{{template "tip" (tip "Dependencies" "This task waits for the tasks listed here. It is shown as waiting on them, and claim next never hands it out, until each of them reaches a terminal state of its own workflow." "docs/workflows.md")}}<a class="secondary small dg-open" href="/tasks/{{$t.Ref}}/deps/graph" aria-label="{{t "Dependency graph of %s" (ref $t.Ref)}}" title="{{t "Everything this task waits on and everything waiting on it"}}">{{template "icon" "graph"}}<span>{{t "Graph"}}</span></a></div>
     {{if .Data.Dependencies}}
     <ul class="rellist rows">
       {{/* Named the way the field below asks for one, a reference rather

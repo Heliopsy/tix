@@ -1,0 +1,38 @@
+{{define "content"}}
+{{$v := .Data}}{{$t := $v.Task}}
+<p class="backlink"><a href="/tasks/{{$t.Ref}}">{{template "icon" "arrow-left"}}<span>{{t "Back to %s" (ref $t.Ref)}}</span></a></p>
+<div class="headtip"><h1 id="depgraph-title">{{t "Dependency graph"}} <span class="ref mono">{{ref $t.Ref}}</span></h1>{{template "tip" (tip "Dependency graph" "Every task this one waits on, through every step, is drawn to its left, and every task waiting on it to its right. An arrow runs from a task to the one waiting on it. Tasks you cannot read are left out." "docs/web-ui.md")}}{{template "help" $}}</div>
+<p class="lede">{{$t.Title}}</p>
+
+{{if le (len $v.Graph.Nodes) 1}}
+<p class="empty quiet">{{t "This task waits on nothing, and nothing waits on it."}}</p>
+{{else}}
+{{if $v.Graph.Truncated}}<p class="flash dg-cut">{{t "More tasks are connected than can be drawn; only the %d nearest are shown." (len $v.Graph.Nodes)}}</p>{{end}}
+<div class="dg-legend" aria-hidden="true"><span>{{template "icon" "arrow-left"}}{{t "What this task waits on"}}</span><span>{{t "What waits on this task"}}{{template "icon" "arrow-right"}}</span></div>
+{{/* The drawing is built on the server, so it needs no script and nothing
+     the content security policy has to allow. Only this container scrolls
+     sideways on a narrow screen; the page does not. */}}
+<div class="dg-scroll" role="region" aria-labelledby="depgraph-title" aria-describedby="depgraph-edges-title" tabindex="0">
+<svg class="dg" width="{{$v.Width}}" height="{{$v.Height}}" viewBox="0 0 {{$v.Width}} {{$v.Height}}" role="group" aria-labelledby="depgraph-title">
+  <defs><marker id="dg-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="dg-arrowhead" d="M0 0L10 5L0 10z"/></marker></defs>
+  <g class="dg-edges" aria-hidden="true">{{range $v.Arrows}}<path class="dg-edge" d="{{.Path}}" marker-end="url(#dg-head)"/>{{end}}</g>
+  {{range $v.Boxes}}
+  <a class="dg-node {{.Class}}{{if .Root}} is-root{{end}}{{if .Finished}} is-finished{{end}}" href="{{.Href}}" data-ref="{{.Ref}}" aria-label="{{ref .Ref}} {{.Title}}, {{.Status}}{{if .Blocked}}, {{t "waiting"}}{{end}}">
+    <title>{{ref .Ref}} {{.Title}}</title>
+    <rect x="{{.X}}" y="{{.Y}}" width="{{$v.BoxW}}" height="{{$v.BoxH}}" rx="8"/>
+    <text class="dg-ref" x="{{.TextX}}" y="{{.RefY}}">{{ref .Ref}}</text>
+    <text class="dg-title" x="{{.TextX}}" y="{{.TitleY}}">{{.Label}}</text>
+    <text class="dg-status" x="{{.TextX}}" y="{{.StatusY}}">{{.Status}}{{if .Blocked}} · {{t "waiting"}}{{end}}</text>
+  </a>
+  {{end}}
+</svg>
+</div>
+
+<h2 id="depgraph-edges-title">{{t "Dependencies in the graph"}}</h2>
+<ul class="rellist rows dg-list">
+  {{range $v.Edges}}
+  <li><a class="mono" href="/tasks/{{.Task}}">{{ref .Task}}</a> <span class="reltitle">{{.TaskTitle}}</span> <span class="muted">{{t "waits on"}}</span> <a class="mono" href="/tasks/{{.DependsOn}}">{{ref .DependsOn}}</a> <span class="reltitle">{{.DependsOnTitle}}</span></li>
+  {{end}}
+</ul>
+{{end}}
+{{end}}
