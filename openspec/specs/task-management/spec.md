@@ -96,6 +96,7 @@ A task SHALL support soft deletion, after which it is excluded from ordinary rea
 
 - **WHEN** deletion is requested for a task that has child tasks
 - **THEN** the request is rejected unless it explicitly requests that the children be deleted or detached, and the outcome is reported
+- **AND** the refusal counts the subtasks and says to delete them first or to delete the task together with its subtasks (cascade), wording that reads the same from the CLI, the API and the web
 
 ### Requirement: Subtasks
 
@@ -110,6 +111,12 @@ A task MAY declare a parent task, expressing containment. A task SHALL have at m
 
 - **WHEN** a parent relationship is set that would make a task its own ancestor
 - **THEN** the request is rejected with a validation error and no relationship is created
+- **AND** the error names both tasks by reference and says the new parent already sits under the task
+
+#### Scenario: A trashed parent
+
+- **WHEN** a task is created under, or moved under, a task that is in the trash
+- **THEN** the request is rejected with a not-found error, while a task already under that parent keeps it on an unrelated edit
 
 #### Scenario: Detach a subtask
 
@@ -134,6 +141,12 @@ A task MAY declare dependencies on other tasks, expressing ordering. Dependencie
 
 - **WHEN** a dependency is added that would make a task depend on itself, directly or through other tasks
 - **THEN** the request is rejected with a validation error naming the cycle and no dependency is created
+- **AND** the error names the existing chain by task reference, for example `default-3 -> default-2 -> default-1`
+
+#### Scenario: Repeated dependency
+
+- **WHEN** a dependency is added that the task already has
+- **THEN** the request is rejected with a conflict error naming both tasks by reference, such as `task "default-2" already depends on "default-1"`
 
 #### Scenario: Remove a dependency
 
@@ -142,12 +155,37 @@ A task MAY declare dependencies on other tasks, expressing ordering. Dependencie
 
 #### Scenario: Dependency on an unknown task
 
-- **WHEN** a dependency is added naming a task that does not exist
+- **WHEN** a dependency is added naming a task that does not exist or is in the trash, including through `depends_on` when a task is created
 - **THEN** the request is rejected with a not-found error
+
+#### Scenario: Removing a dependency that is not there
+
+- **WHEN** a dependency is removed that the task does not have
+- **THEN** the request is rejected with a not-found error naming both tasks by reference
+
+#### Scenario: A dependency recorded on create needs authority over the task waited for
+
+- **WHEN** a caller confined to one project creates a task there that depends on a task in another project
+- **THEN** the request is refused as `dep add` would refuse the same edge, and no task is created
+
+#### Scenario: A dependency named twice on create
+
+- **WHEN** a task is created with the same task named twice among its dependencies
+- **THEN** the task is created with one edge to that task
+
+### Requirement: Listing dependencies names the task waited for
+
+Listing a task's dependencies SHALL report, beside the task identifiers, the reference of the waiting task and the reference, title and status of each task waited for, and whether that task is still open. These fields SHALL be additive, leaving the identifier fields unchanged.
+
+#### Scenario: A listed dependency is readable
+
+- **WHEN** the dependencies of default-2, which waits on the open task default-1, are listed
+- **THEN** the edge carries `ref` default-2, `depends_on_ref` default-1, its title and status, and `depends_on_open` true
+- **AND** once default-1 is done, `depends_on_open` is false
 
 ### Requirement: Blocked reporting
 
-A task whose dependencies are not all in terminal states SHALL be reported as blocked. A task with no dependencies, or whose dependencies are all in terminal states, SHALL be reported as unblocked.
+A task that is not itself finished or deleted, and whose dependencies are not all in terminal states, SHALL be reported as blocked. A task with no dependencies, whose dependencies are all in terminal states, or that is itself finished or deleted, SHALL be reported as unblocked.
 
 #### Scenario: Blocked by an open dependency
 
@@ -163,6 +201,11 @@ A task whose dependencies are not all in terminal states SHALL be reported as bl
 
 - **WHEN** a task has no dependencies
 - **THEN** the task is reported as unblocked
+
+#### Scenario: A finished task waits on nothing
+
+- **WHEN** a task reaches a terminal state, or is moved to the trash, while one of its dependencies is still open
+- **THEN** the task is reported as unblocked, names nothing it waits on, is left out of the blocked filter and its count, and is selected by the unblocked filter
 
 ### Requirement: Tags
 
