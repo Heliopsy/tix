@@ -1532,6 +1532,31 @@ var serviceScenarios = []svcScenario{
 		},
 	},
 	{
+		name:   "the dependency graph around a task",
+		covers: []string{"CreateProject", "CreateTask", "AddDependency", "DependencyGraph"},
+		run: func(t *testing.T, tg target, h *matrixHarness) (sig, error) {
+			p := h.newProject(t, tg)
+			up, err := tg.svc.CreateTask(tg.ctx, core.CreateTaskInput{ProjectRef: p.Key, Title: "up"})
+			mustf(t, tg, err, "creating task up")
+			mid, err := tg.svc.CreateTask(tg.ctx, core.CreateTaskInput{ProjectRef: p.Key, Title: "mid"})
+			mustf(t, tg, err, "creating task mid")
+			down, err := tg.svc.CreateTask(tg.ctx, core.CreateTaskInput{ProjectRef: p.Key, Title: "down"})
+			mustf(t, tg, err, "creating task down")
+			mustf(t, tg, tg.svc.AddDependency(tg.ctx, core.TaskRef{ID: mid.ID}, core.TaskRef{ID: up.ID}), "mid waits on up")
+			mustf(t, tg, tg.svc.AddDependency(tg.ctx, core.TaskRef{ID: down.ID}, core.TaskRef{ID: mid.ID}), "down waits on mid")
+			g, err := tg.svc.DependencyGraph(tg.ctx, core.TaskRef{ID: mid.ID})
+			if err != nil {
+				return nil, err
+			}
+			layers := map[string]int{}
+			for _, n := range g.Nodes {
+				layers[n.Title] = n.Layer
+			}
+			return sig{"nodes": len(g.Nodes), "edges": len(g.Edges), "up": layers["up"], "down": layers["down"],
+				"truncated": g.Truncated}, nil
+		},
+	},
+	{
 		name:   "a dependency on an unknown task",
 		covers: []string{"CreateProject", "CreateTask", "AddDependency"},
 		run: func(t *testing.T, tg target, h *matrixHarness) (sig, error) {
