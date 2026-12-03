@@ -15036,6 +15036,12 @@ components:
           description: MovedRef is the reference a task moved to another project now
             has.
           type: string
+        open_dependencies:
+          description: OpenDependencies names the tasks a move into a state that completes
+            work left this one still waiting on.
+          items:
+            $ref: '#/components/schemas/OpenDependency'
+          type: array
         ref:
           description: Ref is the task reference as given.
           type: string
@@ -17651,6 +17657,20 @@ components:
           description: Project is the project's key.
           type: string
       type: object
+    OpenDependency:
+      description: OpenDependency is a task another one still waits on, named the
+        way a person reads it.
+      properties:
+        ref:
+          description: Ref is the human reference of the task waited for.
+          type: string
+        status:
+          description: Status is the workflow status of the task waited for.
+          type: string
+        title:
+          description: Title is the title of the task waited for.
+          type: string
+      type: object
     Project:
       description: Project groups tasks and is assigned exactly one workflow.
       properties:
@@ -19703,6 +19723,15 @@ components:
           type:
             - "null"
             - string
+        open_dependencies:
+          description: OpenDependencies names the tasks this one still depends on
+            that are neither finished nor deleted, when a move has just put it in
+            a state that completes work. Only the answer to that move sets it, so
+            it is absent from reads, audit snapshots, events and exports, and a move
+            to a cancelled state never sets it.
+          items:
+            $ref: '#/components/schemas/OpenDependency'
+          type: array
         parent_id:
           description: ParentID is the ID of the task this one is a subtask of. Empty
             for a top- level task.

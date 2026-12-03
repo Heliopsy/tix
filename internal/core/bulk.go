@@ -145,6 +145,9 @@ type BulkOutcome struct {
 	CopyRef string `json:"copy_ref,omitempty" yaml:"copy_ref,omitempty"`
 	// MovedRef is the reference a task moved to another project now has.
 	MovedRef string `json:"moved_ref,omitempty" yaml:"moved_ref,omitempty"`
+	// OpenDependencies names the tasks a move into a state that completes
+	// work left this one still waiting on.
+	OpenDependencies []OpenDependency `json:"open_dependencies,omitempty" yaml:"open_dependencies,omitempty"`
 }
 
 // BulkResult reports a bulk action, one outcome per distinct reference in the

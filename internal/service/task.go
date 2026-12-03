@@ -609,6 +609,7 @@ func (l *Local) applyTransition(ctx context.Context, m *mutation, task *core.Tas
 		task.CustomFields = fields
 	}
 
+	task.OpenDependencies = nil
 	before := *task
 	task.Status = in.To
 	now := m.now
@@ -649,7 +650,12 @@ func (l *Local) applyTransition(ctx context.Context, m *mutation, task *core.Tas
 			return nil, err
 		}
 	}
-	return m.tx.GetTask(ctx, core.TaskRef{ID: task.ID})
+	moved, err := m.tx.GetTask(ctx, core.TaskRef{ID: task.ID})
+	if err != nil || !def.CompletesWork(in.To) {
+		return moved, err
+	}
+	moved.OpenDependencies, err = l.openDependencies(ctx, m.tx, moved.ID)
+	return moved, err
 }
 
 // releaseFinished gives up the lease a move into a terminal state was made

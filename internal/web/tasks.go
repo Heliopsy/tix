@@ -1013,8 +1013,9 @@ func (h *handler) completeTask(w http.ResponseWriter, r *http.Request) error {
 	if path == nil {
 		return core.Precondition("no route from %q to %q in workflow %q", task.Status, target, flow.Key)
 	}
+	var moved *core.Task
 	for _, next := range path {
-		if _, err := h.svc.TransitionTask(r.Context(), ref, core.TransitionInput{To: next}); err != nil {
+		if moved, err = h.svc.TransitionTask(r.Context(), ref, core.TransitionInput{To: next}); err != nil {
 			return err
 		}
 	}
@@ -1029,7 +1030,8 @@ func (h *handler) completeTask(w http.ResponseWriter, r *http.Request) error {
 		back = RouteTasks
 	}
 	undo := undoRoute(flow.Definition, target, task.Status)
-	redirectTo(w, r, withUndo(back, undo), "t-"+task.Ref, done+output.ShowRef(task.Ref))
+	redirectTo(w, r, withUndo(back, undo), "t-"+task.Ref,
+		withNotices(done+output.ShowRef(task.Ref), stillWaitsOf(langOf(r), moved)))
 	return nil
 }
 

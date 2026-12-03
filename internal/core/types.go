@@ -770,6 +770,50 @@ type Task struct {
 	// (server.public_url). Only a read sets it, so it is absent from audit
 	// snapshots, events and exports.
 	WebURL string `json:"web_url,omitempty" yaml:"web_url,omitempty"`
+
+	// OpenDependencies names the tasks this one still depends on that are
+	// neither finished nor deleted, when a move has just put it in a state
+	// that completes work. Only the answer to that move sets it, so it is
+	// absent from reads, audit snapshots, events and exports, and a move to
+	// a cancelled state never sets it.
+	OpenDependencies []OpenDependency `json:"open_dependencies,omitempty" yaml:"open_dependencies,omitempty"`
+}
+
+// OpenDependency is a task another one still waits on, named the way a person
+// reads it.
+type OpenDependency struct {
+	// Ref is the human reference of the task waited for.
+	Ref string `json:"ref" yaml:"ref"`
+	// Title is the title of the task waited for.
+	Title string `json:"title" yaml:"title"`
+	// Status is the workflow status of the task waited for.
+	Status string `json:"status" yaml:"status"`
+}
+
+// StillWaitsOn says a finished task still waits on open work, such as
+// "default-3 is done but still waits on default-2 (todo)", or nothing when
+// it carries no OpenDependencies.
+func (t Task) StillWaitsOn() string {
+	return StillWaitsOn(t.Ref, t.Status, t.OpenDependencies)
+}
+
+// StillWaitsOn says a task in a status still waits on open dependencies, or
+// nothing when there are none.
+func StillWaitsOn(ref, status string, deps []OpenDependency) string {
+	if len(deps) == 0 {
+		return ""
+	}
+	return ref + " is " + status + " but still waits on " + OpenDependencyList(deps)
+}
+
+// OpenDependencyList names open dependencies with their statuses, such as
+// "default-2 (todo), default-5 (doing)".
+func OpenDependencyList(deps []OpenDependency) string {
+	parts := make([]string, len(deps))
+	for i, d := range deps {
+		parts[i] = d.Ref + " (" + d.Status + ")"
+	}
+	return strings.Join(parts, ", ")
 }
 
 // ClaimedAtTime reports whether the task is effectively claimed at time now.

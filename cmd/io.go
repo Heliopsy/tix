@@ -264,6 +264,8 @@ type taskOutcome struct {
 	Error  string `json:"error,omitempty" yaml:"error,omitempty"`
 	Copy   string `json:"copy,omitempty" yaml:"copy,omitempty" show:"ref"`
 	Moved  string `json:"moved,omitempty" yaml:"moved,omitempty" show:"ref"`
+	// OpenDependencies is what a move to done left the task still waiting on.
+	OpenDependencies []core.OpenDependency `json:"open_dependencies,omitempty" yaml:"open_dependencies,omitempty" table:"-"`
 }
 
 // Bulk outcome statuses.
@@ -281,12 +283,22 @@ func (g *globals) bulk(cmd *cobra.Command, refs []core.TaskRef, fn func(core.Tas
 // bulkMoves is bulk for an action that gives each task a new reference, which
 // its outcome names.
 func (g *globals) bulkMoves(cmd *cobra.Command, refs []core.TaskRef, fn func(core.TaskRef) (string, error)) error {
+	return g.bulkOutcomes(cmd, refs, func(ref core.TaskRef) (taskOutcome, error) {
+		moved, err := fn(ref)
+		return taskOutcome{Moved: moved}, err
+	})
+}
+
+// bulkOutcomes is bulk for an action whose outcome carries more than whether
+// it landed: fn fills in what is particular to the action.
+func (g *globals) bulkOutcomes(cmd *cobra.Command, refs []core.TaskRef, fn func(core.TaskRef) (taskOutcome, error)) error {
 	results := make([]taskOutcome, 0, len(refs))
 	var failure error
 	for _, ref := range refs {
-		moved, err := fn(ref)
+		row, err := fn(ref)
 		if err == nil {
-			results = append(results, taskOutcome{Ref: ref.String(), Status: statusOK, Moved: moved})
+			row.Ref, row.Status = ref.String(), statusOK
+			results = append(results, row)
 			continue
 		}
 		results = append(results, taskOutcome{
@@ -303,6 +315,17 @@ func (g *globals) bulkMoves(cmd *cobra.Command, refs []core.TaskRef, fn func(cor
 		return err
 	}
 	return failure
+}
+
+// warnStillWaits says on standard error, unless quiet, that a task a move
+// just finished still waits on open work. The move stands either way.
+func (g *globals) warnStillWaits(cmd *cobra.Command, task *core.Task) {
+	if task == nil {
+		return
+	}
+	if sentence := task.StillWaitsOn(); sentence != "" {
+		g.diag(cmd, "%s", sentence)
+	}
 }
 
 // plan describes what a dry run would have done.

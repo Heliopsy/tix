@@ -1001,9 +1001,11 @@ func truncate(s string, max int) string {
 
 // skipField reports whether the reflection fallback must leave a field out.
 // A field marked json:"-" is excluded from serialisation deliberately, which is
-// how secrets are kept out of output; the fallback has to honour that too.
+// how secrets are kept out of output; the fallback has to honour that too. A
+// field marked table:"-" is serialised but has no column, for detail a
+// command already says on standard error.
 func skipField(f reflect.StructField) bool {
-	if f.PkgPath != "" {
+	if f.PkgPath != "" || f.Tag.Get("table") == "-" {
 		return true
 	}
 	return strings.HasPrefix(f.Tag.Get("json"), "-") || strings.HasPrefix(f.Tag.Get("yaml"), "-")

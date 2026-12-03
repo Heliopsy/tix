@@ -874,6 +874,11 @@ state: `done` or `cancelled` in the built-in workflow, not merely "moved on".
 fails exit `4` (`conflict`). `dep ls -o json` carries `depends_on_ref`,
 `depends_on_title`, `depends_on_status` and `depends_on_open` beside the IDs.
 A task that is itself finished or deleted never counts as blocked.
+Moving a task to `done` while it still waits on open tasks is not refused:
+it exits `0`, prints `default-3 is done but still waits on default-2 (todo)`
+on stderr, and the JSON outcome carries `open_dependencies` (ref, title,
+status). Check that list before reporting work finished. Cancelling never
+warns.
 
 `dep add` needs `task:write` (not just `task:claim`/`task:transition`) and
 checks authority over *both* ends of the edge: a project-scoped token can only
