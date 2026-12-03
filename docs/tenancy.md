@@ -323,6 +323,13 @@ reading the audit log, subscribing to the tenant event stream, administering ten
 sync sources and retention, and rewriting workflow definitions. That includes minting tokens, so a pinned token
 cannot mint itself an unpinned one.
 
+Operations that read or touch several projects at once stay inside the pinned one. Statistics cover it
+alone, the tag list holds only the tags it uses, a lease sweep or snooze wake clears only its tasks, and a
+bundle exports only it and applies a template only onto it, never creating a project. A task in another
+project answers not found, as a reference naming nothing does, so a refusal does not confirm the task
+exists, and it cannot be made a parent. A task still shows as blocked when an open dependency it cannot see
+holds it; the dependency is not named.
+
 Reading the audit log is the clearest case. An audit entry records the tenant, the actor and the subject, but
 not a project, so there is no column to filter on; a pinned token is refused the whole listing rather than
 handed all of it.

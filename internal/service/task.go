@@ -73,6 +73,9 @@ func (l *Local) createTask(ctx context.Context, in core.CreateTaskInput) (*core.
 			if err != nil {
 				return core.OnField(err, "parent")
 			}
+			if err := l.authorizeTask(ctx, authz.ActionTaskUpdate, parent); err != nil {
+				return core.OnField(err, "parent")
+			}
 			parentID = parent.ID
 		}
 
@@ -389,7 +392,7 @@ func (l *Local) updateTask(ctx context.Context, ref core.TaskRef, in core.Update
 			task.Recurrence = rule
 		}
 		if in.ParentRef != nil {
-			parentID, err := resolveParent(ctx, m.tx, task, *in.ParentRef)
+			parentID, err := l.resolveParent(ctx, m.tx, task, *in.ParentRef)
 			if err != nil {
 				return err
 			}
@@ -980,13 +983,25 @@ func appendDescendants(ctx context.Context, tx store.Tx, parentID string, limit,
 	return nil
 }
 
-// authorizeTask re-checks the policy once the task's project is known.
+// authorizeTask re-checks the policy once the task's project is known. A
+// caller pinned to another project is told the task is not there, so a
+// refusal does not confirm the task exists.
 func (l *Local) authorizeTask(ctx context.Context, action authz.Action, task *core.Task) error {
 	_, err := l.authorize(ctx, action, authz.Resource{
 		TenantID:  task.TenantID,
 		ProjectID: task.ProjectID,
 		OwnerID:   task.CreatorActorID,
 	})
+	return unseenTask(ctx, task, err)
+}
+
+// unseenTask turns a refusal of a task outside the project the caller is
+// pinned to into the not-found a reference naming nothing gets.
+func unseenTask(ctx context.Context, task *core.Task, err error) error {
+	actor, _ := core.ActorFrom(ctx)
+	if core.IsKind(err, core.KindForbidden) && actor.ScopedToProject() && actor.ProjectID != task.ProjectID {
+		return core.NotFound("task %q", task.Ref)
+	}
 	return err
 }
 
@@ -1089,12 +1104,15 @@ func checkVersion(task *core.Task, version int) error {
 }
 
 // resolveParent validates a new parent reference, refusing to close a cycle.
-func resolveParent(ctx context.Context, tx store.Tx, task *core.Task, ref string) (string, error) {
+func (l *Local) resolveParent(ctx context.Context, tx store.Tx, task *core.Task, ref string) (string, error) {
 	if strings.TrimSpace(ref) == "" {
 		return "", nil
 	}
 	parent, err := taskByRef(ctx, tx, ref)
 	if err != nil {
+		return "", err
+	}
+	if err := l.authorizeTask(ctx, authz.ActionTaskUpdate, parent); err != nil {
 		return "", err
 	}
 	if parent.ID == task.ParentID {

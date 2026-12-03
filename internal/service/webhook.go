@@ -86,6 +86,15 @@ func checkTransport(raw string, allowInsecure bool) error {
 	return core.Invalid("webhook url %q must use https; deliveries carry task content", raw)
 }
 
+// checkWebhookTarget holds a delivery target and its event filter to what
+// registering an endpoint is held to, signing secret aside.
+func (l *Local) checkWebhookTarget(url string, eventTypes []string) error {
+	if err := webhook.ValidateTarget(l.webhookGuard(), url, eventTypes); err != nil {
+		return err
+	}
+	return checkTransport(url, l.allowInsecureWebhooks)
+}
+
 // isLoopbackHost reports a loopback literal or name. Whether a loopback target
 // may be registered at all is the guard's decision, not this one; this only
 // decides whether plaintext is tolerable once it has been.

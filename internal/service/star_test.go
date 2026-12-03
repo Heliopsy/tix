@@ -147,7 +147,7 @@ func TestStarNeedsOnlyRead(t *testing.T) {
 	if err := l.StarTask(none, core.TaskRef{ID: task.ID}); !core.IsKind(err, core.KindForbidden) {
 		t.Fatalf("an actor without task:read starred: %v", err)
 	}
-	if err := l.StarTask(taskContext(pinned), core.TaskRef{ID: task.ID}); !core.IsKind(err, core.KindForbidden) {
+	if err := l.StarTask(taskContext(pinned), core.TaskRef{ID: task.ID}); !core.IsKind(err, core.KindNotFound) {
 		t.Fatalf("a token pinned elsewhere starred: %v", err)
 	}
 }

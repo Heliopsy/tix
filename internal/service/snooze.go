@@ -92,7 +92,8 @@ func (l *Local) unsnoozeTask(ctx context.Context, ref core.TaskRef) (*core.Task,
 
 // WakeSnoozed clears up to limit snoozes whose time has passed, announcing
 // each with task.woke. The tasks were already back in every listing; this
-// writes down what a read concludes and tells subscribers.
+// writes down what a read concludes and tells subscribers. A caller pinned to
+// a project wakes only that project's.
 func (l *Local) WakeSnoozed(ctx context.Context, limit int) (int, error) {
 	actor, err := l.authorize(ctx, authz.ActionTaskUpdate, authz.Resource{})
 	if err != nil {
@@ -104,6 +105,7 @@ func (l *Local) WakeSnoozed(ctx context.Context, limit int) (int, error) {
 		if err != nil {
 			return err
 		}
+		due = withinPin(actor, due)
 		for i := range due {
 			task := due[i]
 			ok, err := m.tx.WakeSnooze(ctx, task.ID, *task.SnoozedUntil)

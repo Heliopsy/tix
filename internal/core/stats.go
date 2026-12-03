@@ -12,7 +12,8 @@ type StatsService interface {
 	// Stats reports task throughput, lead times, ageing and a completion
 	// leaderboard over a window ending now, for the tenant or one project. The
 	// window defaults to 14 days; an unknown project is not_found and an
-	// out-of-range window or count is invalid.
+	// out-of-range window or count is invalid. A token pinned to a project
+	// reads that project alone and is refused any other.
 	Stats(ctx context.Context, in StatsInput) (*Stats, error)
 }
 

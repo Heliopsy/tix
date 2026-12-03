@@ -231,6 +231,9 @@ type TaskTx interface {
 
 	PutTag(ctx context.Context, l *core.Tag) error
 	ListTags(ctx context.Context) ([]core.Tag, error)
+	// ListProjectTags returns the tags scoped to a project or carried by any
+	// of its tasks, by name.
+	ListProjectTags(ctx context.Context, projectID string) ([]core.Tag, error)
 	AttachTag(ctx context.Context, taskID, tagID string) error
 	DetachTag(ctx context.Context, taskID, tagID string) error
 

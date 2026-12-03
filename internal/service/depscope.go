@@ -122,3 +122,18 @@ func keep(list []string, ok func(string) bool) []string {
 	}
 	return out
 }
+
+// withinPin keeps the tasks in the project the actor is pinned to, or all of
+// them for an actor that is not pinned.
+func withinPin(actor *core.Actor, tasks []core.Task) []core.Task {
+	if !actor.ScopedToProject() {
+		return tasks
+	}
+	var out []core.Task
+	for _, t := range tasks {
+		if t.ProjectID == actor.ProjectID {
+			out = append(out, t)
+		}
+	}
+	return out
+}

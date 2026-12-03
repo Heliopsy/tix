@@ -183,7 +183,23 @@ func (t *tx) getTag(ctx context.Context, projectID, name string) (*core.Tag, err
 
 // ListTags returns every tag in this tenant.
 func (t *tx) ListTags(ctx context.Context) ([]core.Tag, error) {
-	b := t.builder("tags").Select(tagColumns...).OrderBy("name", core.Ascending)
+	return t.listTags(ctx, t.builder("tags").Select(tagColumns...).OrderBy("name", core.Ascending))
+}
+
+// ListProjectTags returns the tags scoped to a project or carried by any of
+// its tasks.
+func (t *tx) ListProjectTags(ctx context.Context, projectID string) ([]core.Tag, error) {
+	b := t.builder("tags").Select(tagColumns...).
+		Where("(project_id = ? OR EXISTS (SELECT 1 FROM task_tags tt JOIN tasks k"+
+			" ON k.id = tt.task_id AND k.tenant_id = tt.tenant_id"+
+			" WHERE tt.tenant_id = tags.tenant_id AND tt.tag_id = tags.id AND k.project_id = ?))",
+			projectID, projectID).
+		OrderBy("name", core.Ascending)
+	return t.listTags(ctx, b)
+}
+
+// listTags reads the tags a statement selects.
+func (t *tx) listTags(ctx context.Context, b *sqlb.Builder) ([]core.Tag, error) {
 	rows, err := t.query(ctx, b, "listing tags")
 	if err != nil {
 		return nil, err

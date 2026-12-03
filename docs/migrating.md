@@ -456,7 +456,8 @@ tix bundle export | tix bundle import --on-collision rename
 | `--name` | label the bundle carries |
 
 With no selector, every kind the caller may read is exported. Diagnostics go to standard error, so the bundle is
-never polluted.
+never polluted. A token pinned to a project exports that project alone, and on import may apply a template or
+field definitions only onto it; it cannot create a project.
 
 Import requires a collision policy:
 
@@ -493,7 +494,8 @@ $ tix bundle import kit.bundle --on-collision skip -p rv
 A project template carries its own fields and tags, so importing one is self-contained.
 
 A webhook signing secret never travels in a bundle. An imported endpoint stays inactive until a secret is
-supplied with `tix webhook put`.
+supplied with `tix webhook put`. Its URL and event filters are held to the rules `tix webhook put` applies, so an
+endpoint the target installation would refuse to register refuses the whole import.
 
 The bundle format is NDJSON: a header record, then one record per component. It is readable, diffable and
 reviewable in a pull request, which is the point of keeping it separate from a tenant snapshot.
