@@ -92,7 +92,7 @@ func (c *cli) requireTOTPOnCLI() {
 func enrolledUser(t *testing.T, c *cli, email, password string) (token, secret string) {
 	t.Helper()
 	c.mustRun("user", "create", email, "--password", password, "--handle", "ada", "--role", "admin")
-	token = actorToken(t, c, "ada")
+	token = accountToken(t, c, "ada")
 	got := c.runTTYEnv([]string{totpKey, EnvToken + "=" + token},
 		func(stderr string) string { return codeFrom(t, stderr) + "\n" },
 		"user", "totp", "enrol", "-o", "json")
@@ -104,6 +104,21 @@ func enrolledUser(t *testing.T, c *cli, email, password string) (token, secret s
 		t.Fatalf("enrolment printed no otpauth secret:\n%s", got.err)
 	}
 	return token, m[1]
+}
+
+// accountToken issues the token tix login --tenant stores for a person: full
+// scope and account:read, which managing one's own second factor needs.
+func accountToken(t *testing.T, c *cli, handle string) string {
+	t.Helper()
+	out := c.mustRun("token", "create", handle+"-account", "--actor", handle,
+		"--scope", string(core.ScopeAll), "--scope", string(core.ScopeAccountRead), "-o", "json").out
+	var issued struct {
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal([]byte(out), &issued); err != nil || issued.Token == "" {
+		t.Fatalf("token create = %q, %v", out, err)
+	}
+	return issued.Token
 }
 
 // actorToken issues a full-scope token acting as one actor.
