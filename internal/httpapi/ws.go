@@ -36,6 +36,9 @@ const (
 // Event stream timings and limits.
 const (
 	defaultPingInterval = 30 * time.Second
+	// defaultRecheckEvery bounds how long a revoked credential keeps receiving
+	// events while the stream is busy.
+	defaultRecheckEvery = time.Second
 	defaultPingTimeout  = 10 * time.Second
 	defaultWriteTimeout = 10 * time.Second
 	replayBatch         = 256
@@ -73,6 +76,9 @@ type EventStream struct {
 	pingTimeout  time.Duration
 	writeTimeout time.Duration
 	queue        int
+	// recheckEvery is how stale the credential check may be before an event
+	// is written: an event older than that re-checks it first.
+	recheckEvery time.Duration
 }
 
 // NewEventStream builds a stream fanning out over hub and replaying from log.
@@ -84,6 +90,7 @@ func NewEventStream(hub *Hub, log EventLog) *EventStream {
 		pingTimeout:  defaultPingTimeout,
 		writeTimeout: defaultWriteTimeout,
 		queue:        defaultSendQueue,
+		recheckEvery: defaultRecheckEvery,
 	}
 }
 
@@ -314,18 +321,30 @@ func (s *EventStream) homesFor(ctx context.Context, c *wsConn, events []core.Eve
 
 // writeLoop is the only writer on the socket, pinging while it waits for work.
 //
-// The credential is re-checked on the same tick as the ping rather than on
-// every event, so the cost is one credential lookup per connection per ping
-// interval whatever the event rate. That leaves a staleness window of one ping
-// interval, 30 seconds by default: a revocation lands within that, not at the
-// end of the session lifetime.
+// The credential is re-checked on every ping, and before an event whenever
+// the last check is more than recheckEvery old. A quiet stream costs one
+// credential lookup per ping interval and a busy one at most one per
+// recheckEvery, whatever the event rate, and a revoked or demoted credential
+// receives no event written after that window.
 func (s *EventStream) writeLoop(ctx context.Context, ws *websocket.Conn, c *wsConn, revalidate Revalidate) {
 	ticker := time.NewTicker(s.pingInterval)
 	defer ticker.Stop()
+	checked := time.Now()
+	gone := func() {
+		_ = s.write(ctx, ws, errorMessage("", core.Unauthenticated("%s", closeCredentialGone)))
+		_ = ws.Close(websocket.StatusPolicyViolation, truncateReason(closeCredentialGone))
+	}
 
 	for {
 		select {
 		case m := <-c.send:
+			if m.Type == MsgEvent && time.Since(checked) >= s.recheckEvery {
+				if !stillValid(ctx, c, revalidate) {
+					gone()
+					return
+				}
+				checked = time.Now()
+			}
 			if err := s.write(ctx, ws, m); err != nil {
 				return
 			}
@@ -336,10 +355,10 @@ func (s *EventStream) writeLoop(ctx context.Context, ws *websocket.Conn, c *wsCo
 			return
 		case <-ticker.C:
 			if !stillValid(ctx, c, revalidate) {
-				_ = s.write(ctx, ws, errorMessage("", core.Unauthenticated("%s", closeCredentialGone)))
-				_ = ws.Close(websocket.StatusPolicyViolation, truncateReason(closeCredentialGone))
+				gone()
 				return
 			}
+			checked = time.Now()
 			pingCtx, cancel := context.WithTimeout(ctx, s.pingTimeout)
 			err := ws.Ping(pingCtx)
 			cancel()

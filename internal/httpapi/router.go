@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/heliopsy/tix/internal/auth"
@@ -140,6 +141,8 @@ type Router struct {
 	artifacts *http.ServeMux
 	// refusals holds back repeats of one refusal record.
 	refusals *logging.Dedupe
+	// untrustedHTTPS is set once an untrusted peer has reported https.
+	untrustedHTTPS atomic.Bool
 }
 
 // routeMux is a ServeMux that remembers every pattern registered on it, so
