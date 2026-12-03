@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.71.3](https://github.com/Heliopsy/tix/compare/v0.71.2...v0.71.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* name only the parents, copy sources and successors a caller may read ([7a30d4e](https://github.com/Heliopsy/tix/commit/7a30d4ebf64c6aa967efa14e687ad6e7bd7e04bb))
+
 ## [0.71.2](https://github.com/Heliopsy/tix/compare/v0.71.1...v0.71.2) (2026-12-03)
 
 
