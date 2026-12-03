@@ -20504,6 +20504,10 @@ components:
         requires_comment:
           description: RequiresComment refuses the move unless it carries a comment.
           type: boolean
+        requires_dependencies_done:
+          description: RequiresDependenciesDone refuses the move while the task depends
+            on a task that is neither finished nor deleted.
+          type: boolean
         requires_scope:
           $ref: '#/components/schemas/Scope'
           description: RequiresScope is a scope the actor must hold to make this move.

@@ -270,6 +270,7 @@ That is exit 2.
 | `from`, `to` | the edge |
 | `requires_comment` | the transition is refused without `--comment` |
 | `requires_scope` | the caller must hold this scope |
+| `requires_dependencies_done` | the transition is refused while the task depends on open tasks |
 
 ```console
 $ tix task mv rv-1 shipped
@@ -277,6 +278,34 @@ error: invalid: moving from "working" to "shipped" requires a comment
 
 $ tix task mv rv-1 shipped --comment "reviewed by ops"
 ```
+
+Dependencies are advisory by default: moving a task to done while it still depends on open work
+succeeds and only warns. `requires_dependencies_done: true` makes one transition enforce them:
+
+```yaml
+transitions:
+  - from: doing
+    to: done
+    requires_dependencies_done: true
+```
+
+```console
+$ tix task mv default-3 done
+error: precondition_failed: cannot move default-3 to "done": it still waits on default-2 (todo), default-5 (doing)
+```
+
+That is exit 6, and nothing moves. A dependency counts as open until it reaches a terminal state
+(done or cancelled) or is deleted. The refusal names at most five by reference and status and counts
+the rest (`and 3 more`). A dependency in a project you cannot read still blocks the move, because
+whether the work is finished does not depend on who moves the task, but it is never named: the
+refusal says `and 1 task you cannot see`. The rule may sit on any transition, so `from: todo, to:
+doing` with it reads "do not start until what this waits on is done".
+
+Every way of moving a task honours it: `task mv`, each hop of `--hops`, `task bulk move` (a failed
+outcome for that task, the others still move), `claim release --status`, `--dry-run`, the web, the
+TUI, HTTP and MCP, and a calendar client ticking the task, which gets 403 with the same sentence.
+The web lanes lock the tick for a task that still waits, and the TUI's project view lists the rule
+as `(requires done dependencies)`.
 
 ### Reaching a state through another
 
