@@ -605,3 +605,26 @@ func TestDAVSyncIsHeldOnlyByAnAppPassword(t *testing.T) {
 		t.Errorf("a viewer cannot manage their app passwords: %v", err)
 	}
 }
+
+// ReadsEveryProject is a promise that Can answers a task read alike for every
+// project, which is what lets the service skip the per-project check.
+func TestReadsEveryProjectMeansCanReadsAlikeEverywhere(t *testing.T) {
+	p := New()
+	actors := []*core.Actor{
+		{ID: "u", TenantID: tenantA, Scopes: []core.Scope{core.ScopeAll}},
+		{ID: "r", TenantID: tenantA, Scopes: []core.Scope{core.ScopeTaskRead}},
+		{ID: "n", TenantID: tenantA, Scopes: []core.Scope{core.ScopeEventSubscribe}},
+		{ID: "pin", TenantID: tenantA, ProjectID: projA, Scopes: []core.Scope{core.ScopeTaskRead}},
+		nil,
+	}
+	for _, a := range actors {
+		inA := p.Allowed(a, ActionTaskRead, Resource{TenantID: tenantA, ProjectID: projA})
+		inB := p.Allowed(a, ActionTaskRead, Resource{TenantID: tenantA, ProjectID: projB})
+		if p.ReadsEveryProject(a) && inA != inB {
+			t.Errorf("actor %+v: ReadsEveryProject but reads %v in A and %v in B", a, inA, inB)
+		}
+		if a != nil && a.ProjectID != "" && p.ReadsEveryProject(a) {
+			t.Errorf("a pinned actor reads every project")
+		}
+	}
+}
