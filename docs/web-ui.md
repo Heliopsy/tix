@@ -509,7 +509,7 @@ everything a board draws or a move depends on:
 | Each state's `category` | What colour and grouping are derived from everywhere |
 | The transitions, in declared order | The edges the route finder walks, in the order it enumerates them |
 | Each transition's `from` and `to` | Whether a move is legal at all |
-| `requires_scope`, `requires_comment` | A move legal here and refused there is not one control |
+| `requires_scope`, `requires_comment`, `requires_dependencies_done` | A move legal here and refused there is not one control |
 
 Not compared, because none of them can change a column or a move: `initial`, `default_lease`, and the
 per-state `revert_on_lease_expiry` and `revert_to`. Not compared either, and deliberately: the
