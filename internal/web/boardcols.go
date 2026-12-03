@@ -40,6 +40,7 @@ func moreHref(r *http.Request, route, key string) string {
 	query.Del("flash")
 	query.Del("flashref")
 	query.Del(FlashUndoParam)
+	query.Del(FlashSigParam)
 	query.Add(MoreParam, key)
 	return route + "?" + query.Encode()
 }

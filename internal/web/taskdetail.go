@@ -5,6 +5,9 @@ package web
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -970,10 +973,10 @@ func transitionSteps(r *http.Request) ([]string, error) {
 // control but always threw the reader onto the task screen afterwards.
 func (h *handler) afterTransition(w http.ResponseWriter, r *http.Request, ref core.TaskRef, flash, undo string) {
 	if next := field(r, "next"); next != "" {
-		redirectTo(w, r, withUndo(safeNext(next), undo), "t-"+ref.String(), flash)
+		redirectTo(w, r, withUndo(r, safeNext(next), ref.String(), undo), "t-"+ref.String(), flash)
 		return
 	}
-	redirect(w, r, withUndo(flashRef(taskPath(r), refIfUndo(ref, undo)), undo), flash)
+	redirect(w, r, withUndo(r, flashRef(taskPath(r), refIfUndo(ref, undo)), ref.String(), undo), flash)
 }
 
 // UndoRestore is the undo a soft delete offers: restoring the task.
@@ -982,8 +985,13 @@ const UndoRestore = "restore"
 // FlashUndoParam carries what reverses the action a flash reports.
 const FlashUndoParam = "flashundo"
 
-// withUndo adds the undo a toast offers to a redirect target.
-func withUndo(target, undo string) string {
+// FlashSigParam carries the MAC that shows the server wrote the undo.
+const FlashSigParam = "flashsig"
+
+// withUndo adds the undo a toast offers to a redirect target, signed for this
+// browser and session over the task it names, so an address built by anyone
+// else draws no Undo.
+func withUndo(r *http.Request, target, ref, undo string) string {
 	if undo == "" {
 		return target
 	}
@@ -991,7 +999,35 @@ func withUndo(target, undo string) string {
 	if strings.Contains(target, "?") {
 		sep = "&"
 	}
-	return target + sep + FlashUndoParam + "=" + url.QueryEscape(undo)
+	return target + sep + FlashUndoParam + "=" + url.QueryEscape(undo) +
+		"&" + FlashSigParam + "=" + undoSig(r, ref, undo)
+}
+
+// undoSig is the MAC of one undo and the task it names, keyed by the value
+// this request's forms carry, which no other browser or session shares.
+func undoSig(r *http.Request, ref, undo string) string {
+	key, _ := r.Context().Value(csrfKey{}).(string)
+	mac := hmac.New(sha256.New, []byte(key))
+	_, _ = mac.Write([]byte("tix-undo\x00" + ref + "\x00" + undo))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
+// signedUndo returns the undo a request's address offers when the server
+// signed it for this browser, and "" otherwise.
+func signedUndo(r *http.Request) string {
+	q := r.URL.Query()
+	undo := q.Get(FlashUndoParam)
+	if undo == "" {
+		return ""
+	}
+	if key, _ := r.Context().Value(csrfKey{}).(string); key == "" {
+		return ""
+	}
+	want := undoSig(r, q.Get("flashref"), undo)
+	if !hmac.Equal([]byte(q.Get(FlashSigParam)), []byte(want)) {
+		return ""
+	}
+	return undo
 }
 
 // refIfUndo names the task only when there is an undo to offer for it, since
@@ -1022,7 +1058,7 @@ func (h *handler) deleteTask(w http.ResponseWriter, r *http.Request) error {
 		redirect(w, r, backTo(r), "task deleted permanently")
 		return nil
 	}
-	redirect(w, r, withUndo(flashRef(backTo(r), ref.String()), UndoRestore), "task deleted")
+	redirect(w, r, withUndo(r, flashRef(backTo(r), ref.String()), ref.String(), UndoRestore), "task deleted")
 	return nil
 }
 

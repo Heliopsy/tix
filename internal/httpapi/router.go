@@ -231,6 +231,7 @@ func New(cfg Config) (*Router, error) {
 		rt.logRequest,
 		rt.withRequestID,
 		rt.withForwarded,
+		defaultHeaders,
 		rt.recoverPanic,
 	)
 	return rt, nil

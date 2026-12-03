@@ -122,7 +122,7 @@ func (h *handler) bulkTasks(w http.ResponseWriter, r *http.Request) error {
 	if result.Action == core.BulkDelete && result.Applied > 0 && !checked(r, confirmParam) {
 		undo = undoBulkRestorePrefix + strings.Join(result.AppliedRefs(), ",")
 	}
-	redirect(w, r, withUndo(back, undo), bulkFlash(langOf(r), in, result))
+	redirect(w, r, withUndo(r, back, "", undo), bulkFlash(langOf(r), in, result))
 	return nil
 }
 

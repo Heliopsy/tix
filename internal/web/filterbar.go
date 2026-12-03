@@ -37,7 +37,7 @@ const pickTag = "tag"
 
 // listingDropped are the parameters a change of filter leaves behind: the
 // position in the old selection, and what belonged to the page it was on.
-var listingDropped = []string{CursorParam, TrailParam, PageParam, "flash", "flashref", FlashUndoParam, DialogParam}
+var listingDropped = []string{CursorParam, TrailParam, PageParam, "flash", "flashref", FlashUndoParam, FlashSigParam, DialogParam}
 
 // foldPicks applies the Filters popover's pickers to an expression.
 func foldPicks(expression string, form url.Values) string {

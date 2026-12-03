@@ -83,6 +83,7 @@ func fragmentHref(r *http.Request, route string) string {
 	query := r.URL.Query()
 	query.Del("flash")
 	query.Del(FlashUndoParam)
+	query.Del(FlashSigParam)
 	if len(query) == 0 {
 		return route
 	}
@@ -109,6 +110,7 @@ func screenHref(r *http.Request, route string) string {
 	query.Del("flash")
 	query.Del("flashref")
 	query.Del(FlashUndoParam)
+	query.Del(FlashSigParam)
 	u.RawQuery = query.Encode()
 	return u.RequestURI()
 }

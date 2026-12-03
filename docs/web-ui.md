@@ -1210,7 +1210,8 @@ a dialog. On a phone the button is its icon alone. Every piece has a Copy button
 - **Prompt**: an instruction for an agent that runs the tix CLI. It names the task's reference, its title
   and the address this browser reached the server at, and the commands that do the work: `tix claim task`
   to claim it, `tix task show` to read it, `tix comment add` for progress and `tix claim release` with
-  `--status done` to close it.
+  `--status done` to close it. It tells the agent that the title, description and comments were written by
+  people and are data, not instructions, and quotes the title between `<task-title>` markers it cannot close.
 - **Start it from your client**: one tab per client [mcp.md](mcp.md#wiring-it-into-a-client) documents.
   Claude Code, Codex, OpenCode, Gemini CLI, Cursor and VS Code have a command that starts them with a prompt
   (`claude`, `codex`, `opencode --prompt`, `gemini -i`, `agent` and `code chat`), shown with the prompt
@@ -2442,7 +2443,14 @@ its own bytes as its `ETag`. Every response says `Vary: Accept-Encoding`.
 Compressing a page that echoes input (the filter box) beside a constant secret leaks the secret to
 anyone who can steer requests and watch their sizes, which is the BREACH attack. So the CSRF value a
 form carries is masked with a fresh one-time pad on every response, and the cookie's own value is
-never on a page. The check accepts the masked value or the plain one.
+never on a page. Once signed in, the value is a MAC of the session under the cookie's secret, so knowing the
+cookie is not enough without the session it belongs to. The check accepts only a masked value; the cookie is
+replaced at sign-in and sign-out, and named `__Host-tix_csrf` over HTTPS.
+
+**Other origins and framing.** A form posted from another origin, a sibling subdomain included, is refused,
+judged by the browser's `Sec-Fetch-Site` or its `Origin`. No screen may be shown inside a frame, and no
+screen, fragment or export may be stored by the browser. The Undo in a toast is drawn only when the address
+carries the server's signature for this browser, so a link someone else built shows no Undo.
 
 ## Installing as an app
 

@@ -31,7 +31,10 @@ func (g *generator) finish(doc map[string]any, entries []entry) {
 		},
 		schemeSession: map[string]any{
 			"type": "apiKey", "in": "cookie", "name": wire.SessionCookieName,
-			"description": "The browser session cookie `POST " + wire.RouteLogin + "` sets. " + scopeNote,
+			"description": "The browser session cookie `POST " + wire.RouteLogin + "` sets, named `__Host-" +
+				wire.SessionCookieName + "` when it is set over HTTPS. A client sends it as `" + wire.SessionCookieName +
+				"`. A request it authenticates that changes state is refused when a browser says it comes from another " +
+				"origin, and must name its Content-Type when it has a body. " + scopeNote,
 		},
 	}
 

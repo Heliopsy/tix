@@ -112,7 +112,7 @@ func (v *visitor) do(method, path string, form url.Values) (*http.Response, stri
 	v.w.t.Helper()
 	var body io.Reader
 	if form != nil {
-		form.Set("csrf_token", v.cookie(web.CSRFCookieName))
+		form.Set("csrf_token", web.FormToken(v.cookie(web.CSRFCookieName), v.cookie(auth.SessionCookieName)))
 		body = strings.NewReader(form.Encode())
 	}
 	req, err := http.NewRequest(method, v.w.srv.URL+path, body)

@@ -51,7 +51,7 @@ func (a *BasicDAVAuthenticator) Authenticate(ctx context.Context, r *http.Reques
 		return nil, core.Unauthenticated("an app password is required; create one with tix dav password create")
 	}
 	if r.Header.Get("Authorization") == "" {
-		if c, err := r.Cookie(SessionCookieName); err == nil && c.Value != "" {
+		if SessionTokenFrom(r) != "" {
 			return refused()
 		}
 		return nil, ErrNoCredential

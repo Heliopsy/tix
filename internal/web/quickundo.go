@@ -201,5 +201,5 @@ func redirectToUndo(w http.ResponseWriter, r *http.Request, path, fragment, flas
 		}
 		target += sep + "flash=" + url.QueryEscape(flash)
 	}
-	redirectTo(w, r, withUndo(target, undo), fragment, "")
+	redirectTo(w, r, withUndo(r, target, strings.TrimPrefix(fragment, "t-"), undo), fragment, "")
 }

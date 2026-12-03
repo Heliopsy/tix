@@ -174,7 +174,7 @@ func TestOpenANewTaskHonoursAStoredChoice(t *testing.T) {
 				t.Fatal(err)
 			}
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-			req.Header.Set("Cookie", web.CSRFCookieName+"="+b.cookie(web.CSRFCookieName))
+			req.Header.Set("Cookie", web.CSRFCookieName+"="+b.csrfCookie())
 			if tc.cookie != nil {
 				req.Header.Set("Cookie", req.Header.Get("Cookie")+"; "+web.OpenAfterAddCookie+"="+*tc.cookie)
 			}

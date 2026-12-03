@@ -195,6 +195,7 @@ func (h *handler) finishSignIn(w http.ResponseWriter, r *http.Request, result *c
 	}
 	session := result.Session
 	http.SetCookie(w, auth.SessionCookie(*session, h.secureCookie(r)))
+	r = h.rotateCSRF(w, r, session.Token)
 	if len(result.RecoveryCodes) > 0 {
 		// A sign-in that completed by enrolling issues the codes, and nothing
 		// can produce them again, so they are shown before the reader goes on
@@ -370,7 +371,10 @@ func (h *handler) doLogout(w http.ResponseWriter, r *http.Request) error {
 	if err := h.svc.Logout(r.Context()); err != nil && !core.IsKind(err, core.KindUnauthenticated) {
 		return err
 	}
-	http.SetCookie(w, auth.ClearSessionCookie(h.secureCookie(r)))
+	for _, c := range auth.ClearSessionCookies(h.secureCookie(r)) {
+		http.SetCookie(w, c)
+	}
+	h.rotateCSRF(w, r, "")
 	http.Redirect(w, r, RouteLogin, http.StatusSeeOther)
 	return nil
 }

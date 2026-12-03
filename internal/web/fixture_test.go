@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/heliopsy/tix/internal/auth"
 	"github.com/heliopsy/tix/internal/clock"
 	"github.com/heliopsy/tix/internal/connections"
 	"github.com/heliopsy/tix/internal/core"
@@ -578,9 +579,16 @@ func (b *browser) stamp(req *http.Request) {
 	}
 }
 
-// csrf returns the value the browser's current CSRF cookie carries, fetching a
-// page first when it holds none.
+// csrf returns a form token for the browser's current CSRF cookie and
+// session, as a page would carry it.
 func (b *browser) csrf() string {
+	b.t.Helper()
+	return web.FormToken(b.csrfCookie(), b.cookie(auth.SessionCookieName))
+}
+
+// csrfCookie returns the value the browser's CSRF cookie carries, fetching a
+// page first when it holds none.
+func (b *browser) csrfCookie() string {
 	b.t.Helper()
 	if value := b.cookie(web.CSRFCookieName); value != "" {
 		return value

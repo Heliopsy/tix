@@ -14,8 +14,42 @@ import (
 	"github.com/heliopsy/tix/internal/id"
 )
 
-// SessionCookieName is the cookie a browser session token travels in.
+// SessionCookieName is the cookie a session token travels in over plain HTTP,
+// and the name the CLI and the mobile app send it under.
 const SessionCookieName = "tix_session"
+
+// SecureSessionCookieName is the cookie a browser session travels in over
+// HTTPS. The __Host- prefix makes the browser refuse one set by a sibling
+// subdomain or with a Domain, so another host on the site cannot plant it.
+const SecureSessionCookieName = "__Host-" + SessionCookieName
+
+// SessionCookieFrom returns the session cookie a request carries, the
+// __Host- one when there is one, so a plain cookie planted beside it is never
+// the one read.
+func SessionCookieFrom(r *http.Request) (*http.Cookie, bool) {
+	for _, name := range []string{SecureSessionCookieName, SessionCookieName} {
+		if c, err := r.Cookie(name); err == nil && c.Value != "" {
+			return c, true
+		}
+	}
+	return nil, false
+}
+
+// SessionTokenFrom returns the session token a request carries, or "".
+func SessionTokenFrom(r *http.Request) string {
+	if c, ok := SessionCookieFrom(r); ok {
+		return c.Value
+	}
+	return ""
+}
+
+// sessionCookieName is the name a session cookie is set under.
+func sessionCookieName(secure bool) string {
+	if secure {
+		return SecureSessionCookieName
+	}
+	return SessionCookieName
+}
 
 // StoredSession is the persisted half of a session: a hash and its metadata.
 //
@@ -260,9 +294,10 @@ func SessionRef(tokenHash string) string {
 // HttpOnly and SameSite are always set. Secure follows the caller, because the
 // server binds loopback over plain HTTP by default and a Secure cookie would
 // never be sent there; a non-loopback bind requires TLS or an explicit opt-out.
+// A Secure cookie takes the __Host- name.
 func NewSessionCookie(token string, expires time.Time, secure bool) *http.Cookie {
 	return &http.Cookie{ // #nosec G124 -- HttpOnly and SameSite are always set; Secure tracks TLS, see above
-		Name:     SessionCookieName,
+		Name:     sessionCookieName(secure),
 		Value:    token,
 		Path:     "/",
 		Expires:  expires,
@@ -303,10 +338,18 @@ func RenewedSessionCookie(token string, term *core.SessionTerm, secure bool) *ht
 	return c
 }
 
-// ClearSessionCookie builds the cookie that removes a session from the browser.
-func ClearSessionCookie(secure bool) *http.Cookie {
-	// #nosec G124 -- delegates to NewSessionCookie, which sets HttpOnly and SameSite.
-	c := NewSessionCookie("", time.Unix(0, 0).UTC(), secure)
-	c.MaxAge = -1
-	return c
+// ClearSessionCookies builds the cookies that remove a session from the
+// browser: the one this scheme sets and, over HTTPS, the plain one an older
+// release set.
+func ClearSessionCookies(secure bool) []*http.Cookie {
+	clear := func(name string) *http.Cookie {
+		// #nosec G124 -- delegates to NewSessionCookie, which sets HttpOnly and SameSite.
+		c := NewSessionCookie("", time.Unix(0, 0).UTC(), secure)
+		c.Name, c.MaxAge = name, -1
+		return c
+	}
+	if !secure {
+		return []*http.Cookie{clear(SessionCookieName)}
+	}
+	return []*http.Cookie{clear(SecureSessionCookieName), clear(SessionCookieName)}
 }

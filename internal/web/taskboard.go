@@ -282,6 +282,7 @@ func narrowHref(r *http.Request, keys []string) string {
 	query.Del(PageParam)
 	query.Del("flash")
 	query.Del(FlashUndoParam)
+	query.Del(FlashSigParam)
 	terms := make([]string, 0, len(keys))
 	for _, key := range keys {
 		terms = append(terms, "project:"+key)
