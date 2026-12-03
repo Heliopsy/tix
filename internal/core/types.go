@@ -666,7 +666,7 @@ type Task struct {
 	Ref string `json:"ref" yaml:"ref"`
 
 	// ParentID is the ID of the task this one is a subtask of. Empty for a top-
-	// level task.
+	// level task, and when the reader may not read the parent.
 	ParentID string `json:"parent_id,omitempty" yaml:"parent_id,omitempty"`
 	// Title is the task's one-line summary.
 	Title string `json:"title" yaml:"title"`
@@ -721,11 +721,12 @@ type Task struct {
 	// repeat. Finishing a repeating task spawns its next occurrence.
 	Recurrence string `json:"recurrence,omitempty" yaml:"recurrence,omitempty"`
 	// RecurrenceNextID is the ID of the occurrence this task spawned when it
-	// was finished. Once set, the task never spawns again.
+	// was finished. Once set, the task never spawns again. Empty when the
+	// reader may not read that occurrence.
 	RecurrenceNextID string `json:"recurrence_next_id,omitempty" yaml:"recurrence_next_id,omitempty"`
 
 	// CopiedFromID names the task this one was copied from, when the copy was
-	// asked to keep that link.
+	// asked to keep that link and the reader may read that task.
 	CopiedFromID string `json:"copied_from_id,omitempty" yaml:"copied_from_id,omitempty"`
 
 	// Lease is how long a claim on this task holds when the claim names no

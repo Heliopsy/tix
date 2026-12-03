@@ -19664,7 +19664,7 @@ components:
             - string
         copied_from_id:
           description: CopiedFromID names the task this one was copied from, when
-            the copy was asked to keep that link.
+            the copy was asked to keep that link and the reader may read that task.
           type: string
         created_at:
           description: CreatedAt is when the task was created, RFC 3339.
@@ -19735,7 +19735,7 @@ components:
           type: array
         parent_id:
           description: ParentID is the ID of the task this one is a subtask of. Empty
-            for a top- level task.
+            for a top- level task, and when the reader may not read the parent.
           type: string
         priority:
           description: Priority orders tasks in a queue.
@@ -19749,7 +19749,8 @@ components:
           type: string
         recurrence_next_id:
           description: RecurrenceNextID is the ID of the occurrence this task spawned
-            when it was finished. Once set, the task never spawns again.
+            when it was finished. Once set, the task never spawns again. Empty when
+            the reader may not read that occurrence.
           type: string
         ref:
           description: Ref is the human reference, the project key and Seq such as
