@@ -9,6 +9,7 @@ import (
 
 	"github.com/heliopsy/tix/internal/core"
 	"github.com/heliopsy/tix/internal/id"
+	"github.com/heliopsy/tix/internal/store"
 	sqlb "github.com/heliopsy/tix/internal/store/sql"
 )
 
@@ -83,12 +84,16 @@ func (t *tx) CreateInboxChannel(ctx context.Context, c *core.InboxChannel) error
 	if err != nil {
 		return err
 	}
+	secret, err := t.sealSecret(store.PurposeChannelSecret, c.ID, c.Secret)
+	if err != nil {
+		return err
+	}
 	ins := t.insert("inbox_channels").
 		Set("id", c.ID).
 		Set("actor_id", c.ActorID).
 		Set("name", c.Name).
 		Set("url", c.URL).
-		Set("secret", c.Secret).
+		Set("secret", secret).
 		Set("format", string(c.Format)).
 		Set("kinds", kinds).
 		Set("active", sqlb.BoolInt(c.Active)).
@@ -131,6 +136,9 @@ func (t *tx) GetInboxChannel(ctx context.Context, channelID string) (*core.Inbox
 		}
 		return nil, err
 	}
+	if c.Secret, err = t.openSecret(store.PurposeChannelSecret, c.ID, c.Secret); err != nil {
+		return nil, err
+	}
 	return &c, nil
 }
 
@@ -153,6 +161,9 @@ func (t *tx) ListInboxChannels(ctx context.Context, actorIDs []string) ([]core.I
 	for rows.Next() {
 		c, err := scanChannel(rows)
 		if err != nil {
+			return nil, err
+		}
+		if c.Secret, err = t.openSecret(store.PurposeChannelSecret, c.ID, c.Secret); err != nil {
 			return nil, err
 		}
 		out = append(out, c)

@@ -74,6 +74,9 @@ type Store struct {
 	listenMu   sync.Mutex
 	listening  bool
 	stopListen context.CancelFunc
+
+	// sealer seals signing secrets at rest; nil stores them as given.
+	sealer store.SecretSealer
 }
 
 // Open connects to the PostgreSQL database named by dsn. It refuses to return

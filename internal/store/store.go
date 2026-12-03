@@ -805,6 +805,10 @@ type WebhookTx interface {
 	GetWebhook(ctx context.Context, id string) (*core.WebhookEndpoint, error)
 	ListWebhooks(ctx context.Context) ([]core.WebhookEndpoint, error)
 	DeleteWebhook(ctx context.Context, id string) error
+	// SealStoredSecrets seals the webhook and channel signing secrets this
+	// tenant still stores in plaintext, returning how many. A store given no
+	// sealer seals nothing.
+	SealStoredSecrets(ctx context.Context) (int, error)
 
 	EnqueueDelivery(ctx context.Context, d *core.WebhookDelivery) error
 	// ClaimDeliveries locks pending deliveries so concurrent processes do not

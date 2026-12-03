@@ -1384,7 +1384,9 @@ Deliveries carry `X-Tix-Event`, `X-Tix-Delivery`, `X-Tix-Timestamp` and `X-Tix-S
 `sha256=` followed by the hex HMAC of the timestamp and body under the endpoint's secret. Verify it before
 trusting a delivery.
 
-A signing secret is stored write-only: no read of an endpoint ever returns it. Register one without a secret
+A signing secret is stored write-only: no read of an endpoint ever returns it. When `auth.totp_key` is set,
+the secret is sealed at rest under that key, bound to its endpoint, as personal channel secrets are; `tix serve`
+seals any secret still stored in plaintext when it starts. Register one without a secret
 and tix generates one, returned in the response to that registration alone, as `secret` beside the
 endpoint's fields:
 
