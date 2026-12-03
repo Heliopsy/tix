@@ -16,6 +16,7 @@ import (
 
 	"github.com/heliopsy/tix/internal/auth"
 	"github.com/heliopsy/tix/internal/core"
+	"github.com/heliopsy/tix/internal/httpapi"
 	"github.com/heliopsy/tix/internal/store"
 	"github.com/heliopsy/tix/internal/wire"
 )
@@ -132,5 +133,32 @@ func TestSSHLoginRoutesRefuseWhatTheServiceRefuses(t *testing.T) {
 		!strings.Contains(text, "not valid for this server") {
 		t.Fatalf("a challenge for one host of the tenant on another answered %d %s, want 401",
 			relayed.StatusCode, text)
+	}
+}
+
+// A challenge is issued only for a host the deployment answers as: its public
+// address or a tenant's claimed domain. A relay that names its own host would
+// otherwise get a challenge its victim's client accepts as genuine.
+func TestSSHLoginRoutesRefuseAHostTheServerDoesNotAnswerAs(t *testing.T) {
+	f := newFixtureWith(t, func(f *apiFixture, cfg *httpapi.Config) {
+		cfg.DefaultTenantID = f.tenantA.ID
+		cfg.PublicURL = "https://tix.example"
+	})
+	for _, host := range []string{"evil.example", "acme.test.evil.example"} {
+		resp := f.do(http.MethodPost, wire.RouteSSHChallenge, host, "", nil)
+		if text := bodyText(t, resp); resp.StatusCode != http.StatusUnprocessableEntity {
+			t.Errorf("a challenge for %s answered %d %s, want 422", host, resp.StatusCode, text)
+		}
+		verify := f.do(http.MethodPost, wire.RouteSSHVerify, host, "", core.SSHLoginInput{
+			PublicKey: "ssh-ed25519 AAAA", Signature: "x", Nonce: "y",
+		})
+		if text := bodyText(t, verify); verify.StatusCode != http.StatusUnprocessableEntity {
+			t.Errorf("a verify for %s answered %d %s, want 422", host, verify.StatusCode, text)
+		}
+	}
+	for _, host := range []string{"tix.example", f.hostA} {
+		resp := f.do(http.MethodPost, wire.RouteSSHChallenge, host, "", nil)
+		mustStatus(t, resp, http.StatusOK)
+		_ = resp.Body.Close()
 	}
 }

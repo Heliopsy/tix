@@ -97,7 +97,7 @@ func TestEnrolKeepsTheSecretOffStandardOutput(t *testing.T) {
 	c := newCLI(t)
 	c.mustRun("user", "create", "ada@example.com", "--password", "correct horse battery",
 		"--handle", "ada", "--role", string(core.RoleAdmin))
-	env := []string{totpKey, EnvToken + "=" + actorToken(t, c, "ada")}
+	env := []string{totpKey, EnvToken + "=" + accountToken(t, c, "ada")}
 
 	got := c.runTTYEnv(env, func(stderr string) string { return codeFrom(t, stderr) + "\n" },
 		"user", "totp", "enrol", "-o", "json")
@@ -123,7 +123,7 @@ func TestEnrolDrawsAScannableCodeWhereTheTerminalCanShowOne(t *testing.T) {
 	c := newCLI(t)
 	c.mustRun("user", "create", "ada@example.com", "--password", "correct horse battery",
 		"--handle", "ada", "--role", string(core.RoleAdmin))
-	env := []string{totpKey, EnvToken + "=" + actorToken(t, c, "ada")}
+	env := []string{totpKey, EnvToken + "=" + accountToken(t, c, "ada")}
 	reply := func(stderr string) string { return codeFrom(t, stderr) + "\n" }
 
 	drawn := c.runTTYEnv(env, reply, "user", "totp", "enrol", "--color", "-o", "json")
@@ -154,7 +154,7 @@ func TestEnrolWithoutASealingKeyIsRefused(t *testing.T) {
 	c.mustRun("user", "create", "ada@example.com", "--password", "correct horse battery",
 		"--handle", "ada", "--role", string(core.RoleAdmin))
 
-	got := c.runTTYEnv([]string{EnvToken + "=" + actorToken(t, c, "ada")},
+	got := c.runTTYEnv([]string{EnvToken + "=" + accountToken(t, c, "ada")},
 		func(string) string { return "000000\n" }, "user", "totp", "enrol")
 	if got.code != core.ExitPrecondtion {
 		t.Fatalf("exit = %d, want %d\n%s", got.code, core.ExitPrecondtion, got.err)

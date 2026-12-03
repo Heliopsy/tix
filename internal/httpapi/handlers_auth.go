@@ -4,6 +4,9 @@ package httpapi
 
 import (
 	"net/http"
+	"net/netip"
+	"net/url"
+	"strings"
 
 	"github.com/heliopsy/tix/internal/auth"
 	"github.com/heliopsy/tix/internal/core"
@@ -179,9 +182,14 @@ func (rt *Router) handleSessionPolicy(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleSSHChallenge issues a nonce bound to the host the request names, the
-// same value that resolved the tenant.
+// same value that resolved the tenant, when the server answers as that host.
 func (rt *Router) handleSSHChallenge(w http.ResponseWriter, r *http.Request) {
-	challenge, err := rt.cfg.Service.SSHLoginChallenge(core.WithAudience(r.Context(), hostOf(r)))
+	audience, err := rt.sshAudience(r)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	challenge, err := rt.cfg.Service.SSHLoginChallenge(core.WithAudience(r.Context(), audience))
 	if err != nil {
 		WriteError(w, err)
 		return
@@ -195,7 +203,12 @@ func (rt *Router) handleSSHLogin(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	result, err := rt.cfg.Service.SSHLogin(core.WithAudience(r.Context(), hostOf(r)), in)
+	audience, err := rt.sshAudience(r)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	result, err := rt.cfg.Service.SSHLogin(core.WithAudience(r.Context(), audience), in)
 	if err != nil {
 		WriteError(w, err)
 		return
@@ -476,4 +489,40 @@ func (rt *Router) handleRevokeSSHKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeNoContent(w)
+}
+
+// sshAudience is the host an SSH key sign-in is bound to: the request's host,
+// accepted only when this server answers as it. That is server.public_url, a
+// domain a tenant claims, or a loopback name. An unclaimed host falls back to
+// the default tenant for everything else, but a challenge minted for it would
+// carry a relay's own name, which is exactly what the victim's client checks.
+func (rt *Router) sshAudience(r *http.Request) (string, error) {
+	host := hostOf(r)
+	if host == "" {
+		return "", errSSHAudience(host)
+	}
+	if rt.publicURL != "" {
+		if u, err := url.Parse(rt.publicURL); err == nil && strings.EqualFold(u.Hostname(), host) {
+			return host, nil
+		}
+	}
+	if host == "localhost" {
+		return host, nil
+	}
+	if ip, err := netip.ParseAddr(strings.Trim(host, "[]")); err == nil && ip.IsLoopback() {
+		return host, nil
+	}
+	tenant, err := rt.cfg.Resolver.ResolveDomain(r.Context(), host)
+	switch {
+	case err == nil && tenant != nil:
+		return host, nil
+	case err != nil && !core.IsKind(err, core.KindNotFound) && !core.IsKind(err, core.KindInvalid):
+		return "", err
+	}
+	return "", errSSHAudience(host)
+}
+
+func errSSHAudience(host string) error {
+	return core.Precondition("this server does not answer as %q, so it signs in no SSH key there; "+
+		"use the address in server.public_url or a tenant's own domain", host)
 }

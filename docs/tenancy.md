@@ -230,7 +230,8 @@ shown once. Over SSH or on a local database, HOST is `server.public_url` (or the
 without it only the path is printed, with a reminder to put the address in front. It expires after 7 days
 unless `--expires` says otherwise, between one hour and 30 days.
 Opening it shows a page to choose a password and a display name, and accepting signs the person in,
-second factor rules included. An address of this tenant's user who holds no membership is granted one and
+second factor rules included. Accepting is a password sign-in, so a tenant with password sign-in disabled
+refuses it, as it refuses the sign-in form. An address of this tenant's user who holds no membership is granted one and
 keeps their password, which they confirm on the page instead. An address that belongs to a member who can
 already sign in is refused. An address of a person in another tenant gets an invite too; see below.
 
@@ -266,6 +267,8 @@ refused as a conflict. `tix user invite` sends an invite instead, and the person
 until they accept it with their own password, and with a code when their account has a second factor. An
 account of another tenant that has no password yet cannot be invited, because accepting would set its
 password and whoever holds the link would then hold the account everywhere; a global admin adds it instead.
+The same holds after the invite is written: if the account joins another tenant before the link is used,
+accepting and re-issuing it are both refused as a conflict.
 
 An administrator of one tenant must not be able to take over a person who also works in another, so for such
 a person a tenant admin who is not a global admin cannot set the password, require a password change or clear

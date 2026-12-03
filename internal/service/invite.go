@@ -343,6 +343,9 @@ func (l *Local) ReissueInvite(ctx context.Context, inviteID string, in core.Reis
 	if err != nil {
 		return nil, err
 	}
+	if err := l.checkReissue(ctx, actor, inviteID); err != nil {
+		return nil, err
+	}
 	var out *core.IssuedInvite
 	err = l.write(ctx, actor, func(m *mutation) error {
 		old, err := openInvite(ctx, m.tx, inviteID)
@@ -367,6 +370,52 @@ func (l *Local) ReissueInvite(ctx context.Context, inviteID string, in core.Reis
 	}
 	l.linkInvite(ctx, out)
 	return out, nil
+}
+
+// checkReissue refuses a new link for an invite that would now set the
+// password of an account belonging to another tenant. The check that guards
+// creating an invite has to hold for every later link too: the account may
+// have joined another tenant since.
+func (l *Local) checkReissue(ctx context.Context, actor *core.Actor, inviteID string) error {
+	var account *core.User
+	if err := l.read(ctx, actor, func(tx store.Tx) error {
+		inv, err := openInvite(ctx, tx, inviteID)
+		if err != nil {
+			return err
+		}
+		member, err := tx.GetActor(ctx, inv.UserID)
+		if err != nil {
+			return err
+		}
+		account, err = accountOf(ctx, tx, member)
+		return err
+	}); err != nil {
+		return err
+	}
+	found, err := l.inviteeByEmail(ctx, account.Email)
+	if err != nil {
+		return err
+	}
+	return l.checkPasswordReach(ctx, account, found.hash, actor.TenantID)
+}
+
+// checkPasswordReach refuses an invite that would set the password of an
+// account with none that holds a membership in another tenant: the password
+// would reach that tenant too, and the administrator holding the link would
+// hold the account there.
+func (l *Local) checkPasswordReach(ctx context.Context, account *core.User, hash, tenantID string) error {
+	if hash != "" {
+		return nil
+	}
+	elsewhere, err := l.memberElsewhere(ctx, account.ID, tenantID)
+	if err != nil {
+		return err
+	}
+	if elsewhere {
+		return core.Conflict("%s now belongs to an account in another tenant that has no password yet, "+
+			"so this invite cannot set one; ask a global admin to add it", account.Email)
+	}
+	return nil
 }
 
 // liveInvite is everything a usable invite token resolved to.
@@ -490,11 +539,17 @@ func (l *Local) AcceptInvite(ctx context.Context, token string, in core.AcceptIn
 	if live.invite.GrantsMembership {
 		return l.acceptMembership(ctx, live, surface, in)
 	}
+	if err := l.checkPasswordReach(ctx, live.user, live.hash, live.tenant.ID); err != nil {
+		return nil, err
+	}
 	hash, err := l.inviteePassword(ctx, live, in.Password)
 	if err != nil {
 		return nil, err
 	}
 	scope := core.TenantScope{TenantID: live.tenant.ID}
+	if err := l.passwordSignInAllowed(ctx, scope, live.user, core.LoginMethodPassword); err != nil {
+		return nil, err
+	}
 	cand := candidate{user: live.user, actor: live.actor, role: live.role, tenant: scope.TenantID}
 	sessionActor := cand.sessionActor(scope)
 
@@ -565,6 +620,9 @@ func (l *Local) acceptMembership(ctx context.Context, live liveInvite, surface c
 		return nil, errInvalidCredentials()
 	}
 	scope := core.TenantScope{TenantID: live.tenant.ID}
+	if err := l.passwordSignInAllowed(ctx, scope, live.user, core.LoginMethodPassword); err != nil {
+		return nil, err
+	}
 	cand := candidate{user: live.user, actor: live.actor, role: live.role, tenant: scope.TenantID}
 	sessionActor := cand.sessionActor(scope)
 	enrolment, err := l.enrolmentOf(ctx, live)

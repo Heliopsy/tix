@@ -264,6 +264,10 @@ const (
 // InviteTokenPrefix starts every public invite route; the secret follows it.
 const InviteTokenPrefix = APIPrefix + "/auth/invites/"
 
+// SignInRoutes are the POST routes that try a password, an invite secret or a
+// signed key. They are throttled per client address and may answer 429.
+var SignInRoutes = []string{RouteLogin, RouteSSHVerify, RouteInviteToken}
+
 // CalendarFeedPrefix starts every feed address, and CalendarFeedSuffix ends it.
 const (
 	CalendarFeedPrefix = APIPrefix + "/calendar/feeds/"
