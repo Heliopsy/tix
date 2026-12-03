@@ -129,7 +129,8 @@ func TestStreamStopsWhenRoleChanges(t *testing.T) {
 }
 
 // TestStreamSurvivesWhileCredentialHolds pins that re-checking does not close
-// a healthy stream, and that it happens once per ping rather than per event.
+// a healthy stream, and that a burst of events costs one check rather than one
+// per event.
 func TestStreamSurvivesWhileCredentialHolds(t *testing.T) {
 	ctx := context.Background()
 	f := newRevalidatingFixture(t, streamActor(), func() (*core.Actor, error) {
@@ -150,7 +151,7 @@ func TestStreamSurvivesWhileCredentialHolds(t *testing.T) {
 	}
 	waitUntil(t, "a revalidation tick", func() bool { return f.calls.Load() >= 1 })
 	if got := f.calls.Load(); got > 5 {
-		t.Fatalf("revalidated %d times for 20 events; it must ride the ping, not the event", got)
+		t.Fatalf("revalidated %d times for 20 events; a burst must share one check, not pay per event", got)
 	}
 
 	send(t, ctx, c, ClientMessage{Type: MsgPing, ID: "p"})
@@ -171,5 +172,40 @@ func TestStreamWithoutRevalidatorIsUnchanged(t *testing.T) {
 	send(t, ctx, c, ClientMessage{Type: MsgPing, ID: "p"})
 	if m := read(t, ctx, c); m.Type != MsgPong {
 		t.Fatalf("message = %+v, want a pong", m)
+	}
+}
+
+// TestStreamDeliversNothingAfterRevocation pins that an event is not written
+// on a credential that has gone, even when the next ping is a long way off.
+func TestStreamDeliversNothingAfterRevocation(t *testing.T) {
+	ctx := context.Background()
+	var revoked atomic.Bool
+	f := newRevalidatingFixture(t, streamActor(), func() (*core.Actor, error) {
+		if revoked.Load() {
+			return nil, core.Unauthenticated("invalid credentials")
+		}
+		return streamActor(), nil
+	})
+	f.stream.pingInterval = time.Hour
+	f.stream.recheckEvery = 0
+
+	c := f.dial(t, ctx)
+	subscribeOK(t, ctx, c, "s1", core.EventFilter{})
+
+	revoked.Store(true)
+	f.hub.Broadcast(core.Event{Seq: 1, TenantID: "tenant-1", Type: core.EventTaskCreated, ProjectID: "p1"})
+	readCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	for {
+		_, raw, err := c.Read(readCtx)
+		if err != nil {
+			if websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
+				t.Fatalf("close status = %v (err %v), want policy violation", websocket.CloseStatus(err), err)
+			}
+			return
+		}
+		if strings.Contains(string(raw), `"type":"event"`) {
+			t.Fatalf("an event was delivered on a revoked credential: %s", raw)
+		}
 	}
 }
