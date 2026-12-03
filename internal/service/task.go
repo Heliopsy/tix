@@ -593,6 +593,9 @@ func (l *Local) applyTransition(ctx context.Context, m *mutation, task *core.Tas
 		return nil, core.Forbidden("moving from %q to %q requires scope %q",
 			task.Status, in.To, edge.RequiresScope).WithDetail("scope", string(edge.RequiresScope))
 	}
+	if err := l.requireDependenciesDone(ctx, m.tx, edge, task); err != nil {
+		return nil, err
+	}
 	if err := requireLeaseToken(ctx, m.tx, task, in.LeaseToken, m.now, m.actor.ID); err != nil {
 		return nil, err
 	}

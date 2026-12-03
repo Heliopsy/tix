@@ -381,7 +381,7 @@ func (l *Local) ReleaseLease(ctx context.Context, ref core.TaskRef, token string
 		if err != nil {
 			return err
 		}
-		if err := l.releasableStatus(wf, task, actor, in); err != nil {
+		if err := l.releasableStatus(ctx, m.tx, wf, task, actor, in); err != nil {
 			return err
 		}
 
@@ -795,7 +795,9 @@ func staleLease(task *core.Task) error {
 }
 
 // releasableStatus validates the final status a release carries.
-func (l *Local) releasableStatus(wf *core.Workflow, task *core.Task, actor *core.Actor, in core.ReleaseInput) error {
+func (l *Local) releasableStatus(ctx context.Context, tx store.Tx, wf *core.Workflow, task *core.Task, actor *core.Actor,
+	in core.ReleaseInput,
+) error {
 	if in.Status == "" {
 		return nil
 	}
@@ -815,5 +817,5 @@ func (l *Local) releasableStatus(wf *core.Workflow, task *core.Task, actor *core
 	if !l.mayCross(actor, transition, task.ProjectID) {
 		return core.Forbidden("moving to %q requires scope %q", in.Status, transition.RequiresScope)
 	}
-	return nil
+	return l.requireDependenciesDone(ctx, tx, transition, task)
 }
