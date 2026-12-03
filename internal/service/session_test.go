@@ -281,15 +281,15 @@ func TestNoCredentialReachesHistory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateToken: %v", err)
 	}
-	next := "another-long-enough-secret"
-	if _, err := l.UpdateUser(ctx, user.ID, core.UpdateUserInput{Password: &next}); err != nil {
-		t.Fatalf("UpdateUser: %v", err)
-	}
 	logout := WithSessionToken(authContext(&core.Actor{
 		ID: user.ID, TenantID: scope.TenantID, Kind: core.ActorUser, Role: core.RoleMember,
 	}), session.Token)
 	if err := l.Logout(logout); err != nil {
 		t.Fatalf("Logout: %v", err)
+	}
+	next := "another-long-enough-secret"
+	if _, err := l.UpdateUser(ctx, user.ID, core.UpdateUserInput{Password: &next}); err != nil {
+		t.Fatalf("UpdateUser: %v", err)
 	}
 
 	secrets := map[string]string{

@@ -190,6 +190,9 @@ func (l *Local) CreateUser(ctx context.Context, in core.CreateUserInput) (*core.
 	if role == "" {
 		role = defaultUserRole
 	}
+	if err := l.roleCeiling(ctx, actor, role); err != nil {
+		return nil, err
+	}
 
 	hash := ""
 	if in.Password != "" {
@@ -411,6 +414,19 @@ func (l *Local) UpdateUser(ctx context.Context, id string, in core.UpdateUserInp
 		if err != nil {
 			return err
 		}
+		if err := l.roleCeiling(ctx, actor, priorRole); err != nil {
+			return err
+		}
+		if in.Role != nil {
+			if err := l.roleCeiling(ctx, actor, *in.Role); err != nil {
+				return err
+			}
+			if priorRole == core.RoleAdmin && *in.Role != core.RoleAdmin {
+				if err := keepsAnAdmin(ctx, m.tx, actor, subject.ID); err != nil {
+					return err
+				}
+			}
+		}
 		if in.RequirePasswordChange != nil {
 			u.RequirePasswordChange = *in.RequirePasswordChange
 		}
@@ -425,12 +441,21 @@ func (l *Local) UpdateUser(ctx context.Context, id string, in core.UpdateUserInp
 				return err
 			}
 		}
+		var ended revoked
+		if hash != "" && subject.ID != actor.ID {
+			if ended, err = endCredentials(ctx, m, subject.ID); err != nil {
+				return err
+			}
+		}
 		out = asMember(u, subject)
 		if err := logUserUpdate(ctx, m, prior, u, priorOff, subject.DisabledAt != nil, hash != "",
 			priorRole, in.Role); err != nil {
 			return err
 		}
 		payload := map[string]any{"email": u.Email, "password_changed": hash != ""}
+		if ended.sessions > 0 || ended.tokens > 0 {
+			payload["sessions_ended"], payload["tokens_revoked"] = ended.sessions, ended.tokens
+		}
 		if in.Role != nil {
 			payload["role"] = string(*in.Role)
 		}
@@ -539,6 +564,60 @@ func applyStanding(ctx context.Context, m *mutation, u *core.User, subject *core
 	return nil
 }
 
+// roleCeiling refuses a role the caller does not hold every scope of, whether
+// it is being granted or is the role of the person being changed.
+func (l *Local) roleCeiling(ctx context.Context, actor *core.Actor, role core.Role) error {
+	if role == "" {
+		return nil
+	}
+	if err := l.policy.CanGrantRole(actor, role); err != nil {
+		noteDenied(ctx, actor, err)
+		return err
+	}
+	return nil
+}
+
+// keepsAnAdmin refuses taking the admin role away from the actor when no other
+// admin of the tenant could still act, so a tenant is never left with nobody
+// able to administer it. A caller holding "*" that is not the actor is itself
+// an admin who remains: an admin of the tenant, the shell holding the
+// database, or a global admin standing in.
+func keepsAnAdmin(ctx context.Context, tx store.Tx, caller *core.Actor, actorID string) error {
+	if caller.ID != actorID && caller.HasScope(core.ScopeAll) {
+		return nil
+	}
+	members, err := tx.ListMembers(ctx)
+	if err != nil {
+		return err
+	}
+	for _, mem := range members {
+		if mem.Role != core.RoleAdmin || mem.ActorID == actorID {
+			continue
+		}
+		withdrawn, err := StandingWithdrawn(ctx, tx, mem.ActorID)
+		if err != nil {
+			return err
+		}
+		if !withdrawn {
+			return nil
+		}
+	}
+	return core.Conflict("this is the tenant's last admin; make somebody else an admin first").
+		WithDetail("reason", ReasonLastAdmin)
+}
+
+// endCredentials ends an actor's sessions and revokes its tokens in this
+// tenant, leaving its SSH keys.
+func endCredentials(ctx context.Context, m *mutation, actorID string) (revoked, error) {
+	var out revoked
+	var err error
+	if out.sessions, err = m.tx.DeleteActorSessions(ctx, actorID); err != nil {
+		return out, err
+	}
+	out.tokens, err = m.tx.RevokeActorTokens(ctx, actorID, m.now)
+	return out, err
+}
+
 // revoked counts the credentials revokeStanding ended.
 type revoked struct {
 	sessions, tokens, keys int64
@@ -602,8 +681,16 @@ func (l *Local) DeleteUser(ctx context.Context, id string) error {
 		if err != nil {
 			return err
 		}
-		switch _, err := m.tx.GetMember(ctx, a.ID); {
+		switch mem, err := m.tx.GetMember(ctx, a.ID); {
 		case err == nil:
+			if err := l.roleCeiling(ctx, actor, mem.Role); err != nil {
+				return err
+			}
+			if mem.Role == core.RoleAdmin {
+				if err := keepsAnAdmin(ctx, m.tx, actor, a.ID); err != nil {
+					return err
+				}
+			}
 			if err := m.tx.RemoveMember(ctx, a.ID); err != nil {
 				return err
 			}

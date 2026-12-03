@@ -632,6 +632,7 @@ func (l *Local) mintSession(ctx context.Context, scope core.TenantScope, actor *
 func (l *Local) mintSessionIf(ctx context.Context, scope core.TenantScope, actor *core.Actor, origin core.SessionOrigin,
 	also func(*mutation) (bool, error),
 ) (*core.LoginResult, error) {
+	withholdReplay(ctx)
 	if app := appSignInFrom(ctx); app != nil {
 		return l.handOff(ctx, scope, actor, origin, app, also)
 	}

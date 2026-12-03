@@ -86,7 +86,7 @@ func nextProjectCursor(page core.Page, items []core.Project) string {
 
 // CreateProject creates a project and assigns it a workflow.
 func (l *Local) CreateProject(ctx context.Context, in core.CreateProjectInput) (*core.Project, error) {
-	actor, err := l.authorize(ctx, authz.ActionProjectWrite, authz.Resource{})
+	actor, err := l.authorize(ctx, authz.ActionProjectCreate, authz.Resource{})
 	if err != nil {
 		return nil, err
 	}

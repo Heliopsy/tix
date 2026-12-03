@@ -117,6 +117,7 @@ func scimAgent(ctx context.Context, m *mutation, c *store.SCIMConfig) (*core.Act
 
 // mintSCIMToken mints a provisioning token for the agent and records it.
 func (l *Local) mintSCIMToken(ctx context.Context, m *mutation, agent *core.Actor) (string, error) {
+	withholdReplay(ctx)
 	if err := checkTokenName(ctx, m.tx, core.SCIMTokenName); err != nil {
 		return "", err
 	}

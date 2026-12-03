@@ -5,6 +5,7 @@ package service
 import (
 	"context"
 
+	"github.com/heliopsy/tix/internal/authz"
 	"github.com/heliopsy/tix/internal/core"
 	"github.com/heliopsy/tix/internal/store"
 )
@@ -12,6 +13,10 @@ import (
 // ReasonAccountInOtherTenants is the detail a refused account change carries
 // when the person also belongs to another tenant.
 const ReasonAccountInOtherTenants = "account_in_other_tenants"
+
+// ReasonLastAdmin is the detail a refused removal or demotion carries when it
+// would leave the tenant with no admin.
+const ReasonLastAdmin = "last_admin"
 
 // globalStandingKey marks a context inTenant built for a global admin, whose
 // actor stands in a tenant it is not a member of and so cannot be looked up
@@ -137,6 +142,36 @@ func StandingWithdrawn(ctx context.Context, tx store.Tx, actorID string) (bool, 
 		return false, err
 	}
 	return u.DisabledAt != nil, nil
+}
+
+// TokenStanding returns a token as it may be used now, or nil when it must
+// stop working. Besides StandingWithdrawn, a person's token needs the person
+// to be a member of the tenant still, and its scopes are narrowed to what the
+// membership's role grants today, so removing or demoting somebody reaches the
+// tokens they minted before. A token acting as an agent holds what it was
+// minted with.
+func TokenStanding(ctx context.Context, tx store.Tx, tok *core.APIToken) (*core.APIToken, error) {
+	withdrawn, err := StandingWithdrawn(ctx, tx, tok.ActorID)
+	if err != nil || withdrawn {
+		return nil, err
+	}
+	a, err := tx.GetActor(ctx, tok.ActorID)
+	if err != nil {
+		return nil, err
+	}
+	if a.UserID == "" {
+		return tok, nil
+	}
+	mem, err := tx.GetMember(ctx, a.ID)
+	if core.IsKind(err, core.KindNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := *tok
+	out.Scopes = authz.New().TokenScopes(tok.Scopes, mem.Role)
+	return &out, nil
 }
 
 // describeAccount fills in what WhoAmI tells a caller about themselves. Every
