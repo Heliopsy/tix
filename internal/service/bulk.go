@@ -44,16 +44,11 @@ func (l *Local) BulkTasks(ctx context.Context, in core.BulkTaskInput) (*core.Bul
 	out := &core.BulkResult{Action: in.Action, Outcomes: make([]core.BulkOutcome, 0, len(in.Refs))}
 	for _, raw := range in.Refs {
 		outcome := core.BulkOutcome{Ref: raw}
-		newRef, err := l.bulkOne(ctx, in, raw)
-		switch {
-		case err != nil:
+		if err := l.bulkOne(ctx, in, raw, &outcome); err != nil {
 			outcome.Code, outcome.Error = string(core.KindOf(err)), outcomeMessage(err)
 			out.Refused++
-		case in.Action == core.BulkMoveProject:
-			outcome.Applied, outcome.MovedRef = true, newRef
-			out.Applied++
-		default:
-			outcome.Applied, outcome.CopyRef = true, newRef
+		} else {
+			outcome.Applied = true
 			out.Applied++
 		}
 		out.Outcomes = append(out.Outcomes, outcome)
@@ -61,16 +56,17 @@ func (l *Local) BulkTasks(ctx context.Context, in core.BulkTaskInput) (*core.Bul
 	return out, nil
 }
 
-// bulkOne applies the action to one task, answering the new task's reference
-// for a copy and the task's new reference for a move to another project.
-func (l *Local) bulkOne(ctx context.Context, in core.BulkTaskInput, raw string) (string, error) {
+// bulkOne applies the action to one task and fills in what its outcome
+// names: the new task's reference for a copy, the task's new reference for a
+// move to another project, and the open dependencies a move left it waiting on.
+func (l *Local) bulkOne(ctx context.Context, in core.BulkTaskInput, raw string, outcome *core.BulkOutcome) error {
 	ref, err := core.ParseTaskRef(raw)
 	if err != nil {
-		return "", err
+		return err
 	}
 	switch in.Action {
 	case core.BulkMove:
-		return "", l.bulkMove(ctx, ref, in.To)
+		outcome.OpenDependencies, err = l.bulkMove(ctx, ref, in.To)
 	case core.BulkPriority:
 		priority := in.Priority
 		_, err = l.UpdateTask(ctx, ref, core.UpdateTaskInput{Priority: &priority})
@@ -90,29 +86,27 @@ func (l *Local) bulkOne(ctx context.Context, in core.BulkTaskInput, raw string) 
 	case core.BulkRestore:
 		_, err = l.RestoreTask(ctx, ref)
 	case core.BulkCopy:
-		copied, err := l.CopyTask(ctx, ref, core.CopyTaskInput{ProjectRef: in.ProjectRef, Link: true})
-		if err != nil {
-			return "", err
+		var copied *core.Task
+		if copied, err = l.CopyTask(ctx, ref, core.CopyTaskInput{ProjectRef: in.ProjectRef, Link: true}); err == nil {
+			outcome.CopyRef = copied.Ref
 		}
-		return copied.Ref, nil
 	case core.BulkMoveProject:
-		moved, err := l.MoveTask(ctx, ref, core.MoveTaskInput{ProjectRef: in.ProjectRef})
-		if err != nil {
-			return "", err
+		var moved *core.TaskMove
+		if moved, err = l.MoveTask(ctx, ref, core.MoveTaskInput{ProjectRef: in.ProjectRef}); err == nil {
+			outcome.MovedRef = moved.Task.Ref
 		}
-		return moved.Task.Ref, nil
 	}
-	return "", err
+	return err
 }
 
 // bulkMove walks one task to a status along the shortest route its own
 // workflow has. Where two routes are equally short the first one found is
 // taken: a batch cannot stop to ask which, and either one is a legal journey
 // the audit trail records hop by hop.
-func (l *Local) bulkMove(ctx context.Context, ref core.TaskRef, to string) error {
+func (l *Local) bulkMove(ctx context.Context, ref core.TaskRef, to string) ([]core.OpenDependency, error) {
 	actor, err := core.RequireActor(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var task *core.Task
 	var def core.WorkflowDefinition
@@ -128,20 +122,20 @@ func (l *Local) bulkMove(ctx context.Context, ref core.TaskRef, to string) error
 		def, err = workflowForTask(ctx, tx, found)
 		return err
 	}); err != nil {
-		return err
+		return nil, err
 	}
 	route, err := shortestRoute(def, task.Status, to)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	result, err := l.TransitionRoute(ctx, core.TaskRef{ID: task.ID}, core.RouteInput{Route: route})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if result.Partial() {
-		return core.Precondition("stopped at %q on the way to %q: %s", result.Stopped, to, result.Reason)
+		return nil, core.Precondition("stopped at %q on the way to %q: %s", result.Stopped, to, result.Reason)
 	}
-	return nil
+	return result.Task.OpenDependencies, nil
 }
 
 // shortestRoute is the first of the shortest routes from one state to another.

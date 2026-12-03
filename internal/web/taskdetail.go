@@ -910,7 +910,8 @@ func (h *handler) transitionTask(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	h.afterTransition(w, r, ref, result.Sentence(), h.routeBack(r, ref, result))
+	flash := withNotices(result.Sentence(), stillWaitsOf(langOf(r), result.Task))
+	h.afterTransition(w, r, ref, flash, h.routeBack(r, ref, result))
 	return nil
 }
 

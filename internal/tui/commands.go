@@ -288,8 +288,20 @@ func (m Model) transition(route string) tea.Cmd {
 
 // routeSentence says what the move actually did. A single hop reads the way it
 // always read; a route names the states it went through, and one that stopped
-// part way says where it got to rather than where it was asked to go.
+// part way says where it got to rather than where it was asked to go. A move
+// to done that left the task waiting on open work says so after it.
 func routeSentence(label, from string, r *core.RouteResult) string {
+	sentence := journeySentence(label, from, r)
+	if r.Task != nil && !r.Partial() {
+		if waits := core.StillWaitsOn(label, r.Task.Status, r.Task.OpenDependencies); waits != "" {
+			sentence += "; " + waits
+		}
+	}
+	return sentence
+}
+
+// journeySentence is the part of routeSentence that says where the task went.
+func journeySentence(label, from string, r *core.RouteResult) string {
 	journey := strings.Join(append([]string{from}, r.Applied...), " \u2192 ")
 	switch {
 	case len(r.Applied) == 0:

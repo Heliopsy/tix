@@ -189,6 +189,9 @@ func bulkFlash(lang string, in core.BulkTaskInput, result *core.BulkResult) stri
 	} else {
 		done = i18n.N(lang, forms[0], forms[1], result.Applied)
 	}
+	for _, o := range result.Outcomes {
+		done = withNotices(done, stillWaits(lang, o.Ref, in.To, o.OpenDependencies))
+	}
 	if result.Refused == 0 {
 		return done
 	}

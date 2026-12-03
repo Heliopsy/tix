@@ -732,6 +732,9 @@ func taskMvCmd(g *globals) *cobra.Command {
 			"token and the version, and writes nothing, so it fails exactly where the move would.\n\n" +
 			"Moving a task you hold into a finished state (done, cancelled) with --lease-token releases your " +
 			"lease in the same write; there is no claim release to run after it.\n\n" +
+			"Moving a task to a done state while it still depends on open tasks succeeds, and a line on " +
+			"stderr names them, such as \"default-3 is done but still waits on default-2 (todo)\" (not with " +
+			"--quiet). Structured output carries them as open_dependencies. A cancelled state never warns.\n\n" +
 			"Exit codes: 3 unknown reference, 4 lease expired or version conflict, 6 illegal transition.",
 		Example: "  tix task mv default-1 doing\n  tix task mv default-1 done --hops\n" +
 			"  tix task ls -o ndjson | jq -r .ref | tix task mv - done",
@@ -772,9 +775,13 @@ func taskMvCmd(g *globals) *cobra.Command {
 						return err
 					})
 			}
-			return g.bulk(cmd, refs, func(ref core.TaskRef) error {
-				_, err := conn.Service.TransitionTask(ctx, ref, in)
-				return err
+			return g.bulkOutcomes(cmd, refs, func(ref core.TaskRef) (taskOutcome, error) {
+				moved, err := conn.Service.TransitionTask(ctx, ref, in)
+				if err != nil {
+					return taskOutcome{}, err
+				}
+				g.warnStillWaits(cmd, moved)
+				return taskOutcome{OpenDependencies: moved.OpenDependencies}, nil
 			})
 		},
 		ValidArgsFunction: g.completeTaskRefs,

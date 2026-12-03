@@ -538,7 +538,8 @@ func (h *handler) moveCard(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	redirect(w, r, RouteProjects+"/"+r.PathValue("key"), "task "+ref.String()+" "+result.Sentence())
+	redirect(w, r, RouteProjects+"/"+r.PathValue("key"),
+		withNotices("task "+ref.String()+" "+result.Sentence(), stillWaitsOf(langOf(r), result.Task)))
 	return nil
 }
 

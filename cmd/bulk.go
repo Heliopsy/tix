@@ -67,7 +67,7 @@ func taskBulkCmd(g *globals) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return g.renderBulk(cmd, result)
+			return g.renderBulk(cmd, in.To, result)
 		},
 		ValidArgsFunction: func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 			if len(args) == 0 {
@@ -89,12 +89,17 @@ func taskBulkCmd(g *globals) *cobra.Command {
 }
 
 // renderBulk prints a bulk answer as one outcome per task and fails with the
-// first refusal's kind, so the exit status says what went wrong first.
-func (g *globals) renderBulk(cmd *cobra.Command, result *core.BulkResult) error {
+// first refusal's kind, so the exit status says what went wrong first. A move
+// to done that left a task waiting on open work says so on standard error.
+func (g *globals) renderBulk(cmd *cobra.Command, to string, result *core.BulkResult) error {
 	rows := make([]taskOutcome, 0, len(result.Outcomes))
 	var failure error
 	for _, o := range result.Outcomes {
-		row := taskOutcome{Ref: o.Ref, Status: statusOK, Copy: o.CopyRef, Moved: o.MovedRef}
+		row := taskOutcome{Ref: o.Ref, Status: statusOK, Copy: o.CopyRef, Moved: o.MovedRef,
+			OpenDependencies: o.OpenDependencies}
+		if sentence := core.StillWaitsOn(o.Ref, to, o.OpenDependencies); sentence != "" {
+			g.diag(cmd, "%s", sentence)
+		}
 		if !o.Applied {
 			row.Status, row.Code, row.Error = statusFailed, o.Code, o.Error
 			if failure == nil {

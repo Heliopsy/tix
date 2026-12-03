@@ -122,6 +122,29 @@ func (l *Local) ListDependencies(ctx context.Context, ref core.TaskRef) ([]core.
 	return out, nil
 }
 
+// openDependencies names the tasks a task depends on that are neither
+// finished nor deleted, leaving out those the caller may not read, as
+// ListDependencies does.
+func (l *Local) openDependencies(ctx context.Context, tx store.Tx, taskID string) ([]core.OpenDependency, error) {
+	edges, err := tx.ListDependencies(ctx, taskID)
+	if err != nil {
+		return nil, err
+	}
+	var out []core.OpenDependency
+	for _, edge := range edges {
+		other, err := tx.GetTask(ctx, core.TaskRef{ID: edge.DependsOn})
+		if err := ignoreNotFound(err); err != nil {
+			return nil, err
+		}
+		if other == nil || other.CompletedAt != nil || other.Deleted() ||
+			l.authorizeTask(ctx, authz.ActionTaskRead, other) != nil {
+			continue
+		}
+		out = append(out, core.OpenDependency{Ref: other.Ref, Title: other.Title, Status: other.Status})
+	}
+	return out, nil
+}
+
 // linkDependency adds an edge after refusing a self edge, a repeat and any cycle.
 func linkDependency(ctx context.Context, tx store.Tx, task, dep *core.Task) error {
 	if task.ID == dep.ID {

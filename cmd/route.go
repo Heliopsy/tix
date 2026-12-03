@@ -25,6 +25,9 @@ type routeOutcome struct {
 	DryRun  bool     `json:"dry_run,omitempty" yaml:"dry_run,omitempty"`
 	Code    string   `json:"code,omitempty" yaml:"code,omitempty"`
 	Error   string   `json:"error,omitempty" yaml:"error,omitempty"`
+	// OpenDependencies is what a route ending in done left the task still
+	// waiting on.
+	OpenDependencies []core.OpenDependency `json:"open_dependencies,omitempty" yaml:"open_dependencies,omitempty" table:"-"`
 }
 
 // moveByRoute finds the route to a status, prints it, and applies it one hop
@@ -59,6 +62,10 @@ func (g *globals) moveByRoute(cmd *cobra.Command, conn *connect.Conn, ctx contex
 			}
 		default:
 			out.Stopped = result.Stopped
+			if !dryRun && !result.Partial() {
+				out.OpenDependencies = result.Task.OpenDependencies
+				g.warnStillWaits(cmd, result.Task)
+			}
 			if dryRun {
 				out.Status = statusPlanned
 			} else {
