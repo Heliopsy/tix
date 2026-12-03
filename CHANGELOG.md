@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.71.1](https://github.com/Heliopsy/tix/compare/v0.71.0...v0.71.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* name only the dependencies a caller may read on a task ([3d1d6a2](https://github.com/Heliopsy/tix/commit/3d1d6a25f1fe4a1ecee4db42cf15666fd77731bc))
+
 ## [0.71.0](https://github.com/Heliopsy/tix/compare/v0.70.0...v0.71.0) (2026-12-03)
 
 
