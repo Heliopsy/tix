@@ -1161,8 +1161,8 @@ curl -X POST https://tix.example.com/api/v1/tasks \
 
 A key belongs to the tenant and the actor the credential resolves to, so two actors, or two tenants, never see
 each other's keys. A kept answer replays only to the token or session that sent the request; another credential
-of the same actor sending the same key gets `422` as a different request. The server compares a SHA-256 of the method, the path with its query, and the body; headers are
-not part of it.
+of the same actor sending the same key gets `422` as a different request. The server compares a SHA-256 of the
+method, the path with its query, and the body; headers are not part of it.
 
 | The key was | Answer |
 | --- | --- |

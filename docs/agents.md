@@ -563,8 +563,9 @@ A token acting as a person never holds more than that person's role grants now. 
 stores, is an admin's while its person is an admin and a member's once they are made a member; it stops
 working when they leave the tenant. A token acting as an agent actor keeps the scopes it was minted with.
 
-`--project` on a token pins it to one project, and it cannot create new ones. A project-scoped credential subscribing to the event stream has
-its subscription narrowed to that project, and naming a different project is refused.
+`--project` on a token pins it to one project, and it cannot create new ones. A project-scoped credential
+subscribing to the event stream has its subscription narrowed to that project, and naming a different project
+is refused.
 
 A useful agent token is `task:read`, `task:claim`, `task:transition` and, if the agent comments on its work,
 `comment:write`. Anything more is unnecessary.
