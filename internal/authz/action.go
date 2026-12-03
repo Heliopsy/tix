@@ -56,6 +56,10 @@ const (
 
 	ActionProjectRead  Action = "project.read"
 	ActionProjectWrite Action = "project.write"
+	// ActionProjectCreate adds a project to the tenant. It needs the scope
+	// project.write does, but a new project is not the one a pinned token is
+	// confined to, so it is not confinable.
+	ActionProjectCreate Action = "project.create"
 
 	ActionWorkflowRead  Action = "workflow.read"
 	ActionWorkflowWrite Action = "workflow.write"
@@ -127,8 +131,9 @@ var actionScopes = map[Action]core.Scope{
 	ActionInboxRead:           core.ScopeTaskRead,
 	ActionTemplateTenantWrite: core.ScopeTaskWrite,
 
-	ActionProjectRead:  core.ScopeProjectRead,
-	ActionProjectWrite: core.ScopeProjectWrite,
+	ActionProjectRead:   core.ScopeProjectRead,
+	ActionProjectWrite:  core.ScopeProjectWrite,
+	ActionProjectCreate: core.ScopeProjectWrite,
 
 	ActionWorkflowRead:  core.ScopeWorkflowRead,
 	ActionWorkflowWrite: core.ScopeWorkflowWrite,
@@ -221,7 +226,7 @@ var allActions = []Action{
 	ActionTaskClaim, ActionTaskDelete, ActionTaskReclaim, ActionTaskApprove, ActionTaskStar, ActionViewArrange,
 	ActionFilterSave, ActionFilterManage, ActionCalendarFeed, ActionDAVPassword, ActionInboxRead,
 	ActionTemplateTenantWrite,
-	ActionProjectRead, ActionProjectWrite,
+	ActionProjectRead, ActionProjectWrite, ActionProjectCreate,
 	ActionWorkflowRead, ActionWorkflowWrite,
 	ActionFieldWrite, ActionCommentWrite, ActionArtifactWrite,
 	ActionEventSubscribe, ActionAuditRead,

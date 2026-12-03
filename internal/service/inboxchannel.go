@@ -105,6 +105,7 @@ func (l *Local) CreateInboxChannel(ctx context.Context, in core.InboxChannelInpu
 	if err != nil {
 		return nil, err
 	}
+	withholdReplay(ctx)
 	return &core.IssuedInboxChannel{InboxChannel: c, SigningSecret: c.Secret}, nil
 }
 

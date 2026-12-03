@@ -220,6 +220,7 @@ func (l *Local) beginEnrolment(ctx context.Context, actor *core.Actor, user *cor
 	}); err != nil {
 		return nil, err
 	}
+	withholdReplay(ctx)
 	return &core.TOTPEnrolment{
 		Secret:  secret,
 		URI:     auth.TOTPURI(issuer, user.Email, secret),
@@ -531,6 +532,7 @@ func (l *Local) issueRecoveryCodes(ctx context.Context, actor *core.Actor, user 
 	}); err != nil {
 		return nil, err
 	}
+	withholdReplay(ctx)
 	return &core.TOTPRecoveryCodes{Codes: plain}, nil
 }
 

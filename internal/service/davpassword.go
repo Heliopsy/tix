@@ -180,6 +180,7 @@ func (l *Local) CreateDAVPassword(ctx context.Context, in core.CreateDAVPassword
 		if err != nil {
 			return err
 		}
+		withholdReplay(ctx)
 		out = &core.IssuedDAVPassword{DAVPassword: withToken(p, tok), Password: minted.Issued.Token,
 			Username: username, Path: core.DAVRoot}
 		return m.Record(auditTokenCreate, eventTokenCreated, "api_token", tok.ID, "", nil, tok,

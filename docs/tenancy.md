@@ -195,6 +195,18 @@ sessions there at the listener's next recheck. Added back later, they enrol a ke
 | `member` | viewer, plus task write, transition, claim, `comment:write`, `artifact:write`, `export` |
 | `admin` | `*` |
 
+A person's API tokens follow their role. Every request narrows the token to what the role grants now, `*`
+included, so demoting somebody narrows the tokens they minted at once, and removing them from the tenant ends
+their sessions and revokes their tokens there. Tokens that act as an agent keep what they were minted with.
+
+Giving somebody a role needs every scope that role carries: only a caller holding `*` makes an admin, and a
+token holding `user:admin` or `tenant:admin` without `*` cannot create, invite, promote, demote, reset the
+password of, remove or delete an admin. When an admin sets somebody else's password, that person's sessions
+and tokens in the tenant stop working.
+
+A tenant always keeps an admin: removing, deleting or demoting the last enabled one is refused as a conflict
+with reason `last_admin`. Make somebody else an admin first, or ask a global admin to add one.
+
 User accounts are the one exception to "belongs to exactly one tenant": an account is global, with one email,
 one password and one second factor, and a person has an actor in each tenant they belong to, linked to the
 account. Listing users therefore filters by actor rather than by a `tenant_id` column. The listing pages the

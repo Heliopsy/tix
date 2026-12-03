@@ -12540,6 +12540,8 @@ paths:
         CreateToken mints an API token with the given scopes, optionally pinned to one project, and returns its secret value exactly once. A token cannot carry scopes its creator lacks, and a name already in use is a conflict.
 
         Command line: `tix token create`.
+
+        Specified in [`http-api`](openspec/specs/http-api/spec.md).
       operationId: token.create
       parameters:
         - description: 'Client-chosen key, such as a UUID, that makes retrying this
@@ -12597,6 +12599,8 @@ paths:
         to one project, and returns its secret value exactly once
       tags:
         - token
+      x-tix-openspec:
+        - http-api
   /api/v1/tokens/{id}:
     delete:
       description: |-
