@@ -832,6 +832,8 @@ paths:
           $ref: '#/components/responses/Error415'
         "422":
           $ref: '#/components/responses/Error422'
+        "429":
+          $ref: '#/components/responses/Error429'
         "500":
           $ref: '#/components/responses/Error500'
         "502":
@@ -885,6 +887,8 @@ paths:
           $ref: '#/components/responses/Error415'
         "422":
           $ref: '#/components/responses/Error422'
+        "429":
+          $ref: '#/components/responses/Error429'
         "500":
           $ref: '#/components/responses/Error500'
         "502":
@@ -1080,6 +1084,8 @@ paths:
           $ref: '#/components/responses/Error415'
         "422":
           $ref: '#/components/responses/Error422'
+        "429":
+          $ref: '#/components/responses/Error429'
         "500":
           $ref: '#/components/responses/Error500'
         "502":
@@ -14487,6 +14493,13 @@ components:
             $ref: '#/components/schemas/ErrorEnvelope'
       description: 'Unprocessable Entity: `precondition_failed`, or `invalid` when
         an `Idempotency-Key` is reused with a different request.'
+    Error429:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+      description: 'Too Many Requests: `precondition_failed`, too many sign-in attempts
+        from this address; `Retry-After` says when to try again.'
     Error500:
       content:
         application/json:

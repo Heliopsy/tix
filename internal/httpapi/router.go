@@ -20,6 +20,7 @@ import (
 	"github.com/heliopsy/tix/internal/core"
 	"github.com/heliopsy/tix/internal/logging"
 	"github.com/heliopsy/tix/internal/output"
+	"github.com/heliopsy/tix/internal/ratelimit"
 	"github.com/heliopsy/tix/internal/wire"
 )
 
@@ -140,6 +141,8 @@ type Router struct {
 	artifacts *http.ServeMux
 	// refusals holds back repeats of one refusal record.
 	refusals *logging.Dedupe
+	// signIns throttles sign-in attempts per client address.
+	signIns *ratelimit.Limiter
 }
 
 // routeMux is a ServeMux that remembers every pattern registered on it, so
@@ -213,6 +216,7 @@ func New(cfg Config) (*Router, error) {
 		publicURL: strings.TrimRight(strings.TrimSpace(cfg.PublicURL), "/"),
 	}
 	rt.refusals = logging.NewDedupe(cfg.Clock, refusalWindow, refusalMaxKeys, rt.logHeldBack)
+	rt.signIns = rt.newSignInLimiter()
 	for _, pattern := range append([]string{http.MethodPost + " " + wire.RouteProjectTaskImport}, cfg.ImportRoutes...) {
 		rt.imports.Handle(pattern, http.NotFoundHandler())
 	}
@@ -228,6 +232,7 @@ func New(cfg Config) (*Router, error) {
 		rt.withTimeout,
 		rt.limitBody,
 		rt.envelopeMuxErrors,
+		rt.throttleSignIn,
 		rt.logRequest,
 		rt.withRequestID,
 		rt.withForwarded,
