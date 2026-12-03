@@ -877,9 +877,9 @@ A task that is itself finished or deleted never counts as blocked.
 Moving a task to `done` while it still waits on open tasks is not refused,
 unless the workflow's transition sets `requires_dependencies_done`: then it
 exits `6` with `cannot move default-3 to "done": it still waits on default-2
-(todo)`, and the fix is to finish (or cancel) those first. Otherwise it exits `0`, prints `default-3 is done but still waits on default-2 (todo)`
-on stderr, and the JSON outcome carries `open_dependencies` (ref, title,
-status). Check that list before reporting work finished. Cancelling never
+(todo)`, and the fix is to finish (or cancel) those first. Otherwise it exits
+`0`, prints `default-3 is done but still waits on default-2 (todo)` on stderr,
+and the JSON outcome carries `open_dependencies` (ref, title, status). Check that list before reporting work finished. Cancelling never
 warns.
 
 `dep add` needs `task:write` (not just `task:claim`/`task:transition`) and
