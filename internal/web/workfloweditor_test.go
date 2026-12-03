@@ -125,7 +125,7 @@ func TestSavingTheWorkflowEditorUnchangedKeepsATransitionScope(t *testing.T) {
 			{Key: "shipped", Label: "Shipped", Category: core.CategoryDone, Terminal: true},
 		},
 		Transitions: []core.Transition{
-			{From: "todo", To: "shipped", RequiresScope: core.ScopeAll, RequiresComment: true},
+			{From: "todo", To: "shipped", RequiresScope: core.ScopeAll, RequiresComment: true, RequiresDependenciesDone: true},
 		},
 	}
 	if _, err := f.svc.PutWorkflow(f.ctx(), core.WorkflowInput{
@@ -159,6 +159,9 @@ func TestSavingTheWorkflowEditorUnchangedKeepsATransitionScope(t *testing.T) {
 	}
 	if !got.RequiresComment {
 		t.Error("the transition no longer requires a comment")
+	}
+	if !got.RequiresDependenciesDone {
+		t.Error("the transition no longer requires done dependencies")
 	}
 }
 
@@ -271,7 +274,7 @@ func TestTheWorkflowEditorLosesNoFieldOfAStateOrATransition(t *testing.T) {
 	}
 	edge := core.Transition{
 		From: "open", To: "parked",
-		RequiresScope: core.ScopeTenantAdmin, RequiresComment: true,
+		RequiresScope: core.ScopeTenantAdmin, RequiresComment: true, RequiresDependenciesDone: true,
 	}
 	requireEveryFieldSet(t, "the state under test", full)
 	requireEveryFieldSet(t, "the transition under test", edge)

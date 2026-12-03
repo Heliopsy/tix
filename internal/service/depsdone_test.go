@@ -225,3 +225,23 @@ func TestReleasingIntoAGatedStateIsRefused(t *testing.T) {
 		t.Errorf("status = %q, want the refused release to leave it open", got)
 	}
 }
+
+func TestACalendarClientCannotTickATaskThatStillWaits(t *testing.T) {
+	f := newDAVFixture(t)
+	def := core.WorkflowDefinition{Initial: "todo", States: []core.State{
+		{Key: "todo", Category: core.CategoryTodo}, {Key: "done", Terminal: true, Category: core.CategoryDone},
+	}, Transitions: []core.Transition{{From: "todo", To: "done", RequiresDependenciesDone: true}}}
+	project := seedTaskProjectWith(t, f.l, f.scope, "flow", def)
+	open := mustCreateTask(t, f.l, f.admin, core.CreateTaskInput{Title: "open", ProjectRef: project.Key})
+	task := mustCreateTask(t, f.l, f.admin, core.CreateTaskInput{Title: "x", ProjectRef: project.Key,
+		AssigneeActorID: f.actor.ID, DependsOn: []string{open.Ref}})
+
+	_, err := f.put(t, f.writer(t), task, "SUMMARY:x", "STATUS:COMPLETED")
+
+	if core.DAVReason(err) != core.ReasonDAVRefused || !strings.Contains(err.Error(), "still waits on "+open.Ref+" (todo)") {
+		t.Fatalf("answered %v, want a refusal naming %s", err, open.Ref)
+	}
+	if got := f.reload(t, task); got.Status != "todo" {
+		t.Errorf("status = %q, want the refused write to leave it in todo", got.Status)
+	}
+}
