@@ -131,6 +131,7 @@ func (l *Local) Subscribe(ctx context.Context, f core.EventFilter) (<-chan core.
 		defer close(out)
 		defer subscribers.remove(actor.TenantID, sub)
 		for e := range src {
+			e = l.confineOne(ctx, actor, e)
 			select {
 			case out <- e:
 				sub.advance(e.Seq)

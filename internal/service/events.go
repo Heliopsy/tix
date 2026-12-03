@@ -192,6 +192,9 @@ func (l *Local) PollEvents(ctx context.Context, in core.EventPollInput) (*core.E
 			return nil, err
 		}
 		if len(page.Events) > 0 || !caughtUp || wake == nil {
+			if err := l.confineEvents(ctx, actor, page.Events); err != nil {
+				return nil, err
+			}
 			return page, nil
 		}
 		if deadline == nil {

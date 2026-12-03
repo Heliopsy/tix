@@ -125,8 +125,8 @@ func TestHubBroadcastAppliesSubscriptionFilter(t *testing.T) {
 func TestHubBroadcastSkipsAlreadySentSequence(t *testing.T) {
 	c := newConn(testActor("t1"), 8)
 	s := liveSub(c, "s1", core.EventFilter{})
-	c.route(core.Event{Seq: 7, TenantID: "t1", Type: core.EventTaskCreated})
-	c.route(core.Event{Seq: 7, TenantID: "t1", Type: core.EventTaskCreated})
+	c.route(core.Event{Seq: 7, TenantID: "t1", Type: core.EventTaskCreated}, nil)
+	c.route(core.Event{Seq: 7, TenantID: "t1", Type: core.EventTaskCreated}, nil)
 
 	if len(c.send) != 1 {
 		t.Fatalf("queued %d messages, want 1", len(c.send))
@@ -175,7 +175,7 @@ func TestSubscriptionBuffersUntilActivated(t *testing.T) {
 	if err != nil {
 		t.Fatalf("addSub: %v", err)
 	}
-	c.route(core.Event{Seq: 3, TenantID: "t1", Type: core.EventTaskCreated})
+	c.route(core.Event{Seq: 3, TenantID: "t1", Type: core.EventTaskCreated}, nil)
 	if len(c.send) != 0 {
 		t.Fatalf("queued %d messages before activation, want 0", len(c.send))
 	}
@@ -188,7 +188,7 @@ func TestSubscriptionBuffersUntilActivated(t *testing.T) {
 		t.Fatalf("replayed sequence was delivered twice: %d queued", len(c.send))
 	}
 
-	c.route(core.Event{Seq: 4, TenantID: "t1", Type: core.EventTaskCreated})
+	c.route(core.Event{Seq: 4, TenantID: "t1", Type: core.EventTaskCreated}, nil)
 	if len(c.send) != 1 {
 		t.Fatalf("queued %d messages after activation, want 1", len(c.send))
 	}
@@ -200,7 +200,7 @@ func TestSubscriptionPendingOverflowFailsConnection(t *testing.T) {
 		t.Fatalf("addSub: %v", err)
 	}
 	for i := 1; i <= maxPendingEvents+1; i++ {
-		c.route(core.Event{Seq: int64(i), TenantID: "t1", Type: core.EventTaskCreated})
+		c.route(core.Event{Seq: int64(i), TenantID: "t1", Type: core.EventTaskCreated}, nil)
 	}
 	select {
 	case <-c.closed:
