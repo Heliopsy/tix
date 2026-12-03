@@ -76,7 +76,8 @@ func (l *Local) RemoveTag(ctx context.Context, ref core.TaskRef, tag string) err
 	})
 }
 
-// ListTags returns every tag defined in the tenant.
+// ListTags returns every tag defined in the tenant. A caller pinned to a
+// project gets the tags scoped to it or carried by its tasks.
 func (l *Local) ListTags(ctx context.Context) ([]core.Tag, error) {
 	actor, err := l.authorize(ctx, authz.ActionTaskRead, authz.Resource{})
 	if err != nil {
@@ -85,6 +86,10 @@ func (l *Local) ListTags(ctx context.Context) ([]core.Tag, error) {
 	var out []core.Tag
 	err = l.read(ctx, actor, func(tx store.Tx) error {
 		var err error
+		if actor.ScopedToProject() {
+			out, err = tx.ListProjectTags(ctx, actor.ProjectID)
+			return err
+		}
 		out, err = tx.ListTags(ctx)
 		return err
 	})

@@ -44,11 +44,11 @@ func (l *Local) Stats(ctx context.Context, in core.StatsInput) (*core.Stats, err
 	err = l.read(ctx, actor, func(tx store.Tx) error {
 		q := store.StatsQuery{Since: since, Until: until, Oldest: statsOldest(in)}
 		workflowID := ""
-		if in.ProjectRef != "" {
-			project, err := lookupProject(ctx, tx, in.ProjectRef)
-			if err != nil {
-				return err
-			}
+		project, err := l.statsProject(ctx, tx, actor, in.ProjectRef)
+		if err != nil {
+			return err
+		}
+		if project != nil {
 			out.ProjectID, out.ProjectKey, workflowID = project.ID, project.Key, project.WorkflowID
 			q.ProjectID = project.ID
 		}
@@ -72,6 +72,26 @@ func (l *Local) Stats(ctx context.Context, in core.StatsInput) (*core.Stats, err
 		return nil, err
 	}
 	return out, nil
+}
+
+// statsProject resolves the project the statistics cover, or nil for the
+// whole tenant. A caller pinned to a project reads that project alone, named
+// or not.
+func (l *Local) statsProject(ctx context.Context, tx store.Tx, actor *core.Actor, ref string) (*core.Project, error) {
+	if ref == "" && !actor.ScopedToProject() {
+		return nil, nil
+	}
+	if ref == "" {
+		return tx.GetProject(ctx, actor.ProjectID)
+	}
+	project, err := lookupProject(ctx, tx, ref)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := l.authorize(ctx, authz.ActionTaskRead, authz.Resource{ProjectID: project.ID}); err != nil {
+		return nil, err
+	}
+	return project, nil
 }
 
 // statsSince resolves the start of the window. An explicit instant wins over a

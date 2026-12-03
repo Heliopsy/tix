@@ -106,6 +106,9 @@ func (l *Local) EditComment(ctx context.Context, id, body string) (*core.Comment
 		if err := l.authorizeTask(ctx, authz.ActionCommentWrite, task); err != nil {
 			return err
 		}
+		if err := l.policy.CanReviseComment(actor, c.AuthorActorID, false); err != nil {
+			return err
+		}
 		before := *c
 		c.Body = text
 		if err := m.tx.UpdateComment(ctx, c); err != nil {
@@ -143,6 +146,9 @@ func (l *Local) DeleteComment(ctx context.Context, id string) error {
 			return err
 		}
 		if err := l.authorizeTask(ctx, authz.ActionCommentWrite, task); err != nil {
+			return err
+		}
+		if err := l.policy.CanReviseComment(actor, c.AuthorActorID, true); err != nil {
 			return err
 		}
 		if err := m.tx.DeleteComment(ctx, c.ID); err != nil {

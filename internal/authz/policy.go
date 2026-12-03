@@ -139,6 +139,27 @@ func (p Policy) CanRotateToken(actor *core.Actor, owner, project string) error {
 	return nil
 }
 
+// CanReviseComment decides whether the actor may rewrite, or with removing
+// set delete, a comment written by author, once Can has allowed it to comment
+// on the task. A comment stays attributed to its author, so only the author
+// rewrites it; a tenant admin who is not pinned to a project may also delete
+// one.
+func (p Policy) CanReviseComment(actor *core.Actor, author string, removing bool) error {
+	if actor == nil {
+		return core.Unauthenticated("no authenticated actor")
+	}
+	switch {
+	case actor.ID == author:
+		return nil
+	case !removing:
+		return p.deny(ActionCommentWrite, Resource{OwnerID: author}, "only the author may edit a comment")
+	case actor.ScopedToProject() || !actor.HasScope(core.ScopeTenantAdmin):
+		return p.deny(ActionCommentWrite, Resource{OwnerID: author},
+			"only the author or a tenant admin may delete a comment")
+	}
+	return nil
+}
+
 // ReadsEveryProject reports whether nothing but the action decides what the
 // actor may read: Can answers alike for every project of its tenant, so a task
 // already read needs no per-project check on the tasks it names.

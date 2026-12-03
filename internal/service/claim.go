@@ -469,7 +469,8 @@ func (l *Local) applyRelease(ctx context.Context, m *mutation, task *core.Task, 
 	return recordOccurrence(m, &updated, next)
 }
 
-// SweepLeases materializes expired leases, reporting how many it cleared.
+// SweepLeases materializes expired leases, reporting how many it cleared. A
+// caller pinned to a project clears only that project's.
 func (l *Local) SweepLeases(ctx context.Context, limit int) (int, error) {
 	actor, err := l.authorize(ctx, authz.ActionTaskUpdate, authz.Resource{})
 	if err != nil {
@@ -482,6 +483,7 @@ func (l *Local) SweepLeases(ctx context.Context, limit int) (int, error) {
 		if err != nil {
 			return err
 		}
+		expired = withinPin(actor, expired)
 		workflows := make(map[string]*core.Workflow, 2)
 		for i := range expired {
 			cleared, err := l.sweepOne(ctx, m, expired[i], workflows)
@@ -648,7 +650,7 @@ func (l *Local) claimTarget(ctx context.Context, tx store.Tx, ref core.TaskRef) 
 		OwnerID:   task.CreatorActorID,
 	}); err != nil {
 		noteDenied(ctx, actor, err)
-		return nil, err
+		return nil, unseenTask(ctx, task, err)
 	}
 	return task, nil
 }

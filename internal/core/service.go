@@ -307,7 +307,9 @@ type TaskService interface {
 	// RemoveTag takes a tag off a task. A tag the tenant does not have is
 	// not_found.
 	RemoveTag(ctx context.Context, ref TaskRef, tag string) error
-	// ListTags lists every tag defined in the tenant.
+	// ListTags lists every tag defined in the tenant. A token pinned to a
+	// project lists only the tags scoped to that project or carried by its
+	// tasks.
 	ListTags(ctx context.Context) ([]Tag, error)
 
 	// StarTask stars a task for the caller alone. Starring a starred task writes
@@ -327,7 +329,8 @@ type TaskService interface {
 	// not snoozed is returned as it is, with nothing written.
 	UnsnoozeTask(ctx context.Context, ref TaskRef) (*Task, error)
 	// WakeSnoozed clears up to limit snoozes whose wake time has passed, emitting
-	// a task.woke event for each, and reports how many it cleared.
+	// a task.woke event for each, and reports how many it cleared. A token
+	// pinned to a project wakes only that project's tasks.
 	WakeSnoozed(ctx context.Context, limit int) (int, error)
 
 	// AddComment adds a comment to a task and returns it, notifying the people it
@@ -335,10 +338,11 @@ type TaskService interface {
 	AddComment(ctx context.Context, ref TaskRef, body string) (*Comment, error)
 	// ListComments lists a task's comments that are not deleted, oldest first.
 	ListComments(ctx context.Context, ref TaskRef) ([]Comment, error)
-	// EditComment replaces a comment's body and marks it edited. A deleted
-	// comment is not_found.
+	// EditComment replaces a comment's body and marks it edited. Only the
+	// comment's author may edit it. A deleted comment is not_found.
 	EditComment(ctx context.Context, id, body string) (*Comment, error)
-	// DeleteComment soft deletes a comment, so it no longer lists.
+	// DeleteComment soft deletes a comment, so it no longer lists. Only the
+	// comment's author or a tenant admin may delete it.
 	DeleteComment(ctx context.Context, id string) error
 	// AddReaction adds the caller's emoji reaction to a comment and returns the
 	// comment with its reactions. The emoji is one emoji grapheme; reacting
@@ -387,6 +391,7 @@ type ClaimService interface {
 	ForceReclaim(ctx context.Context, ref TaskRef, in ForceReclaimInput) (*Task, error)
 	// SweepLeases clears up to limit expired leases and reports how many it
 	// cleared. Each is recorded, and the status reverts where the workflow asks.
+	// A token pinned to a project clears only that project's leases.
 	SweepLeases(ctx context.Context, limit int) (int, error)
 }
 
@@ -634,10 +639,12 @@ type TransferService interface {
 // A bundle carries configuration and never work items, so sharing a way of
 // working cannot disclose what anyone is working on.
 type BundleService interface {
-	// ExportBundle writes the selected components as it walks them.
+	// ExportBundle writes the selected components as it walks them. A token
+	// pinned to a project exports that project alone.
 	ExportBundle(ctx context.Context, in BundleExportInput, w io.Writer) error
 	// ImportBundle reads a bundle and applies it atomically. With Preview set
-	// it reports what it would do and writes nothing at all.
+	// it reports what it would do and writes nothing at all. A token pinned
+	// to a project may change only that project and may not create one.
 	ImportBundle(ctx context.Context, r io.Reader, in BundleImportInput) (*BundleResult, error)
 }
 

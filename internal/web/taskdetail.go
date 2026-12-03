@@ -163,9 +163,12 @@ type taskView struct {
 	CanWrite       bool
 	CanComment     bool
 	// ViewerID is the reader, whose own reactions are drawn pressed.
-	ViewerID  string
-	CanDelete bool
-	CanAudit  bool
+	ViewerID string
+	// CanModerate is the reader's authority to delete somebody else's
+	// comment.
+	CanModerate bool
+	CanDelete   bool
+	CanAudit    bool
 	// CanReclaim is the reader's authority to end somebody else's lease. The
 	// control is drawn only when a lease is live, so the field alone does not
 	// decide whether it appears.
@@ -384,6 +387,7 @@ func (h *handler) buildTaskView(r *http.Request) (taskView, error) {
 		CanWrite:      actor.HasScope(core.ScopeTaskWrite),
 		CanComment:    actor.HasScope(core.ScopeCommentWrite),
 		ViewerID:      actor.ID,
+		CanModerate:   !actor.ScopedToProject() && actor.HasScope(core.ScopeTenantAdmin),
 		CanDelete:     actor.HasScope(core.ScopeTaskDelete),
 		CanReclaim:    actor.HasScope(core.ScopeTaskReclaim),
 		CanAudit:      actor.HasScope(core.ScopeAuditRead),
@@ -1232,6 +1236,18 @@ func (h *handler) unreactComment(w http.ResponseWriter, r *http.Request) error {
 
 // QuickReactions are the emoji the add-reaction picker offers in one press.
 var QuickReactions = []string{"👍", "👎", "❤️", "🎉", "😄", "😕", "👀", "🚀"}
+
+// MayEditComment reports whether the reader may rewrite a comment, which only
+// its author may, since it stays attributed to them.
+func (v taskView) MayEditComment(c core.Comment) bool {
+	return v.CanComment && c.AuthorActorID == v.ViewerID
+}
+
+// MayDeleteComment reports whether the reader may delete a comment: its
+// author, or a tenant admin.
+func (v taskView) MayDeleteComment(c core.Comment) bool {
+	return v.MayEditComment(c) || (v.CanComment && v.CanModerate)
+}
 
 // Reacted reports whether the reader is among a reaction's actors.
 func (v taskView) Reacted(r core.Reaction) bool {

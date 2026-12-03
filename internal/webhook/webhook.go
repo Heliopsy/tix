@@ -73,13 +73,22 @@ func Matches(e core.WebhookEndpoint, t core.EventType) bool {
 // ValidateEndpoint rejects an endpoint the dispatcher could never deliver to,
 // or must not deliver to. The guard carries the operator's network policy.
 func ValidateEndpoint(g Guard, e core.WebhookEndpoint) error {
-	if err := g.CheckURL(e.URL); err != nil {
+	if err := ValidateTarget(g, e.URL, e.EventTypes); err != nil {
 		return err
 	}
 	if strings.TrimSpace(e.Secret) == "" {
 		return core.Invalid("webhook signing secret is required")
 	}
-	for _, pattern := range e.EventTypes {
+	return nil
+}
+
+// ValidateTarget rejects a delivery target or event filter ValidateEndpoint
+// would, for a definition that does not carry its signing secret yet.
+func ValidateTarget(g Guard, url string, eventTypes []string) error {
+	if err := g.CheckURL(url); err != nil {
+		return err
+	}
+	for _, pattern := range eventTypes {
 		p := strings.TrimSpace(pattern)
 		if p == "" {
 			return core.Invalid("webhook event type filter must not be empty")

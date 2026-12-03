@@ -1726,7 +1726,7 @@ paths:
   /api/v1/bundles/export:
     post:
       description: |-
-        ExportBundle writes the selected components as it walks them.
+        ExportBundle writes the selected components as it walks them. A token pinned to a project exports that project alone.
 
         Command line: `tix bundle export`.
       operationId: bundle.export
@@ -1788,7 +1788,7 @@ paths:
   /api/v1/bundles/import:
     post:
       description: |-
-        ImportBundle reads a bundle and applies it atomically. With Preview set it reports what it would do and writes nothing at all.
+        ImportBundle reads a bundle and applies it atomically. With Preview set it reports what it would do and writes nothing at all. A token pinned to a project may change only that project and may not create one.
 
         Command line: `tix bundle import`.
       operationId: bundle.import
@@ -2768,7 +2768,7 @@ paths:
   /api/v1/claims/sweep:
     post:
       description: |-
-        SweepLeases clears up to limit expired leases and reports how many it cleared. Each is recorded, and the status reverts where the workflow asks.
+        SweepLeases clears up to limit expired leases and reports how many it cleared. Each is recorded, and the status reverts where the workflow asks. A token pinned to a project clears only that project's leases.
 
         Command line: `tix claim sweep`.
       operationId: claim.sweep
@@ -2831,7 +2831,7 @@ paths:
   /api/v1/comments/{id}:
     delete:
       description: |-
-        DeleteComment soft deletes a comment, so it no longer lists.
+        DeleteComment soft deletes a comment, so it no longer lists. Only the comment's author or a tenant admin may delete it.
 
         Command line: `tix comment rm`.
       operationId: comment.delete
@@ -2884,7 +2884,7 @@ paths:
         - comment
     patch:
       description: |-
-        EditComment replaces a comment's body and marks it edited. A deleted comment is not_found.
+        EditComment replaces a comment's body and marks it edited. Only the comment's author may edit it. A deleted comment is not_found.
 
         Command line: `tix comment edit`.
       operationId: comment.edit
@@ -7404,7 +7404,7 @@ paths:
   /api/v1/snoozes/wake:
     post:
       description: |-
-        WakeSnoozed clears up to limit snoozes whose wake time has passed, emitting a task.woke event for each, and reports how many it cleared.
+        WakeSnoozed clears up to limit snoozes whose wake time has passed, emitting a task.woke event for each, and reports how many it cleared. A token pinned to a project wakes only that project's tasks.
 
         Command line: `tix task wake`.
 
@@ -8026,7 +8026,7 @@ paths:
   /api/v1/stats:
     get:
       description: |-
-        Stats reports task throughput, lead times, ageing and a completion leaderboard over a window ending now, for the tenant or one project. The window defaults to 14 days; an unknown project is not_found and an out-of-range window or count is invalid.
+        Stats reports task throughput, lead times, ageing and a completion leaderboard over a window ending now, for the tenant or one project. The window defaults to 14 days; an unknown project is not_found and an out-of-range window or count is invalid. A token pinned to a project reads that project alone and is refused any other.
 
         Command line: `tix stats`.
 
@@ -8403,7 +8403,7 @@ paths:
   /api/v1/tags:
     get:
       description: |-
-        ListTags lists every tag defined in the tenant.
+        ListTags lists every tag defined in the tenant. A token pinned to a project lists only the tags scoped to that project or carried by its tasks.
 
         Command line: `tix tag ls`.
       operationId: tag.list

@@ -80,12 +80,16 @@ func (l *Local) ExportBundle(ctx context.Context, in core.BundleExportInput, w i
 func (l *Local) exportBundle(ctx context.Context, actor *core.Actor, in core.BundleExportInput,
 	kinds []core.ComponentKind, enc *bundle.Encoder) error {
 	return l.read(ctx, actor, func(tx store.Tx) error {
-		projects, err := bundleProjects(ctx, tx, in.ProjectRefs)
+		projects, err := l.bundleProjects(ctx, tx, actor, in.ProjectRefs, kinds)
+		if err != nil {
+			return err
+		}
+		tags, err := shareableTags(ctx, tx, actor)
 		if err != nil {
 			return err
 		}
 		for _, kind := range kinds {
-			comps, err := exportComponents(ctx, tx, in, kind, projects)
+			comps, err := exportComponents(ctx, tx, in, kind, projects, tags)
 			if err != nil {
 				return err
 			}
@@ -125,24 +129,45 @@ func bundleExportKinds(in core.BundleExportInput) []core.ComponentKind {
 }
 
 // exportComponents collects one kind of component from the tenant.
-func exportComponents(ctx context.Context, tx store.Tx, in core.BundleExportInput, kind core.ComponentKind, projects []core.Project) ([]bundle.Component, error) {
+func exportComponents(ctx context.Context, tx store.Tx, in core.BundleExportInput, kind core.ComponentKind,
+	projects []core.Project, tags []core.Tag) ([]bundle.Component, error) {
 	switch kind {
 	case core.ComponentWorkflow:
 		return exportWorkflows(ctx, tx, in.WorkflowKeys)
 	case core.ComponentFieldDef:
 		return exportFields(ctx, tx, projects)
 	case core.ComponentTag:
-		return exportTags(ctx, tx)
+		return exportTags(tags), nil
 	case core.ComponentProject:
-		return exportTemplates(ctx, tx, projects)
+		return exportTemplates(ctx, tx, projects, tags)
 	default:
 		return exportWebhooks(ctx, tx, in.WebhookIDs)
 	}
 }
 
-// bundleProjects resolves the selected projects, or every project.
-func bundleProjects(ctx context.Context, tx store.Tx, refs []string) ([]core.Project, error) {
-	return exportProjects(ctx, tx, refs)
+// bundleProjects resolves the selected projects, or every project the caller
+// may read: its own alone when it is pinned to one. Each is checked against
+// the permission every project-bound kind being exported needs.
+func (l *Local) bundleProjects(ctx context.Context, tx store.Tx, actor *core.Actor, refs []string,
+	kinds []core.ComponentKind) ([]core.Project, error) {
+	if len(refs) == 0 && actor.ScopedToProject() {
+		refs = []string{actor.ProjectID}
+	}
+	projects, err := exportProjects(ctx, tx, refs)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range projects {
+		for _, kind := range kinds {
+			if kind != core.ComponentFieldDef && kind != core.ComponentProject {
+				continue
+			}
+			if _, err := l.authorize(ctx, bundleReadActions[kind], authz.Resource{ProjectID: p.ID}); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return projects, nil
 }
 
 // exportWorkflows collects the selected workflows, or every workflow.
@@ -203,17 +228,32 @@ func bundleField(d core.FieldDef) *bundle.Field {
 	}
 }
 
-// exportTags collects the tenant's tag vocabulary. A tag scoped to one project
-// is left behind, because it describes that project's work rather than a way of
-// working.
-func exportTags(ctx context.Context, tx store.Tx) ([]bundle.Component, error) {
-	tags, err := tenantTags(ctx, tx)
-	if err != nil {
-		return nil, err
-	}
+// exportTags turns the shareable tags into components.
+func exportTags(tags []core.Tag) []bundle.Component {
 	out := make([]bundle.Component, 0, len(tags))
 	for _, t := range tags {
 		out = append(out, bundle.Component{Kind: core.ComponentTag, Tag: &bundle.Tag{Name: t.Name, Color: t.Color}})
+	}
+	return out
+}
+
+// shareableTags is the tag vocabulary an export carries: the tenant's tags,
+// leaving behind a tag scoped to one project, because it describes that
+// project's work rather than a way of working. A caller pinned to a project
+// gets only the tenant tags its own project's tasks carry.
+func shareableTags(ctx context.Context, tx store.Tx, actor *core.Actor) ([]core.Tag, error) {
+	if !actor.ScopedToProject() {
+		return tenantTags(ctx, tx)
+	}
+	tags, err := tx.ListProjectTags(ctx, actor.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	var out []core.Tag
+	for _, t := range tags {
+		if t.ProjectID == "" {
+			out = append(out, t)
+		}
 	}
 	return out, nil
 }
@@ -235,11 +275,7 @@ func tenantTags(ctx context.Context, tx store.Tx) ([]core.Tag, error) {
 
 // exportTemplates turns each project into a template: its workflow, field
 // definitions, tags and settings, and none of its tasks.
-func exportTemplates(ctx context.Context, tx store.Tx, projects []core.Project) ([]bundle.Component, error) {
-	tags, err := tenantTags(ctx, tx)
-	if err != nil {
-		return nil, err
-	}
+func exportTemplates(ctx context.Context, tx store.Tx, projects []core.Project, tags []core.Tag) ([]bundle.Component, error) {
 	out := make([]bundle.Component, 0, len(projects))
 	for _, p := range projects {
 		tpl := &bundle.Project{
@@ -328,6 +364,9 @@ func (l *Local) ImportBundle(ctx context.Context, r io.Reader, in core.BundleImp
 	if err := checkFieldTarget(comps, in); err != nil {
 		return nil, err
 	}
+	if err := l.read(ctx, actor, func(tx store.Tx) error { return l.confineImport(ctx, tx, actor, comps, in) }); err != nil {
+		return nil, err
+	}
 	if in.OnCollision == "" {
 		return nil, l.refuseUndecidedCollision(ctx, actor, comps, in)
 	}
@@ -375,6 +414,58 @@ func importKinds(comps []bundle.Component) []core.ComponentKind {
 		}
 	}
 	return out
+}
+
+// confineImport checks the caller may write every project the bundle lands
+// in, before anything else is read: the target of its loose field
+// definitions, and each project a template would replace. A caller pinned to
+// a project may apply a template only onto that project, and is refused alike
+// whether a template names another project or one that is not there, since
+// creating it would be no less a reach outside the pin.
+func (l *Local) confineImport(ctx context.Context, tx store.Tx, actor *core.Actor, comps []bundle.Component,
+	in core.BundleImportInput) error {
+	for _, c := range comps {
+		switch c.Kind {
+		case core.ComponentFieldDef:
+			p, err := lookupProject(ctx, tx, in.ProjectRef)
+			if err != nil {
+				return err
+			}
+			if err := l.authorizeTemplate(ctx, p.ID, nil); err != nil {
+				return err
+			}
+		case core.ComponentProject:
+			p, err := findProject(ctx, tx, normalKey(c.Key()))
+			if err != nil {
+				return err
+			}
+			if actor.ScopedToProject() && (p == nil || p.ID != actor.ProjectID) {
+				return core.Forbidden("token is pinned to a project and may apply a template only onto it").
+					WithDetail("action", string(authz.ActionProjectWrite)).WithDetail("key", c.Key())
+			}
+			if p != nil {
+				if err := l.authorizeTemplate(ctx, p.ID, c.Project); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// authorizeTemplate checks the caller may change a project: its field
+// definitions, and with a template its settings too.
+func (l *Local) authorizeTemplate(ctx context.Context, projectID string, tpl *bundle.Project) error {
+	if tpl != nil {
+		if _, err := l.authorize(ctx, authz.ActionProjectWrite, authz.Resource{ProjectID: projectID}); err != nil {
+			return err
+		}
+		if len(tpl.Fields) == 0 {
+			return nil
+		}
+	}
+	_, err := l.authorize(ctx, authz.ActionFieldWrite, authz.Resource{ProjectID: projectID})
+	return err
 }
 
 // checkFieldTarget refuses a bundle whose loose field definitions have nowhere
@@ -721,6 +812,10 @@ func (i *bundleImport) applyProject(ctx context.Context, tx store.Tx, m *mutatio
 	if err != nil {
 		return err
 	}
+	if actor, _ := core.ActorFrom(ctx); actor.ScopedToProject() && action != core.ActionUpdated && action != core.ActionSkipped {
+		return core.Forbidden("token is pinned to a project and may not create one").
+			WithDetail("action", string(authz.ActionProjectWrite)).WithDetail("key", key)
+	}
 	out := i.outcome(core.ComponentProject, key, target, action)
 	if action == core.ActionSkipped {
 		return nil
@@ -839,6 +934,9 @@ func (i *bundleImport) templateContents(ctx context.Context, tx store.Tx, p bund
 // applyWebhook registers an endpoint definition. A bundle never carries a
 // signing secret, so a new endpoint arrives inactive.
 func (i *bundleImport) applyWebhook(ctx context.Context, tx store.Tx, m *mutation, w bundle.Webhook) error {
+	if err := i.local.checkWebhookTarget(w.URL, w.EventTypes); err != nil {
+		return err
+	}
 	existing, err := findWebhookByURL(ctx, tx, w.URL)
 	if err != nil {
 		return err

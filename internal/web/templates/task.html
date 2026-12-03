@@ -539,7 +539,7 @@
              disclosure below it: three stacked blocks per comment is why ten
              comments were a screenful of chrome. */}}
         {{$eid := printf "%scedit-%s" $.IDPrefix .ID}}
-        <p class="byline"><span class="avatar" aria-hidden="true">{{monogram ($.Data.Names.Label .AuthorActorID)}}</span><a class="who-name" href="{{actorHref .AuthorActorID}}" title="{{.AuthorActorID}}">{{$.Data.Names.Label .AuthorActorID}}</a> <span class="muted">&middot; {{when .CreatedAt}}</span>{{if $.Data.CanComment}} <button type="button" class="link comment-editopen" popovertarget="{{$eid}}">{{t "Edit"}}</button>{{end}}</p>
+        <p class="byline"><span class="avatar" aria-hidden="true">{{monogram ($.Data.Names.Label .AuthorActorID)}}</span><a class="who-name" href="{{actorHref .AuthorActorID}}" title="{{.AuthorActorID}}">{{$.Data.Names.Label .AuthorActorID}}</a> <span class="muted">&middot; {{when .CreatedAt}}</span>{{if $.Data.MayDeleteComment .}} <button type="button" class="link comment-editopen" popovertarget="{{$eid}}">{{t "Edit"}}</button>{{end}}</p>
         <div class="comment-body md">{{index $.Data.CommentHTML .ID}}</div>
         {{/* Reactions sit under the comment they answer. Each chip is its
              own form, so pressing one toggles the reader's reaction without
@@ -580,7 +580,7 @@
   {{end}}
 </div>
 {{end}}
-        {{if $.Data.CanComment}}
+        {{if $.Data.MayDeleteComment .}}
         {{/* A textarea, and the reason is data loss rather than taste. This
              was an <input>, whose value attribute cannot hold a newline: the
              browser strips them on parse, so a three-line comment arrived in
@@ -595,6 +595,7 @@
              opened. This opens over the thread and leaves it where it is. */}}
         <div id="{{$eid}}" class="flowmenu commentpop" popover>
           <p class="flowhead">{{t "Edit comment"}}</p>
+          {{if $.Data.MayEditComment .}}
           <form method="post" action="/tasks/{{$t.Ref}}/comments/edit">
             {{template "csrf" $.CSRF}}
             <input type="hidden" name="id" value="{{.ID}}">
@@ -605,6 +606,7 @@
               <button type="button" class="secondary flowclose" popovertarget="{{$eid}}" popovertargetaction="hide">{{t "Cancel"}}</button>
             </div>
           </form>
+          {{end}}
           <form method="post" action="/tasks/{{$t.Ref}}/comments/delete">
             {{template "csrf" $.CSRF}}
             <input type="hidden" name="id" value="{{.ID}}">

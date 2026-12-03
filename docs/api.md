@@ -667,6 +667,10 @@ grouped by emoji in the order each was first used and omitted when there are non
 `actor_ids` lists who reacted, earliest first; the caller reacted when its own actor ID is among them.
 Deleting a comment removes its reactions.
 
+`PATCH /comments/{id}` is allowed only to the comment's author, since the comment stays attributed to
+them. `DELETE /comments/{id}` is allowed to the author and to a tenant admin whose token is not pinned to a
+project. Anyone else is `forbidden`.
+
 ### Stars
 
 `PUT /tasks/{ref}/star` stars a task for the caller and `DELETE /tasks/{ref}/star` clears it. Both answer
