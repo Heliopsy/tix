@@ -2500,6 +2500,10 @@ The summary says what it wrote: projects, actors, custom fields, tasks, completi
 dependencies and `ABANDONED CLAIMS`. `-o json` carries the same counts, the last of them as
 `abandoned`.
 
+It also prints the email, password and role of each account that can sign in. The password is made up
+for each seed unless `--password` names one, so a demo store is not opened by a password anybody can
+read in these pages; a script that drives the browser afterwards passes `--password` and knows it.
+
 The history is replayed through the ordinary service calls against a clock the command advances,
 not written behind them. Statistics attribute a completion by matching the transition entry written
 in the same instant, so data inserted underneath the service would leave every leaderboard and

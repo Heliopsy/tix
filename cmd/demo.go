@@ -101,7 +101,7 @@ func demoSeedCmd(g *globals) *cobra.Command {
 	f.IntVar(&days, "days", demo.DefaultDays, "how many days of history to write")
 	f.BoolVar(&reset, "reset", false, "delete the tasks and projects already there first")
 	f.StringVar(&password, "password", "",
-		"password for the seeded sign-in accounts, defaulting to "+demo.DefaultPassword)
+		"password for the seeded sign-in accounts; made up per seed and printed when omitted")
 	return cmd
 }
 

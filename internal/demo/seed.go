@@ -6,7 +6,10 @@ package demo
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base32"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/heliopsy/tix/internal/clock"
@@ -16,12 +19,17 @@ import (
 // DefaultDays is the window a seed covers when the caller names none.
 const DefaultDays = 90
 
-// DefaultPassword is what the seeded sign-in accounts are given when the
-// caller names no other. It is documented rather than generated because a
-// demonstration nobody can open is not a demonstration, and a secret is worth
-// nothing on data that exists to be shown; a seed pointed somewhere it should
-// not be is refused by HasData, not by an unguessable password.
-const DefaultPassword = "tix-demo-password"
+// newPassword makes the password a seed gives its sign-in accounts when the
+// caller names none. It is made up per seed and printed in the summary, so the
+// demonstration opens for the person who ran it and for nobody who only read
+// the documentation.
+func newPassword() (string, error) {
+	b := make([]byte, 12)
+	if _, err := rand.Read(b); err != nil {
+		return "", core.Internal("making the demo password").Wrap(err)
+	}
+	return "demo-" + strings.ToLower(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b)), nil
+}
 
 // MinDays is the shortest window the fixture can be replayed into without
 // collapsing weeks of history onto one afternoon.
@@ -43,7 +51,7 @@ type Options struct {
 	// reports nothing; callers pass the wall clock here.
 	Now time.Time
 	// Password is given to every sign-in account the fixture creates, and
-	// reported back so the caller can print it. Empty means DefaultPassword.
+	// reported back so the caller can print it. Empty means one made up for this seed.
 	Password string
 }
 
@@ -85,7 +93,11 @@ func (o Options) normalize() (Options, error) {
 		return Options{}, core.Invalid("demo window needs the instant it ends at")
 	}
 	if o.Password == "" {
-		o.Password = DefaultPassword
+		p, err := newPassword()
+		if err != nil {
+			return Options{}, err
+		}
+		o.Password = p
 	}
 	if len(o.Password) < core.MinPasswordLength {
 		return Options{}, core.Invalid("demo password must be at least %d characters", core.MinPasswordLength)
