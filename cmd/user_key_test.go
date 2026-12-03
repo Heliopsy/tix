@@ -94,8 +94,8 @@ func TestUserKeyAddListAndRevokeRoundTripThroughTheCLI(t *testing.T) {
 	if !strings.Contains(revoked.out, statusOK) {
 		t.Fatalf("rm reported %q, want an outcome", revoked.out)
 	}
-	if !strings.Contains(revoked.err, "idle timeout") {
-		t.Errorf("rm did not say that live sessions are not cut: %q", revoked.err)
+	if !strings.Contains(revoked.err, "next recheck") {
+		t.Errorf("rm did not say when live sessions close: %q", revoked.err)
 	}
 
 	// A revoked key is reported as revoked rather than omitted: a key that

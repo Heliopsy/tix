@@ -5772,7 +5772,7 @@ paths:
   /api/v1/members/{actorID}:
     delete:
       description: |-
-        RemoveMember revokes an actor's membership of the current tenant. An actor who is not a member is not_found.
+        RemoveMember revokes an actor's membership of the current tenant, and the SSH keys it holds there. An actor who is not a member is not_found.
 
         Command line: `tix member rm`.
       operationId: member.remove
@@ -5820,7 +5820,8 @@ paths:
             - tenant:admin
         - session:
             - tenant:admin
-      summary: RemoveMember revokes an actor's membership of the current tenant
+      summary: RemoveMember revokes an actor's membership of the current tenant, and
+        the SSH keys it holds there
       tags:
         - member
   /api/v1/openapi.json:
@@ -7609,7 +7610,7 @@ paths:
   /api/v1/ssh-keys/{id}:
     delete:
       description: |-
-        RevokeSSHKey stops a key authenticating. Sessions it already holds are bounded by the listener's idle timeout rather than cut.
+        RevokeSSHKey stops a key authenticating. Sessions it already holds are closed at the listener's next recheck, within 30 seconds by default.
 
         Command line: `tix user key rm`.
       operationId: sshkey.revoke

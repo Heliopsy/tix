@@ -154,7 +154,7 @@ func (s *Server) runCommand(sess ssh.Session, ch *channel, args []string) {
 		cancel()
 		return sess.Close()
 	})
-	go s.watch(sess, cancel, nil, ch.done)
+	go s.watch(sess, cancel, nil, nil, ch.done)
 	go s.police(sess, ch, stderr, stdout, stop)
 
 	code := s.runGuarded(ctx, sess, stderr, Invocation{

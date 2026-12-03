@@ -754,7 +754,8 @@ func (l *Local) ListMembers(ctx context.Context) ([]core.Membership, error) {
 	return out, nil
 }
 
-// RemoveMember revokes an actor's membership in the current tenant.
+// RemoveMember revokes an actor's membership in the current tenant, and the
+// SSH keys it holds here with it.
 func (l *Local) RemoveMember(ctx context.Context, actorID string) error {
 	actor, err := l.authorize(ctx, authz.ActionTenantAdmin, authz.Resource{})
 	if err != nil {
@@ -766,6 +767,9 @@ func (l *Local) RemoveMember(ctx context.Context, actorID string) error {
 			return err
 		}
 		if err := m.tx.RemoveMember(ctx, actorID); err != nil {
+			return err
+		}
+		if _, err := revokeActorSSHKeys(ctx, m, actorID); err != nil {
 			return err
 		}
 		if target, err := m.tx.GetActor(ctx, actorID); err == nil {

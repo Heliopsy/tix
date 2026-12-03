@@ -1011,7 +1011,7 @@ func (m Model) confirmAccountRemoval() (Model, tea.Cmd) {
 			m.err = "this session may not revoke keys"
 			return m, nil
 		}
-		c.Kind, c.Note = confirmRevokeKey, "sessions it holds end at the listener's idle timeout"
+		c.Kind, c.Note = confirmRevokeKey, "sessions it holds close within 30 seconds"
 	}
 	return m.askConfirm(c, "there is nothing named to remove")
 }

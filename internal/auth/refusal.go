@@ -79,8 +79,8 @@ const (
 	// RefusedSSHAmbiguousKey is an SSH key enrolled in several tenants, offered
 	// without a username choosing one.
 	RefusedSSHAmbiguousKey = "ssh_ambiguous_key"
-	// RefusedSSHNoActor is an SSH enrolment whose actor is gone or holds a
-	// role tix does not know.
+	// RefusedSSHNoActor is an SSH enrolment whose actor is gone, is no
+	// longer a member, or holds a role tix does not know.
 	RefusedSSHNoActor = "ssh_no_actor"
 	// RefusedSSHSecondFactor is an SSH session that did not prove its second
 	// factor, other than by being locked.

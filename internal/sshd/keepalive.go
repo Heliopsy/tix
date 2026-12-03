@@ -3,12 +3,15 @@
 package sshd
 
 import (
+	"io"
 	"sync/atomic"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/ssh"
+	"github.com/heliopsy/tix/internal/auth"
 	"github.com/heliopsy/tix/internal/clock"
+	"github.com/heliopsy/tix/internal/core"
 	gossh "golang.org/x/crypto/ssh"
 )
 
@@ -54,13 +57,16 @@ func (w watched) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return w, cmd
 }
 
-// watch drops a session whose client has gone, and quits one whose person has.
-// A nil act turns the idle check off, for a stream nobody types at.
+// watch drops a session whose client has gone, quits one whose person has,
+// and closes one whose key lost its standing. A nil act turns the idle check
+// off, for a stream nobody types at, and a nil was turns the standing check
+// off, for a command, which police rechecks itself.
 //
-// The two are independent on purpose. A keepalive refreshes every deadline the
-// transport keeps, so it cannot also be what the idle decision reads: the idle
-// decision reads the activity tap, which only a keystroke moves.
-func (s *Server) watch(sess ssh.Session, quit func(), act *activity, done <-chan struct{}) {
+// The first two are independent on purpose. A keepalive refreshes every
+// deadline the transport keeps, so it cannot also be what the idle decision
+// reads: the idle decision reads the activity tap, which only a keystroke
+// moves.
+func (s *Server) watch(sess ssh.Session, quit func(), act *activity, was *core.Actor, done <-chan struct{}) {
 	ctx := sess.Context()
 	conn, ok := ctx.Value(ssh.ContextKeyConn).(*gossh.ServerConn)
 	if !ok {
@@ -74,6 +80,12 @@ func (s *Server) watch(sess ssh.Session, quit func(), act *activity, done <-chan
 		defer idle.Stop()
 		idleC = idle.C()
 	}
+	var recheckC <-chan time.Time
+	if was != nil && s.standing != nil {
+		recheck := s.opts.Clock.NewTicker(s.opts.RecheckInterval)
+		defer recheck.Stop()
+		recheckC = recheck.C()
+	}
 
 	var missed atomic.Int64
 	for {
@@ -82,6 +94,15 @@ func (s *Server) watch(sess ssh.Session, quit func(), act *activity, done <-chan
 			return
 		case <-done:
 			return
+		case <-recheckC:
+			if err := s.stillStanding(sess, was); err != nil {
+				s.log.Info("closing an ssh session whose key lost its standing",
+					"fingerprint", auth.Fingerprint(sess.PublicKey()), "error", err.Error())
+				_, _ = io.WriteString(sess.Stderr(), "\r\ntix: this key's access changed; the session was closed\r\n")
+				quit()
+				_ = sess.Close()
+				return
+			}
 		case <-idleC:
 			if act.idleFor(s.opts.Clock.Now()) < s.opts.IdleTimeout {
 				continue
