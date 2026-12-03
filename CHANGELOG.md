@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.71.0](https://github.com/Heliopsy/tix/compare/v0.70.0...v0.71.0) (2026-12-03)
+
+
+### Features
+
+* let a transition require the task's dependencies to be done ([3b97287](https://github.com/Heliopsy/tix/commit/3b972870d5ab0b0605df2c7dc6118e5fa4e1841b))
+* say which dependencies are still open when a task is moved to done ([090e167](https://github.com/Heliopsy/tix/commit/090e167849529577cb48435d98555448b5403922))
+
 ## [0.70.0](https://github.com/Heliopsy/tix/compare/v0.69.0...v0.70.0) (2026-12-02)
 
 
