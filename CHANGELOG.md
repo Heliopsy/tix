@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.71.4](https://github.com/Heliopsy/tix/compare/v0.71.3...v0.71.4) (2026-12-03)
+
+
+### Bug Fixes
+
+* keep project-pinned tokens inside their project and comments with their authors ([4e7bc59](https://github.com/Heliopsy/tix/commit/4e7bc59fa23cf8a2d047038ff857c4498deed5aa))
+* **output:** show control characters in stored text as escapes ([e857258](https://github.com/Heliopsy/tix/commit/e8572584dcff40efeb97c1c2e64e3beba0e2677a))
+* **sshd:** bound connections that have not signed in ([145c218](https://github.com/Heliopsy/tix/commit/145c218f2d065980b77b21036b3bd40ec2df6fd8))
+* **sshd:** end SSH access when a person is disabled or removed ([540f5f2](https://github.com/Heliopsy/tix/commit/540f5f2f9be050b49e43c8106943160311a73359))
+* **web:** bind browser requests to their origin and session ([8115bfe](https://github.com/Heliopsy/tix/commit/8115bfe4a98a2641120dfe39e5cb11343ed5b582))
+
 ## [0.71.3](https://github.com/Heliopsy/tix/compare/v0.71.2...v0.71.3) (2026-12-03)
 
 
