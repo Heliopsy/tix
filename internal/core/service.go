@@ -145,8 +145,8 @@ type TenantService interface {
 	AddMember(ctx context.Context, actorID string, role Role) (*Membership, error)
 	// ListMembers lists every membership of the current tenant with its role.
 	ListMembers(ctx context.Context) ([]Membership, error)
-	// RemoveMember revokes an actor's membership of the current tenant. An actor
-	// who is not a member is not_found.
+	// RemoveMember revokes an actor's membership of the current tenant, and the
+	// SSH keys it holds there. An actor who is not a member is not_found.
 	RemoveMember(ctx context.Context, actorID string) error
 }
 
@@ -568,7 +568,7 @@ type AuthService interface {
 	// key that stopped working is the thing an operator most wants to see.
 	ListSSHKeys(ctx context.Context, actorID string) ([]SSHKey, error)
 	// RevokeSSHKey stops a key authenticating. Sessions it already holds are
-	// bounded by the listener's idle timeout rather than cut.
+	// closed at the listener's next recheck, within 30 seconds by default.
 	RevokeSSHKey(ctx context.Context, id string) error
 }
 

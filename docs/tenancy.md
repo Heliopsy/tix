@@ -186,6 +186,9 @@ tix member ls
 tix member rm 01J0000000000000000000
 ```
 
+Removing a member also revokes the SSH keys the actor holds in the tenant, and closes their open SSH
+sessions there at the listener's next recheck. Added back later, they enrol a key again.
+
 | Role | Carries |
 | --- | --- |
 | `viewer` | `task:read`, `project:read`, `workflow:read`, `event:subscribe`, `audit:read` |

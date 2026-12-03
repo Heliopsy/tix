@@ -555,20 +555,28 @@ func revokeStanding(ctx context.Context, m *mutation, actorID string) (revoked, 
 	if out.tokens, err = m.tx.RevokeActorTokens(ctx, actorID, m.now); err != nil {
 		return out, err
 	}
+	out.keys, err = revokeActorSSHKeys(ctx, m, actorID)
+	return out, err
+}
+
+// revokeActorSSHKeys revokes an actor's active SSH keys in this tenant and
+// counts them.
+func revokeActorSSHKeys(ctx context.Context, m *mutation, actorID string) (int64, error) {
 	keys, err := m.tx.ListSSHKeys(ctx, actorID)
 	if err != nil {
-		return out, err
+		return 0, err
 	}
+	var n int64
 	for _, k := range keys {
 		if !k.Active() {
 			continue
 		}
 		if err := m.tx.RevokeSSHKey(ctx, k.ID, m.now); err != nil {
-			return out, err
+			return n, err
 		}
-		out.keys++
+		n++
 	}
-	return out, nil
+	return n, nil
 }
 
 // DeleteUser removes a user from this tenant: its membership goes, and its

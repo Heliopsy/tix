@@ -453,3 +453,31 @@ func TestTenantMayNameACustomAccent(t *testing.T) {
 		}
 	}
 }
+
+// TestRemovingAMemberRevokesTheirSSHKeys keeps a key from outliving the
+// membership it was enrolled under: put back later, the person enrols again.
+func TestRemovingAMemberRevokesTheirSSHKeys(t *testing.T) {
+	l, _, scope, actor := newLocal(t)
+	ctx := core.WithActor(context.Background(), actor)
+	worker := seedActor(t, l, scope, "worker")
+	if _, err := l.AddMember(ctx, worker.ID, core.RoleMember); err != nil {
+		t.Fatalf("AddMember: %v", err)
+	}
+	if _, err := l.EnrolSSHKey(authContext(actor), core.EnrolSSHKeyInput{ActorID: worker.ID, PublicKey: pubKey}); err != nil {
+		t.Fatalf("EnrolSSHKey: %v", err)
+	}
+
+	if err := l.RemoveMember(ctx, worker.ID); err != nil {
+		t.Fatalf("RemoveMember: %v", err)
+	}
+	keys, err := l.ListSSHKeys(authContext(actor), worker.ID)
+	if err != nil {
+		t.Fatalf("ListSSHKeys: %v", err)
+	}
+	if len(keys) != 1 {
+		t.Fatalf("keys = %+v, want the one enrolled", keys)
+	}
+	if keys[0].Active() {
+		t.Fatal("a removed member's SSH key is still active")
+	}
+}

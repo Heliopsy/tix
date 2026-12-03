@@ -208,7 +208,7 @@ func (s *Server) program(sess ssh.Session, ch *channel) *tea.Program {
 		tea.WithContext(sess.Context()),
 	}, append(bm.MakeOptions(sess), tea.WithColorProfile(profile))...)
 	program := tea.NewProgram(watched{Model: model, act: act, clk: s.opts.Clock}, opts...)
-	go s.watch(sess, program.Quit, act, ch.done)
+	go s.watch(sess, program.Quit, act, ch.actor, ch.done)
 	return program
 }
 

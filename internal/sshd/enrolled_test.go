@@ -50,6 +50,14 @@ func newEnrolled(t *testing.T) (*enrolled, *clock.Fake, store.Store) {
 // the tenant when it is new.
 func enrol(t *testing.T, st store.Store, tenantKey, handle string, role core.Role, fingerprint string) enrolment {
 	t.Helper()
+	return enrolAccount(t, st, tenantKey, handle, "", role, fingerprint)
+}
+
+// enrolAccount is enrol for an actor that belongs to an account.
+func enrolAccount(t *testing.T, st store.Store, tenantKey, handle, userID string, role core.Role,
+	fingerprint string,
+) enrolment {
+	t.Helper()
 	ctx := context.Background()
 
 	tenant := &core.Tenant{Key: tenantKey, Name: tenantKey}
@@ -68,7 +76,7 @@ func enrol(t *testing.T, st store.Store, tenantKey, handle string, role core.Rol
 	}
 
 	scope := core.TenantScope{TenantID: tenant.ID}
-	actor := &core.Actor{TenantID: tenant.ID, Kind: core.ActorUser, Handle: handle, DisplayName: handle}
+	actor := &core.Actor{TenantID: tenant.ID, UserID: userID, Kind: core.ActorUser, Handle: handle, DisplayName: handle}
 	key := &core.SSHKey{
 		ActorID:     "",
 		Fingerprint: fingerprint,
@@ -358,10 +366,10 @@ func TestEveryResolutionNarrowsToOneTenant(t *testing.T) {
 }
 
 // newEnrolledListener binds a listener serving enrolled keys only.
-func newEnrolledListener(t *testing.T) (string, store.Store) {
+func newEnrolledListener(t *testing.T, with ...func(*Options)) (string, store.Store) {
 	t.Helper()
 	p, _, st := newProvisioner(t)
-	srv, err := New(Options{
+	o := Options{
 		Service:     p.service,
 		Store:       st,
 		Clock:       clock.New(),
@@ -369,7 +377,11 @@ func newEnrolledListener(t *testing.T) (string, store.Store) {
 		HostKeyPath: filepath.Join(t.TempDir(), "host_key"),
 		IdleTimeout: time.Hour,
 		Logger:      slog.New(slog.DiscardHandler),
-	})
+	}
+	for _, apply := range with {
+		apply(&o)
+	}
+	srv, err := New(o)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -566,4 +578,110 @@ func (b *syncBuffer) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.buf.String()
+}
+
+// disableActor marks an enrolment's actor disabled in its tenant, as a SCIM
+// deactivation does. The key itself is left exactly as it was.
+func disableActor(t *testing.T, st store.Store, e enrolment, at time.Time) {
+	t.Helper()
+	ctx := context.Background()
+	if err := st.Update(ctx, core.TenantScope{TenantID: e.tenant.ID}, func(tx store.Tx) error {
+		a, err := tx.GetActor(ctx, e.actor.ID)
+		if err != nil {
+			return err
+		}
+		a.DisabledAt = &at
+		return tx.UpdateActor(ctx, a)
+	}); err != nil {
+		t.Fatalf("disabling %q: %v", e.actor.ID, err)
+	}
+}
+
+// TestADisabledActorsKeyIsRefused is a SCIM deactivation: the actor is marked
+// disabled and its key is kept. Neither a new connection nor the recheck of a
+// running one may still resolve it.
+func TestADisabledActorsKeyIsRefused(t *testing.T) {
+	e, clk, st := newEnrolled(t)
+	acme := enrol(t, st, "acme", "alice", core.RoleAdmin, "SHA256:alice")
+	if _, err := e.ActorByFingerprint(asUser("acme"), "SHA256:alice"); err != nil {
+		t.Fatalf("before the disable: %v", err)
+	}
+	disableActor(t, st, acme, clk.Now())
+
+	if actor, err := e.ActorByFingerprint(asUser("acme"), "SHA256:alice"); err == nil {
+		t.Fatalf("a disabled actor's key opened a session as %+v", actor)
+	} else if !core.IsKind(err, core.KindUnauthenticated) {
+		t.Fatalf("refusal = %v, want unauthenticated", err)
+	}
+	if _, err := e.resolve(asUser("acme"), "SHA256:alice"); err == nil {
+		t.Fatal("the recheck still resolves a disabled actor's key")
+	}
+}
+
+// TestADisabledAccountsKeyIsRefusedInEveryTenant is an account disable made in
+// one tenant. It revokes the keys held there, but a key enrolled for the same
+// account in another tenant must stop working too.
+func TestADisabledAccountsKeyIsRefusedInEveryTenant(t *testing.T) {
+	e, clk, st := newEnrolled(t)
+	ctx := context.Background()
+	first := enrol(t, st, "acme", "admin", core.RoleAdmin, "SHA256:admin")
+	account := &core.User{Email: "bob@example.test"}
+	if err := st.Update(ctx, core.TenantScope{TenantID: first.tenant.ID}, func(tx store.Tx) error {
+		return tx.CreateUser(ctx, account, "x")
+	}); err != nil {
+		t.Fatalf("creating the account: %v", err)
+	}
+	acme := enrolAccount(t, st, "acme", "bob", account.ID, core.RoleMember, "SHA256:bob")
+	enrolAccount(t, st, "beta", "bob", account.ID, core.RoleAdmin, "SHA256:bob")
+	if _, err := e.ActorByFingerprint(asUser("beta"), "SHA256:bob"); err != nil {
+		t.Fatalf("before the disable: %v", err)
+	}
+
+	now := clk.Now()
+	account.DisabledAt = &now
+	if err := st.Update(ctx, core.TenantScope{TenantID: acme.tenant.ID}, func(tx store.Tx) error {
+		return tx.UpdateUser(ctx, account, "")
+	}); err != nil {
+		t.Fatalf("disabling the account: %v", err)
+	}
+	for _, tenant := range []string{"acme", "beta"} {
+		if _, err := e.ActorByFingerprint(asUser(tenant), "SHA256:bob"); err == nil {
+			t.Fatalf("a disabled account's key still opens a session in %q", tenant)
+		}
+	}
+}
+
+// TestAKeyWithoutAMembershipIsRefused is a member removed from the tenant
+// whose key was left behind. No membership is no role, and no role is no
+// session at all.
+func TestAKeyWithoutAMembershipIsRefused(t *testing.T) {
+	e, _, st := newEnrolled(t)
+	enrol(t, st, "acme", "carol", "", "SHA256:carol")
+
+	if actor, err := e.ActorByFingerprint(asUser("acme"), "SHA256:carol"); err == nil {
+		t.Fatalf("a key with no membership behind it opened a session as %+v", actor)
+	} else if !core.IsKind(err, core.KindUnauthenticated) {
+		t.Fatalf("refusal = %v, want unauthenticated", err)
+	}
+}
+
+// TestALiveSessionEndsWhenItsActorIsDisabled is the interactive half of a
+// deactivation. A board left open must not outlive the person's standing.
+func TestALiveSessionEndsWhenItsActorIsDisabled(t *testing.T) {
+	addr, st := newEnrolledListener(t, func(o *Options) { o.RecheckInterval = 100 * time.Millisecond })
+	signer, fingerprint := newSigner(t)
+	acme := enrolSigner(t, st, "acme", "alice", fingerprint)
+
+	session := dialCollectedAs(t, addr, "acme", signer)
+	select {
+	case <-session.ended:
+		t.Fatalf("the session ended before anything changed; it printed %q", session.stdout.String())
+	case <-time.After(500 * time.Millisecond):
+	}
+	disableActor(t, st, acme, time.Now())
+	select {
+	case <-session.ended:
+	case <-time.After(20 * time.Second):
+		t.Fatal("a disabled actor's open session kept running")
+	}
 }

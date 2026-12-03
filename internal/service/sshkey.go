@@ -157,10 +157,9 @@ func (l *Local) ListSSHKeys(ctx context.Context, actorID string) ([]core.SSHKey,
 
 // RevokeSSHKey stops a key authenticating.
 //
-// Sessions the key already holds are not cut. Watching for revocations of keys
-// currently being served would put a second subscription and a second failure
-// mode on the connection path; the exposure is bounded instead by the listener's
-// idle timeout, and an operator who needs a hard cut restarts the listener.
+// Sessions the key already holds are not cut here: the listener resolves the
+// key of every open session again at its recheck interval and closes the
+// session then.
 func (l *Local) RevokeSSHKey(ctx context.Context, id string) error {
 	actor, err := l.authorize(ctx, authz.ActionTokenAdmin, authz.Resource{})
 	if err != nil {

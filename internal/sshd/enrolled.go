@@ -12,6 +12,7 @@ import (
 	"github.com/heliopsy/tix/internal/auth"
 	"github.com/heliopsy/tix/internal/clock"
 	"github.com/heliopsy/tix/internal/core"
+	"github.com/heliopsy/tix/internal/service"
 	"github.com/heliopsy/tix/internal/store"
 )
 
@@ -179,17 +180,35 @@ func (e *enrolled) tenantKeys(ctx context.Context, found []core.SSHKey) ([]strin
 	return keys, nil
 }
 
+// withdrawn is the answer a key gets once its holder's standing is gone: the
+// actor or the account behind it is disabled. Only the key's holder can reach
+// it, so it says what happened rather than reading as an unknown key.
+func withdrawn(ctx context.Context) error {
+	auth.NoteRefusal(ctx, auth.Refusal{Reason: auth.RefusedActorDisabled})
+	return core.Unauthenticated("access for this key has been withdrawn: ask an operator")
+}
+
 // actor reads the identity and the authority behind an enrolment, inside that
 // enrolment's tenant and no other.
+//
+// A disabled actor or account is refused here, as a token or a session is: a
+// SCIM deactivation keeps the key, and an account disable revokes keys only in
+// the tenant it was made in, so the key alone does not say whether its holder
+// may still sign in. An actor with no membership here holds no role, and no
+// role is no standing: a removed member's key admits nothing, not even whoami.
 func (e *enrolled) actor(ctx context.Context, key core.SSHKey) (*core.Actor, error) {
 	scope := core.TenantScope{TenantID: key.TenantID}
 	var found *core.Actor
+	gone := false
 	if err := e.store.View(ctx, scope, func(tx store.Tx) error {
 		a, err := tx.GetActor(ctx, key.ActorID)
 		if core.IsKind(err, core.KindNotFound) {
 			return nil
 		}
 		if err != nil {
+			return err
+		}
+		if gone, err = service.StandingWithdrawn(ctx, tx, key.ActorID); err != nil || gone {
 			return err
 		}
 		// The role is per tenant and lives on the membership, so an actor read
@@ -204,7 +223,10 @@ func (e *enrolled) actor(ctx context.Context, key core.SSHKey) (*core.Actor, err
 	}); err != nil {
 		return nil, err
 	}
-	if found == nil || found.Role != "" && !found.Role.Valid() {
+	if gone {
+		return nil, withdrawn(ctx)
+	}
+	if found == nil || !found.Role.Valid() {
 		return nil, refused(ctx, auth.RefusedSSHNoActor)
 	}
 	found.TenantID = key.TenantID

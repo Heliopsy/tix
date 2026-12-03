@@ -31,8 +31,9 @@ would be enrolled without writing. The CLI is not the only route: the same
 three operations are on the API at `/api/v1/ssh-keys` (`GET`, `POST`, `DELETE
 /api/v1/ssh-keys/{id}`), in the browser at `/admin/ssh-keys` and on the
 terminal interface's account screen (`$`, your own keys only). `user key rm`
-stops a key authenticating at once but does not cut the sessions it already
-holds; those end on `--idle-timeout`.
+stops a key authenticating at once, and the sessions it already holds close at
+the listener's next recheck, within 30 seconds. Disabling the person, removing
+their membership or changing their role does the same.
 
 Authority comes from the tenant membership, not from the key, so enrolling
 against the implicit `local` actor a zero-configuration CLI runs as

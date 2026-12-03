@@ -142,7 +142,7 @@ func (s *Server) stream(sess ssh.Session, ch *channel, req watchRequest) {
 	if hasPty {
 		go interrupts(sess, cancel)
 	}
-	go s.watch(sess, cancel, nil, ch.done)
+	go s.watch(sess, cancel, nil, actor, ch.done)
 	follow(ctx, events, req, newEventWriter(stdout, color, req.ndjson, output.ForCaller(ctx, s.opts.Service, s.opts.TimeStyle)))
 	_ = sess.Exit(0)
 }

@@ -136,8 +136,8 @@ func userKeyRmCmd(g *globals) *cobra.Command {
 		Aliases: []string{"revoke"},
 		Short:   "Revoke an enrolled SSH key",
 		Long: "Revoke a key so it stops authenticating.\n\n" +
-			"Sessions the key already holds are not cut. They end on the listener's idle timeout; " +
-			"restart the listener if you need them gone now.\n\n" +
+			"Sessions the key already holds over SSH are closed at the listener's next recheck, " +
+			"within 30 seconds by default; end one now with tix connection kill.\n\n" +
 			"Exit codes: 3 unknown key, 5 permission denied.",
 		Example: "  tix user key rm 01JB2K3M4N5P6Q7R8S9T",
 		Args:    exactArgs(1),
@@ -149,7 +149,7 @@ func userKeyRmCmd(g *globals) *cobra.Command {
 			if err := conn.Service.RevokeSSHKey(ctx, args[0]); err != nil {
 				return err
 			}
-			g.diag(cmd, "sessions this key already holds end on the listener's idle timeout")
+			g.diag(cmd, "sessions this key already holds close at the listener's next recheck, within 30 seconds")
 			return g.render(cmd, outcome{Ref: args[0], Status: statusOK})
 		},
 	}
