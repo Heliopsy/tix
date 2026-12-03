@@ -53,6 +53,14 @@ type Adapter interface {
 // itself when a token names a key it does not hold.
 const discoveryTTL = time.Hour
 
+// discoveryFailTTL is how long a failed discovery is answered from the cache,
+// so sign-in attempts against a broken or hostile issuer do not each fetch it.
+const discoveryFailTTL = 30 * time.Second
+
+// maxResponseBytes caps every answer an identity provider sends, after
+// decompression. The largest legitimate one is SAML metadata.
+const maxResponseBytes = samlMaxMetadata + 1
+
 // Client builds adapters over one HTTP client, caching each issuer's
 // discovery document and key set.
 type Client struct {
@@ -62,17 +70,30 @@ type Client struct {
 
 	mu        sync.Mutex
 	providers map[string]cachedProvider
+	inflight  map[string]*discovery
 }
 
 type cachedProvider struct {
 	provider *oidc.Provider
+	err      error
 	at       time.Time
 }
 
-// NewClient returns a client that makes every request through hc and reads
-// time from now.
+// discovery is one fetch of an issuer's document that callers asking for the
+// same issuer meanwhile wait on instead of starting their own.
+type discovery struct {
+	done     chan struct{}
+	provider *oidc.Provider
+	err      error
+}
+
+// NewClient returns a client that makes every request through a copy of hc
+// whose response bodies are capped, and reads time from now.
 func NewClient(hc *http.Client, now func() time.Time) *Client {
-	return &Client{http: hc, now: now, policy: egress.Permissive(), providers: map[string]cachedProvider{}}
+	limited := *hc
+	limited.Transport = egress.LimitBodies(hc.Transport, maxResponseBytes)
+	return &Client{http: &limited, now: now, policy: egress.Permissive(),
+		providers: map[string]cachedProvider{}, inflight: map[string]*discovery{}}
 }
 
 // WithEgress makes the client vet an address a tenant gave, the IdP metadata
@@ -95,27 +116,54 @@ func (c *Client) Adapter(ctx context.Context, p core.SSOProvider, secret string)
 }
 
 // discover returns the issuer's provider, from the cache while it is fresh.
+// One fetch per issuer runs at a time, and a failure is remembered briefly.
 func (c *Client) discover(ctx context.Context, issuer string) (*oidc.Provider, error) {
 	c.mu.Lock()
-	cached, ok := c.providers[issuer]
-	c.mu.Unlock()
-	if ok && c.now().Sub(cached.at) < discoveryTTL {
-		return cached.provider, nil
+	if cached, ok := c.providers[issuer]; ok && c.now().Sub(cached.at) < cached.ttl() {
+		c.mu.Unlock()
+		return cached.provider, cached.err
 	}
-	provider, err := oidc.NewProvider(oidc.ClientContext(context.WithoutCancel(ctx), c.http), issuer)
-	if err != nil {
-		return nil, core.Upstream("reading the identity provider's discovery document at %s failed", issuer).Wrap(err)
+	if d, ok := c.inflight[issuer]; ok {
+		c.mu.Unlock()
+		select {
+		case <-d.done:
+			return d.provider, d.err
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	d := &discovery{done: make(chan struct{})}
+	c.inflight[issuer] = d
+	c.mu.Unlock()
+
+	d.provider, d.err = oidc.NewProvider(oidc.ClientContext(context.WithoutCancel(ctx), c.http), issuer)
+	if d.err != nil {
+		d.provider = nil
+		d.err = core.Upstream("reading the identity provider's discovery document at %s failed", issuer).Wrap(d.err)
 	}
 	c.mu.Lock()
-	c.providers[issuer] = cachedProvider{provider: provider, at: c.now()}
+	if c.inflight[issuer] == d {
+		delete(c.inflight, issuer)
+		c.providers[issuer] = cachedProvider{provider: d.provider, err: d.err, at: c.now()}
+	}
 	c.mu.Unlock()
-	return provider, nil
+	close(d.done)
+	return d.provider, d.err
+}
+
+// ttl is how long the entry answers before the issuer is read again.
+func (p cachedProvider) ttl() time.Duration {
+	if p.err != nil {
+		return discoveryFailTTL
+	}
+	return discoveryTTL
 }
 
 // Forget drops an issuer's cached discovery, for a provider that changed.
 func (c *Client) Forget(issuer string) {
 	c.mu.Lock()
 	delete(c.providers, issuer)
+	delete(c.inflight, issuer)
 	c.mu.Unlock()
 }
 

@@ -3,10 +3,15 @@
 package sso_test
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
+	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -147,5 +152,53 @@ func TestGitHubReadsThePrimaryEmailAndOrganisations(t *testing.T) {
 				t.Errorf("identity = %+v", got)
 			}
 		})
+	}
+}
+
+// A discovery document that unpacks to more than any identity provider sends
+// is refused rather than read whole into memory.
+func TestOIDCRefusesADiscoveryDocumentThatUnpacksPastTheCap(t *testing.T) {
+	var issuer string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Content-Encoding", "gzip")
+		zw := gzip.NewWriter(w)
+		_, _ = zw.Write(bytes.Repeat([]byte{' '}, 32<<20))
+		_, _ = fmt.Fprintf(zw, `{"issuer":%q,"authorization_endpoint":"%[1]s/auth","token_endpoint":"%[1]s/token","jwks_uri":"%[1]s/jwks"}`, issuer)
+		_ = zw.Close()
+	}))
+	t.Cleanup(srv.Close)
+	issuer = srv.URL
+	p := core.SSOProvider{Key: "big", Kind: core.SSOKindOIDC, Issuer: issuer, ClientID: "c"}
+	_, err := sso.NewClient(http.DefaultClient, time.Now).Adapter(context.Background(), p, "s")
+	if !core.IsKind(err, core.KindUpstream) {
+		t.Fatalf("a 32 MiB discovery document = %v, want an upstream error", err)
+	}
+}
+
+// A failed discovery is answered from the cache for a while, so repeated
+// sign-in attempts against a broken issuer do not each fetch it again.
+func TestOIDCRemembersAFailedDiscoveryBriefly(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		http.Error(w, "down", http.StatusBadGateway)
+	}))
+	t.Cleanup(srv.Close)
+	now := time.Now()
+	client := sso.NewClient(http.DefaultClient, func() time.Time { return now })
+	p := core.SSOProvider{Key: "down", Kind: core.SSOKindOIDC, Issuer: srv.URL, ClientID: "c"}
+	for range 3 {
+		if _, err := client.Adapter(context.Background(), p, "s"); !core.IsKind(err, core.KindUpstream) {
+			t.Fatalf("a failing issuer = %v, want an upstream error", err)
+		}
+	}
+	if got := hits.Load(); got != 1 {
+		t.Errorf("the failing issuer was fetched %d times, want once", got)
+	}
+	now = now.Add(time.Minute)
+	_, _ = client.Adapter(context.Background(), p, "s")
+	if got := hits.Load(); got != 2 {
+		t.Errorf("after the failure aged out the issuer was fetched %d times in all, want twice", got)
 	}
 }
