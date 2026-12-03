@@ -8,26 +8,37 @@ tix update --version v0.2.0   # install a named release, including an older one
 
 ## What it does
 
-Looks up the release, downloads the archive built for this operating system and architecture, checks it
-against the checksum published beside it, and replaces this binary with the one inside.
+Looks up the release, downloads the archive built for this operating system and architecture, checks the
+signature over the release's `checksums.txt`, checks the archive against that file, and replaces this binary
+with the one inside.
 
 The replacement is written next to the binary and then moved over it. A rename within one directory is
 atomic, so an interrupted download or a full disk cannot leave a truncated file where tix used to be. That
 failure mode, a machine with a `tix` on `PATH` that no longer runs, is the reason it is not written in
 place.
 
-## What the checksum proves, and what it does not
+## What is checked
 
-**It proves** the bytes that arrived are the bytes the release published. That catches a truncated
+**The checksum** proves the bytes that arrived are the bytes `checksums.txt` lists. That catches a truncated
 download, a corrupted one, and a mirror or proxy serving something else.
 
-**It does not prove** the release is the one the maintainers built. The archive and `checksums.txt` come
-from the same host, so anyone able to change one could change the other. The real trust anchor is TLS to
-that host.
+**The signature** proves `checksums.txt` is the file the release workflow in this repository signed. Releases
+are signed keyless with cosign: the release workflow's GitHub Actions identity gets a short-lived certificate
+from Sigstore's Fulcio, signs the file, and the signature is recorded in Sigstore's Rekor transparency log.
+`tix update` reads `checksums.txt.bundle` beside it and refuses the release unless:
 
-Releases are also signed with cosign, and those signatures are the stronger guarantee. `tix update` does
-not check them, because verifying a sigstore bundle needs a verifier this binary does not carry. If you
-need that assurance, verify the signature yourself:
+- the certificate chains to Fulcio's root, and was valid when Rekor logged the signature;
+- it was issued to `https://github.com/Heliopsy/tix/.github/workflows/release.yaml` on `refs/heads/main` or a
+  `v` tag, by the GitHub Actions token issuer;
+- the signature by that certificate's key covers exactly the `checksums.txt` that was downloaded;
+- Rekor signed the log entry, and the entry records that same signature, certificate and digest.
+
+The Fulcio root and the Rekor key are built into the binary rather than fetched, so the check needs nothing
+beyond the release host. The flip side: a release signed through roots this binary does not know, such as a
+future Rekor shard, is refused with a message naming the log, and installing it takes `install.sh` or a newer
+binary. A release with no `checksums.txt.bundle` is refused the same way.
+
+To check a release by hand, which is also what to do for an archive you downloaded yourself:
 
 ```sh
 cosign verify-blob --bundle checksums.txt.bundle \
@@ -36,13 +47,8 @@ cosign verify-blob --bundle checksums.txt.bundle \
   checksums.txt
 ```
 
-The signing is keyless, so there is no key to fetch: the identity flags are what you are checking against, and
-cosign refuses to verify without them rather than telling you a signature is fine when you never said whose you
-expected. The container image is signed by the same workflow, and
-[deployment.md](deployment.md#verifying-the-image) explains each part of that identity, including why the ref is
-a branch and not the tag.
-
-So when the output says "checksum verified", it means the download matches the release and nothing more.
+The container image is signed by the same workflow, and [deployment.md](deployment.md#verifying-the-image)
+explains each part of that identity, including why the ref is a branch and not the tag.
 
 ## What it refuses, and why
 

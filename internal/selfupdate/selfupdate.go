@@ -2,13 +2,11 @@
 
 // Package selfupdate replaces this binary with a published release.
 //
-// The trust model, stated plainly because "checksum verified" reads as more
-// than it is: the archive and the checksum file come from the same host, so
-// verifying one against the other catches a truncated download, a corrupted
-// one, or a mirror serving different bytes. It does not prove the release is
-// the one its authors built. That guarantee is TLS to the host, plus the
-// cosign signatures the release also carries, which verifying would need a
-// verifier this binary does not include.
+// The trust model: the archive is checked against checksums.txt, and
+// checksums.txt against the keyless cosign signature the release workflow
+// made over it. The checksum alone only catches a corrupted or substituted
+// download from a host that is honest about the checksums; the signature is
+// what ties the release to the workflow in this repository, whoever serves it.
 package selfupdate
 
 import (
@@ -156,6 +154,16 @@ type Client struct {
 	// a real release without reaching the network.
 	BaseAPI      string
 	BaseDownload string
+	// Trust is what the release signature is checked against; nil means the
+	// Sigstore public-good roots releases are signed under.
+	Trust *Trust
+}
+
+func (c Client) trust() Trust {
+	if c.Trust != nil {
+		return *c.Trust
+	}
+	return PublicGood()
 }
 
 func (c Client) httpClient() *http.Client {
@@ -273,6 +281,13 @@ func (c Client) Fetch(ctx context.Context, version string) ([]byte, error) {
 	sums, err := c.get(ctx, base+"/checksums.txt")
 	if err != nil {
 		return nil, fmt.Errorf("fetching the checksums for %s: %w", version, err)
+	}
+	sig, err := c.get(ctx, base+"/checksums.txt.bundle")
+	if err != nil {
+		return nil, fmt.Errorf("fetching the signature over the checksums for %s: %w", version, err)
+	}
+	if err := VerifySignature(sums, sig, c.trust()); err != nil {
+		return nil, fmt.Errorf("release %s is not signed by %s's release workflow: refusing to install: %w", version, Repo, err)
 	}
 	if err := verify(archive, sums, name); err != nil {
 		return nil, err

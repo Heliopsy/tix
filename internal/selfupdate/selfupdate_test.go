@@ -54,6 +54,16 @@ func sum(b []byte) string {
 // the test asks for, so the verification paths can be driven.
 func release(t *testing.T, version string, archive []byte, sums string) selfupdate.Client {
 	t.Helper()
+	s := newSigner(t)
+	c := releaseWith(t, version, archive, sums, s.sign(t, sums, signing{}))
+	c.Trust = &s.trust
+	return c
+}
+
+// releaseWith serves a release whose checksum file carries bundle as its
+// signature, or no signature at all when bundle is empty.
+func releaseWith(t *testing.T, version string, archive []byte, sums, bundle string) selfupdate.Client {
+	t.Helper()
 	name := selfupdate.ArchiveName(version, runtime.GOOS, runtime.GOARCH)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
@@ -63,6 +73,8 @@ func release(t *testing.T, version string, archive []byte, sums string) selfupda
 			_, _ = w.Write(archive)
 		case strings.HasSuffix(r.URL.Path, "/checksums.txt"):
 			_, _ = io_WriteString(w, sums)
+		case strings.HasSuffix(r.URL.Path, "/checksums.txt.bundle") && bundle != "":
+			_, _ = io_WriteString(w, bundle)
 		default:
 			http.NotFound(w, r)
 		}
@@ -130,7 +142,7 @@ func TestFetchReportsAMissingPlatformArchive(t *testing.T) {
 	t.Parallel()
 	// A release that serves the API but no asset for this platform.
 	c := release(t, "v9.9.9", nil, "")
-	srvC := selfupdate.Client{BaseAPI: c.BaseAPI, BaseDownload: c.BaseDownload + "/nothing-here"}
+	srvC := selfupdate.Client{BaseAPI: c.BaseAPI, BaseDownload: c.BaseDownload + "/nothing-here", Trust: c.Trust}
 
 	_, err := srvC.Fetch(context.Background(), "v9.9.9")
 	if err == nil {
