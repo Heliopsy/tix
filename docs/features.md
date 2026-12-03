@@ -253,6 +253,8 @@ title (editable), description, priority, tags, assignee, due date, repeat rule, 
 target defines. It starts in the target workflow's first state, or keeps its state when asked and the target
 has one of the same name. Comments, subtasks (recursively) and dependencies come along only when asked, and a
 linked copy shows "Copied from" with the original. Stars, claims, history and artifacts stay behind.
+A reader who may not read the original's project is not told it, and the same goes for a parent or a
+recurrence successor in such a project; a task tree stops at a subtask the reader may not read.
 [docs/api.md](api.md#copying-a-task).
 
 **Moving a task.** A task moves to another project without becoming a new task: "Move to…" on the task

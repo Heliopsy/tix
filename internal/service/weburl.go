@@ -71,12 +71,12 @@ func (l *Local) linkInvite(ctx context.Context, issued *core.IssuedInvite) {
 	issued.URL = strings.TrimRight(l.webBase(ctx), "/") + issued.Path
 }
 
-// present readies tasks for the caller: it hides the dependencies the caller
-// may not read and sets web_url. Every task the service hands back passes
+// present readies tasks for the caller: it hides the tasks they name that the
+// caller may not read and sets web_url. Every task the service hands back passes
 // through it, after the transaction, so neither change reaches an audit entry
 // or an event.
 func (l *Local) present(ctx context.Context, tasks ...*core.Task) error {
-	if err := l.hideUnreadableDependencies(ctx, tasks...); err != nil {
+	if err := l.hideUnreadableNames(ctx, tasks...); err != nil {
 		return err
 	}
 	l.linkTasks(ctx, tasks...)
@@ -171,6 +171,9 @@ func (l *Local) RestoreTask(ctx context.Context, ref core.TaskRef) (*core.Task, 
 // TaskTree returns a task and its descendants; see core.Service.
 func (l *Local) TaskTree(ctx context.Context, ref core.TaskRef, depth int) ([]core.Task, error) {
 	tasks, err := l.taskTree(ctx, ref, depth)
+	if err == nil {
+		tasks, err = l.readableTree(ctx, tasks)
+	}
 	if err == nil {
 		err = l.presentSlice(ctx, tasks)
 	}
