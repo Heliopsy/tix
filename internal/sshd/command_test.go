@@ -536,3 +536,24 @@ func TestTheCommandsTheHostedTransferViewPrintsRun(t *testing.T) {
 		}
 	}
 }
+
+// A title written to take over a terminal reaches an ssh client's table as
+// visible escapes, while the JSON of the same command still carries it as
+// stored.
+func TestATaskTitleCannotWriteEscapesToAnSSHClient(t *testing.T) {
+	l, p, client := enrolled(t, nil)
+	title := "fix\x1b]0;pwned\x07\x1b[2J\x1b[31mred"
+	if _, err := l.svc.CreateTask(sshd.SessionContext(p.Actor), core.CreateTaskInput{
+		ProjectRef: "tob", Title: title,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	table := run(t, client, "task ls -p tob", nil, nil)
+	if table.code != 0 || strings.ContainsAny(table.out, "\x1b\x07") || !strings.Contains(table.out, `\x1b[2J`) {
+		t.Fatalf("task ls exited %d, out %q", table.code, table.out)
+	}
+	asJSON := run(t, client, "task ls -o json -p tob", nil, nil)
+	if asJSON.code != 0 || !strings.Contains(asJSON.out, `\u001b[2J`) {
+		t.Fatalf("task ls -o json exited %d, out %q", asJSON.code, asJSON.out)
+	}
+}

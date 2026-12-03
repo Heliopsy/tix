@@ -75,6 +75,7 @@ func newStatsCmd(g *globals) *cobra.Command {
 // than in internal/output because the leaderboard cannot be shown without the
 // line saying what it counts, and a generic renderer has nowhere to put that.
 func writeStatsTable(w io.Writer, s *core.Stats) error {
+	s = output.ForDisplay(s)
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	scope := "whole tenant"
 	if s.ProjectKey != "" {
