@@ -193,10 +193,10 @@ func (g *globals) exitCode(err error, errw io.Writer) int {
 		_, _ = fmt.Fprintln(errw, usage.cmd.UsageString())
 	case strings.HasPrefix(err.Error(), "unknown command"), strings.HasPrefix(err.Error(), "unknown flag"),
 		strings.HasPrefix(err.Error(), "unknown shorthand"):
-		_, _ = fmt.Fprintf(errw, "%s %v\n", label, err)
+		_, _ = fmt.Fprintf(errw, "%s %s\n", label, output.SanitizeText(err.Error()))
 		return core.ExitUsage
 	}
-	_, _ = fmt.Fprintf(errw, "%s %v\n", label, err)
+	_, _ = fmt.Fprintf(errw, "%s %s\n", label, output.SanitizeText(err.Error()))
 	return core.KindOf(err).ExitCode()
 }
 

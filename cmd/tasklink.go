@@ -82,7 +82,7 @@ func taskLinkCmd(g *globals) *cobra.Command {
 				return g.render(cmd, link)
 			}
 			line := map[string]string{"url": link.URL, "markdown": link.Markdown, "text": link.Text}[as]
-			_, err = fmt.Fprintln(cmd.OutOrStdout(), line)
+			_, err = fmt.Fprintln(cmd.OutOrStdout(), output.Sanitize(line))
 			return err
 		},
 		ValidArgsFunction: g.completeTaskRefs,

@@ -199,6 +199,7 @@ func (g *globals) tokenSource() string {
 
 // writeIdentity renders the report for a person.
 func writeIdentity(w io.Writer, r identity) error {
+	r = output.ForDisplay(r)
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	where := "server " + r.Server
 	if r.Target == connect.ModeLocal {

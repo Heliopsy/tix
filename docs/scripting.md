@@ -22,6 +22,11 @@ $ tix task ls -o ndjson
 
 An unsupported format is rejected before anything is opened, with exit 2.
 
+A table, an event line and an error message are for a terminal, and the text in them was written by other
+people. A control character in that text is shown as an escape, such as `\x1b`, and a newline as a space, so
+a task title cannot move your cursor, retitle your window or start a row of its own. The other formats carry
+the text exactly as it is stored.
+
 ## Colour
 
 `json`, `yaml` and `ndjson` never carry colour. Whatever the colour mode, a machine-readable format is written

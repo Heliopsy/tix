@@ -149,6 +149,7 @@ func (g *globals) renderImport(cmd *cobra.Command, r *core.TaskImportResult) err
 	if g.formatName() != output.FormatTable {
 		return g.render(cmd, r)
 	}
+	r = output.ForDisplay(r)
 	w := cmd.OutOrStdout()
 	verb := "imported"
 	switch {

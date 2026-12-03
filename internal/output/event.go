@@ -312,6 +312,7 @@ func EventSeq(e core.Event) string {
 // stream is still open. The structured formats carry the whole event; this
 // line carries what a person scanning a queue reads.
 func FormatEventLine(p Painter, e core.Event) string {
+	e = ForDisplay(e)
 	line := strings.Join([]string{
 		p.Muted(EventSeq(e)),
 		p.Muted(p.style.Clock(e.OccurredAt)),

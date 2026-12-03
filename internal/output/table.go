@@ -26,8 +26,13 @@ type tableFormatter struct {
 }
 
 // Format renders data as a terminal table, falling back to reflection for unknown types.
+// Every string in data is sanitized first: a table is read on a terminal, and
+// the text in it was written by somebody else.
 func (t *tableFormatter) Format(w io.Writer, data any) error {
-	p := NewPainterWithNames(t.mode, w, t.style, t.names)
+	return t.format(w, ForDisplay(data), NewPainterWithNames(t.mode, w, t.style, ForDisplay(t.names)))
+}
+
+func (t *tableFormatter) format(w io.Writer, data any, p Painter) error {
 	if data == nil {
 		return noResults(w)
 	}
@@ -35,7 +40,7 @@ func (t *tableFormatter) Format(w io.Writer, data any) error {
 		if rv.IsNil() {
 			return noResults(w)
 		}
-		return t.Format(w, rv.Elem().Interface())
+		return t.format(w, rv.Elem().Interface(), p)
 	}
 
 	if ok, err := renderDAV(w, p, data); ok {
