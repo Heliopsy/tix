@@ -29,6 +29,8 @@ const sealedPrefix = "$tix-sealed$v1$"
 
 // Purposes a stored secret is sealed for, each bound with its tenant and row
 // so a ciphertext copied into another row, table or tenant does not open.
+//
+// #nosec G101 -- purpose labels for the sealing context, not credentials.
 const (
 	PurposeWebhookSecret = "webhook-secret"
 	PurposeChannelSecret = "inbox-channel-secret"
