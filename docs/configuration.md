@@ -349,8 +349,8 @@ peer is on the list, the effective scheme comes from `X-Forwarded-Proto` and the
 `X-Forwarded-For` entry that is not itself a listed proxy. An address that does not parse is refused at startup.
 
 `server.cookie_security` decides the `Secure` flag on the session and CSRF cookies. A `Secure` cookie is named
-with the `__Host-` prefix (`__Host-tix_session`, `__Host-tix_csrf`), which a browser accepts only from this host. `auto` follows the effective
-scheme of each request, so a deployment behind a TLS-terminating proxy gets `Secure` once that proxy is listed in
+with the `__Host-` prefix (`__Host-tix_session`, `__Host-tix_csrf`), which a browser accepts only from this
+host. `auto` follows the effective scheme of each request, so a deployment behind a TLS-terminating proxy gets `Secure` once that proxy is listed in
 `server.trusted_proxies`. `always` sets it unconditionally; `never` never sets it, which is only correct on a
 network that is deliberately plaintext. Serving TLS from tix itself sets it regardless of this key.
 
