@@ -718,11 +718,32 @@ func SchemeFrom(ctx context.Context) string {
 func (rt *Router) withForwarded(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), ctxKeyClientIP, rt.proxies.ClientIP(r))
-		ctx = context.WithValue(ctx, ctxKeyScheme, rt.proxies.Scheme(r))
+		scheme := rt.proxies.Scheme(r)
+		ctx = context.WithValue(ctx, ctxKeyScheme, scheme)
+		if scheme != auth.SchemeHTTPS {
+			rt.warnUntrustedHTTPS(r)
+		}
 		ctx = WithPublicURL(ctx, rt.publicURL)
 		r = r.WithContext(ctx)
 		next.ServeHTTP(w, r.WithContext(core.WithVia(ctx, baseVia(r))))
 	})
+}
+
+// warnUntrustedHTTPS logs, once per process, a peer outside
+// server.trusted_proxies reporting that its client used https. That is a TLS
+// proxy tix does not believe, so with cookie security left to auto the session
+// cookie it issues through that proxy carries no Secure flag.
+func (rt *Router) warnUntrustedHTTPS(r *http.Request) {
+	if rt.cfg.CookieSecurity != config.CookieSecurityAuto || rt.cfg.SecureCookies {
+		return
+	}
+	proto, _, _ := strings.Cut(r.Header.Get(auth.HeaderForwardedProto), ",")
+	if !strings.EqualFold(strings.TrimSpace(proto), auth.SchemeHTTPS) || !rt.untrustedHTTPS.CompareAndSwap(false, true) {
+		return
+	}
+	rt.cfg.Logger.Warn("a peer outside server.trusted_proxies reports https, so session cookies are not marked Secure; "+
+		"list the proxy in server.trusted_proxies or set server.cookie_security to always",
+		"peer", auth.PeerIP(r).String())
 }
 
 // secureCookie reports whether a cookie set on this request must be Secure.
