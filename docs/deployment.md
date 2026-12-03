@@ -262,6 +262,15 @@ which is right for a page, but nothing outside a request knows the address: with
 cannot run `tix task link`, the API's tasks carry no `web_url` and a notification channel message for a
 tenant without a domain carries no link. A request on an internal name, such as a health check or a
 colleague on the backend port, also builds its links under the key rather than under the name it used.
+`tix login --ssh-key` needs it too on a host no tenant claims: an SSH key sign-in is answered only at the
+host of `server.public_url`, a tenant's own domain or a loopback name, so a server cannot be made to issue a
+challenge under somebody else's name.
+
+Sign-in attempts are throttled per client address, as resolved through `server.trusted_proxies`: a burst of
+20, then one every 3 seconds, across `POST /api/v1/auth/login`, `POST /api/v1/auth/ssh/verify`, an invite
+link's `POST /api/v1/auth/invites/TOKEN` and the browser's `POST /login` and `POST /invite/TOKEN`. Past it the
+answer is 429 with `Retry-After`, reason `sign_in_throttled`. Behind a proxy that is not listed every client
+shares the proxy's address, and so one allowance.
 
 ```sh
 TIX_SERVER_PUBLIC_URL=https://tix.example.com \

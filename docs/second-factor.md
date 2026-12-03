@@ -71,7 +71,7 @@ How each surface meets it:
 | A live browser session | The next page goes to `/settings/totp`; an htmx or form request gets 403 with `HX-Redirect` |
 | `tix login` | Enrols on the terminal, as below; without a terminal, refused with exit 5 naming `/settings/totp` |
 | SSH | Enrolment in the terminal before anything is drawn; a command without a pty is refused naming `ssh -t` |
-| Token minted for the person | 403 `second_factor_enrollment_required`, until they enrol; then it works again |
+| Token minted for the person | 403 `second_factor_enrollment_required`, until they enrol (through a session, or a token carrying `account:read`); then it works again |
 | Agent or service token | Not affected |
 | Tenant switch into the tenant | Refused with `second_factor_required` |
 
@@ -119,6 +119,14 @@ the key and the URI. See [tui.md](tui.md#the-account-screen).
 
 Enrolment is per person, not per tenant. One credential set, one enrolment, one entry in your authenticator
 app, however many tenants you belong to.
+
+Enrolling again while a factor is confirmed is refused (exit 4); remove it first with `tix user totp rm`. A
+new enrolment over a confirmed one would leave the account unchallenged until the new one was confirmed.
+
+Through an API token, enrolling, confirming, proving a code, replacing the recovery codes and removing the
+factor need a token carrying `account:read`. That scope is minted only for its owner's own actor, as
+`tix login --tenant` does, so a narrow automation token, or one an administrator minted for somebody, is
+refused with forbidden. A browser or `tix login` session is not affected.
 
 Confirming an enrolment issues **ten recovery codes**, shown once and stored only as hashes. Nothing can
 produce them again. They are single use, and spending one is recorded in the audit log by which code it was.

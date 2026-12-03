@@ -423,7 +423,9 @@ A person with an enrolled SSH key can sign in without a password. Both routes ar
 `POST /auth/login`, and the tenant is the one the Host resolves to.
 
 `POST /auth/ssh/challenge` takes no body and answers a nonce, valid for two minutes, and the namespace the
-signature must be made under, `tix-login@` followed by the request's host:
+signature must be made under, `tix-login@` followed by the request's host. The host has to be one the server
+answers as: the host of `server.public_url`, a domain a tenant claims, or a loopback name. Any other host is
+refused with 422 on both routes, so set `server.public_url` on a server reached by a name no tenant claims:
 
 ```console
 $ curl -s -X POST https://tix.example/api/v1/auth/ssh/challenge

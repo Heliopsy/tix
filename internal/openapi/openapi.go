@@ -474,6 +474,9 @@ func errorStatuses(e entry) []int {
 		set[http.StatusRequestEntityTooLarge] = true
 		set[http.StatusUnsupportedMediaType] = true
 	}
+	if e.route.Method == http.MethodPost && slices.Contains(wire.SignInRoutes, e.route.Pattern) {
+		set[http.StatusTooManyRequests] = true
+	}
 	return sortedKeys(set)
 }
 
@@ -488,6 +491,9 @@ func errorDescription(code int) string {
 	switch {
 	case code == http.StatusGatewayTimeout:
 		return http.StatusText(code) + ": `internal`, the request ran past the server's timeout."
+	case code == http.StatusTooManyRequests:
+		return http.StatusText(code) + ": `precondition_failed`, too many sign-in attempts from this address; " +
+			"`" + wire.HeaderRetryAfter + "` says when to try again."
 	case len(kinds) == 0:
 		return http.StatusText(code) + ": `invalid`, the body was refused before it was read."
 	case code == http.StatusConflict:
