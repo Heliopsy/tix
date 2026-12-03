@@ -1164,24 +1164,21 @@ tix │ as ada │ ● live
 `tix user key add` without `--actor` enrols against whoever you are, which on a zero-configuration CLI is
 `local`. Pass `--actor` when enrolling for a hosted listener.
 
-### Revocation does not cut live sessions
+### Revocation reaches live sessions at the next recheck
 
-`tix user key rm ID` stops the key authenticating immediately. It does not touch sessions the key is already
-holding, and the command says so:
+`tix user key rm ID` stops the key authenticating immediately. Sessions the key already holds are closed
+at the listener's next recheck, and the command says so:
 
 ```console
 $ tix user key rm 01JB2K3M4N5P6Q7R8S9T
-sessions this key already holds end on the listener's idle timeout
+sessions this key already holds close at the listener's next recheck, within 30 seconds
 ```
 
-A held session is bounded by `--idle-timeout`, 30 minutes by default, and by the keepalive. A running
-[command](#commands-over-ssh) is different: its key is resolved again every 30 seconds, so it stops within
-that of the key being removed. Two ways to make the bound on a held board shorter or unnecessary:
-
-- Lower `--idle-timeout` (`--ssh-idle-timeout` on `tix serve`) for the deployment.
-- Cut the session now with `tix connection kill`. See [Live connections](#live-connections).
-
-Restarting the listener also works, and ends everybody else's session too.
+Every open board, watch and [command](#commands-over-ssh) resolves its key again every 30 seconds. A
+revoked key, a person disabled in this tenant or at account level (from any tenant, or by SCIM), a member
+removed from the tenant and a changed role all close the session, with a line on its standard error. The
+same checks refuse a new connection. To cut a session sooner, use `tix connection kill`. See
+[Live connections](#live-connections).
 
 ### Flags
 
@@ -1271,8 +1268,8 @@ Four things to know:
 - **A listed peer that sends no valid header is closed.** Accepting it as the proxy would bring back the single
   bucket for whichever connection went wrong, and make a half-configured proxy look as though it were working.
   So a misconfiguration is loud: connections through the proxy stop, rather than quietly sharing one allowance.
-  A peer that connects and sends nothing is closed once the idle timeout passes, and delays no other connection
-  while it stalls.
+  A peer that connects and sends nothing is closed once the handshake deadline passes, and delays no other
+  connection while it stalls.
 - **Direct clients still work.** A peer that is not on the list is served exactly as before, header or no header,
   so a listener reachable both through the proxy and directly needs no second port.
 
@@ -1407,6 +1404,14 @@ traffic would be reset by the very mechanism meant to detect an absent client. T
 and mouse messages the interface receives instead, which no protocol traffic produces: keepalives refresh the
 transport's own deadlines and move nothing that decides idleness.
 
+### Connections that have not signed in
+
+A connection has 20 seconds from accept to a proved key; one that has not authenticated by then is closed,
+whatever it sends. At most 10 connections from one source address, and 100 in all, may be in that state at
+once. A connection over either cap is closed before the listener greets it, and the refusal is logged with
+its source. A connection stops counting the moment it authenticates, so these caps never limit how many
+people behind one address are signed in; `--max-sessions-per-key` and `--max-sessions` do that.
+
 ### Caps on live sessions
 
 `--rate-per-hour` counts connections from one source address over an hour. It says nothing about how many are
@@ -1540,7 +1545,7 @@ reports a host-derived name instead, which is correct: there is no server for it
 These are two different controls and neither substitutes for the other:
 
 - **Revoking a key stops the NEXT connection.** `tix user key rm ID` stops the key authenticating at once.
-  The session it is already holding stays up until the idle timeout.
+  The session it is already holding is closed at the next recheck, within 30 seconds.
 - **Ending a connection stops THIS one.** `tix connection kill ID` closes the socket now. It takes nothing
   away: the holder may reconnect immediately with credentials that are still valid.
 

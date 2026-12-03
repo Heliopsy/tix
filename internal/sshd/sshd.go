@@ -116,6 +116,13 @@ type Options struct {
 	MaxSessionsPerKey int
 	MaxSessions       int
 
+	// HandshakeTimeout bounds a connection from accept to authentication,
+	// and MaxPreAuthPerSource and MaxPreAuthConnections cap how many
+	// connections may be in that state at once, from one address and in all.
+	HandshakeTimeout      time.Duration
+	MaxPreAuthPerSource   int
+	MaxPreAuthConnections int
+
 	// Connections is the registry this listener records its sessions in, so
 	// an administrator can see and end them. Left nil it is the process-wide
 	// one, which is the same registry the event stream feeds: a connection
@@ -152,6 +159,7 @@ type Server struct {
 	listener net.Listener
 	limiter  *limiter
 	live     *gate
+	waiting  *preauth
 	verifier *auth.PublicKeyVerifier
 	// standing resolves a key again without recording a use, for a running
 	// command's recheck. It is nil in demo mode, which runs no commands.
@@ -187,6 +195,7 @@ func New(o Options) (*Server, error) {
 		log:     o.Logger,
 		limiter: newLimiter(o.Clock, rateInterval(o.RatePerHour), o.RateBurst, o.MaxTenants*4),
 		live:    newGate(o.MaxSessionsPerKey, o.MaxSessions),
+		waiting: newPreauth(o.MaxPreAuthPerSource, o.MaxPreAuthConnections),
 		proxies: proxies,
 	}
 	lookup := s.lookup()
@@ -204,6 +213,13 @@ func New(o Options) (*Server, error) {
 		// sends, keepalives included, so the session's own idleness is
 		// decided by the watchdog in keepalive.go instead.
 		IdleTimeout: o.IdleTimeout,
+		// A connection that has not authenticated within this is closed,
+		// whatever it sends: the idle timeout above is refreshed by any
+		// byte, so on its own it let a trickle hold a connection for its
+		// whole length.
+		HandshakeTimeout:     o.HandshakeTimeout,
+		ConnCallback:         s.admitConn,
+		ServerConfigCallback: s.serverConfig,
 		// A public key is the only credential. Declaring this handler and no
 		// other is what refuses a password, a keyboard-interactive exchange
 		// and an authentication offering nothing at all. Which keys are
@@ -301,6 +317,15 @@ func (o Options) withDefaults() Options {
 	if o.MaxInputBytes <= 0 {
 		o.MaxInputBytes = config.DefaultMaxImportBytes
 	}
+	if o.HandshakeTimeout <= 0 {
+		o.HandshakeTimeout = DefaultHandshakeTimeout
+	}
+	if o.MaxPreAuthConnections <= 0 {
+		o.MaxPreAuthConnections = DefaultMaxPreAuthConnections
+	}
+	if o.MaxPreAuthPerSource <= 0 {
+		o.MaxPreAuthPerSource = DefaultMaxPreAuthPerSource
+	}
 	if o.MaxSessionsPerKey > o.MaxSessions {
 		o.MaxSessionsPerKey = o.MaxSessions
 	}
@@ -332,7 +357,7 @@ func (s *Server) Listen() error {
 		s.listener = &proxyListener{
 			Listener: ln,
 			policy:   s.proxies,
-			timeout:  s.opts.IdleTimeout,
+			timeout:  min(s.opts.IdleTimeout, s.opts.HandshakeTimeout),
 			log:      s.log,
 		}
 	}

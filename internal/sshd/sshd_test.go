@@ -440,6 +440,21 @@ func numericOptions() []numericOption {
 			func(o Options) int64 { return int64(o.MaxSessionsPerKey) },
 			func(o *Options, v int64) { o.MaxSessionsPerKey = int(v) },
 		},
+		{
+			"HandshakeTimeout", int64(DefaultHandshakeTimeout), int64(37 * time.Second),
+			func(o Options) int64 { return int64(o.HandshakeTimeout) },
+			func(o *Options, v int64) { o.HandshakeTimeout = time.Duration(v) },
+		},
+		{
+			"MaxPreAuthPerSource", int64(DefaultMaxPreAuthPerSource), 43,
+			func(o Options) int64 { return int64(o.MaxPreAuthPerSource) },
+			func(o *Options, v int64) { o.MaxPreAuthPerSource = int(v) },
+		},
+		{
+			"MaxPreAuthConnections", int64(DefaultMaxPreAuthConnections), 47,
+			func(o Options) int64 { return int64(o.MaxPreAuthConnections) },
+			func(o *Options, v int64) { o.MaxPreAuthConnections = int(v) },
+		},
 	}
 }
 
