@@ -65,3 +65,30 @@ the others. A dry run SHALL report the same refusal. CalDAV SHALL answer 403 wit
 
 - **WHEN** a task that still waits is moved across the rule from its screen
 - **THEN** the page shows the refusal as an error and the task does not move
+
+## MODIFIED Requirements
+
+### Requirement: Finishing a task with open dependencies says which are open
+
+A transition into a state that completes work SHALL succeed while the task depends on tasks that are
+neither finished nor deleted, unless that transition requires done dependencies, and SHALL answer the
+task with `open_dependencies`, the reference, title and status of each such task the caller may read.
+The field SHALL be additive and set on no other answer.
+
+#### Scenario: Done with an open dependency
+
+- **GIVEN** default-3 depends on default-2, which is in todo
+- **WHEN** default-3 is moved to done
+- **THEN** the move succeeds and the task answered carries `open_dependencies` naming default-2, its
+  title and status todo
+
+#### Scenario: Finished and deleted dependencies do not count
+
+- **GIVEN** default-3 depends on default-1, which is done, and on default-2, which is in the trash
+- **WHEN** default-3 is moved to done
+- **THEN** the task answered carries no `open_dependencies`
+
+#### Scenario: A dry run reports the same list
+
+- **WHEN** a dry run moves a task with an open dependency to done
+- **THEN** the task answered carries the same `open_dependencies` and nothing is written
