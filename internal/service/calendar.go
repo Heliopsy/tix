@@ -73,15 +73,19 @@ func (l *Local) CreateCalendarFeed(ctx context.Context, in core.CalendarFeedInpu
 		if err := requireMember(ctx, m.tx, actor.ID); err != nil {
 			return err
 		}
-		if _, err := m.tx.LiveCalendarFeed(ctx, actor.ID); err == nil {
+		if live, err := m.tx.LiveCalendarFeed(ctx, actor.ID); err == nil && !live.Expired(m.now) {
 			return core.Conflict("you already have a calendar feed; rotate it for a new address or revoke it")
+		} else if err == nil {
+			if err := m.tx.RevokeCalendarFeed(ctx, live.ID, m.now); err != nil {
+				return err
+			}
 		} else if !core.IsKind(err, core.KindNotFound) {
 			return err
 		}
 		if err := l.checkCalendarFilter(ctx, m.tx, actor.ID, in.Filter); err != nil {
 			return err
 		}
-		out, err = issueCalendarFeed(ctx, m, actor.ID, in.Filter)
+		out, err = issueCalendarFeed(ctx, m, actor, in.Filter)
 		if err != nil {
 			return err
 		}
@@ -111,7 +115,7 @@ func (l *Local) RotateCalendarFeed(ctx context.Context) (*core.IssuedCalendarFee
 		if err := m.tx.RevokeCalendarFeed(ctx, old.ID, m.now); err != nil {
 			return err
 		}
-		out, err = issueCalendarFeed(ctx, m, actor.ID, old.Filter)
+		out, err = issueCalendarFeed(ctx, m, actor, old.Filter)
 		if err != nil {
 			return err
 		}
@@ -182,13 +186,19 @@ func (l *Local) RevokeCalendarFeed(ctx context.Context) error {
 	})
 }
 
-// issueCalendarFeed mints a secret and stores a live feed behind its hash.
-func issueCalendarFeed(ctx context.Context, m *mutation, actorID, filter string) (*core.IssuedCalendarFeed, error) {
+// issueCalendarFeed mints a secret and stores a live feed behind its hash. A
+// feed an expiring API token asks for expires with it.
+func issueCalendarFeed(ctx context.Context, m *mutation, actor *core.Actor, filter string) (*core.IssuedCalendarFeed, error) {
+	expires, err := withinMinter(ctx, m.tx, actor, nil)
+	if err != nil {
+		return nil, err
+	}
 	token, hash, err := auth.MintCalendarToken()
 	if err != nil {
 		return nil, err
 	}
-	feed := core.CalendarFeed{ID: id.NewAt(m.now), ActorID: actorID, Filter: filter, CreatedAt: m.now}
+	feed := core.CalendarFeed{ID: id.NewAt(m.now), ActorID: actor.ID, Filter: filter, CreatedAt: m.now,
+		ExpiresAt: expires}
 	if err := m.tx.CreateCalendarFeed(ctx, &feed, hash); err != nil {
 		return nil, err
 	}
@@ -294,6 +304,9 @@ func (l *Local) ReadCalendarFeed(ctx context.Context, token string) (*core.Calen
 		feed, err := tx.CalendarFeedByHash(ctx, auth.HashToken(token))
 		if err != nil {
 			return err
+		}
+		if feed.Expired(l.clock.Now()) {
+			return notFound
 		}
 		reader, err = feedReader(ctx, tx, scope.TenantID, feed.ActorID)
 		if err != nil {

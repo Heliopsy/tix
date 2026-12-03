@@ -160,6 +160,26 @@ func (p Policy) CanReviseComment(actor *core.Actor, author string, removing bool
 	return nil
 }
 
+// CanDelegate decides whether the actor may mint a credential that acts on
+// its behalf with scopes, such as an app password that writes. A session is
+// the person and may. A token may hand on only scopes it carries itself, so a
+// narrow token cannot mint a wider credential that outlives it.
+func (p Policy) CanDelegate(actor *core.Actor, scopes ...core.Scope) error {
+	if actor == nil {
+		return core.Unauthenticated("no authenticated actor")
+	}
+	if actor.TokenID == "" {
+		return nil
+	}
+	for _, s := range scopes {
+		if !actor.HasScope(s) {
+			return core.Forbidden("this token does not carry %s, so it cannot mint a credential that does", s).
+				WithDetail("scope", string(s))
+		}
+	}
+	return nil
+}
+
 // ReadsEveryProject reports whether nothing but the action decides what the
 // actor may read: Can answers alike for every project of its tenant, so a task
 // already read needs no per-project check on the tasks it names.

@@ -31,6 +31,15 @@ type CalendarFeed struct {
 	CreatedAt time.Time `json:"created_at" yaml:"created_at"`
 	// RevokedAt is when the feed stopped answering, RFC 3339, absent while it is live.
 	RevokedAt *time.Time `json:"revoked_at,omitempty" yaml:"revoked_at,omitempty"`
+	// ExpiresAt is when the feed stops answering, RFC 3339, absent when it
+	// does not expire. Only a feed minted with an expiring API token has one:
+	// it ends with that token.
+	ExpiresAt *time.Time `json:"expires_at,omitempty" yaml:"expires_at,omitempty"`
+}
+
+// Expired reports whether the feed has passed its expiry at now.
+func (f CalendarFeed) Expired(now time.Time) bool {
+	return f.ExpiresAt != nil && !f.ExpiresAt.After(now)
 }
 
 // IssuedCalendarFeed carries a feed together with its freshly minted secret.

@@ -144,10 +144,18 @@ func (l *Local) CreateDAVPassword(ctx context.Context, in core.CreateDAVPassword
 	if in.ExpiresAt != nil && !in.ExpiresAt.After(l.clock.Now()) {
 		return nil, core.Invalid("an app password cannot expire in the past").WithDetail(core.DetailField, "expires_at")
 	}
+	if !in.ReadOnly {
+		if err := l.policy.CanDelegate(actor, core.ScopeTaskWrite, core.ScopeTaskTransition); err != nil {
+			return nil, core.OnField(err, "read_only")
+		}
+	}
 	var out *core.IssuedDAVPassword
 	err = l.write(ctx, actor, func(m *mutation) error {
 		owner, err := davPerson(ctx, m.tx, actor.ID)
 		if err != nil {
+			return err
+		}
+		if in.ExpiresAt, err = withinMinter(ctx, m.tx, actor, in.ExpiresAt); err != nil {
 			return err
 		}
 		if role, err := userRole(ctx, m.tx, owner.ID); err != nil {
@@ -191,6 +199,24 @@ func (l *Local) CreateDAVPassword(ctx context.Context, in core.CreateDAVPassword
 		return nil, err
 	}
 	return out, nil
+}
+
+// withinMinter caps the expiry of a credential an API token mints at the
+// token's own, so the credential cannot outlive the token that made it. A
+// session, or a token that never expires, leaves expires as it is.
+func withinMinter(ctx context.Context, tx store.Tx, actor *core.Actor, expires *time.Time) (*time.Time, error) {
+	if actor.TokenID == "" {
+		return expires, nil
+	}
+	tok, err := tx.GetToken(ctx, actor.TokenID)
+	if err != nil {
+		return nil, err
+	}
+	if tok.ExpiresAt == nil || expires != nil && !expires.After(*tok.ExpiresAt) {
+		return expires, nil
+	}
+	capped := *tok.ExpiresAt
+	return &capped, nil
 }
 
 // RevokeDAVPassword revokes one of the caller's own app passwords. Another

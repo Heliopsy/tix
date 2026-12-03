@@ -30,6 +30,7 @@ import (
 type apiFixture struct {
 	t        *testing.T
 	server   *httptest.Server
+	router   *httpapi.Router
 	store    *sqlite.Store
 	local    *service.Local
 	clock    *clock.Fake
@@ -407,8 +408,8 @@ func newFixtureOver(t *testing.T, with []service.Option, mutators ...func(*apiFi
 	f.actorB = seedActor(t, st, f.tenantB.ID, "bob")
 
 	lookup := mapTokens{byHash: map[string]*core.APIToken{}}
-	f.tokenA = mintToken(t, clk, lookup, f.tenantA.ID, f.actorA.ID)
-	f.tokenB = mintToken(t, clk, lookup, f.tenantB.ID, f.actorB.ID)
+	f.tokenA = mintToken(t, st, clk, lookup, f.tenantA.ID, f.actorA.ID)
+	f.tokenB = mintToken(t, st, clk, lookup, f.tenantB.ID, f.actorB.ID)
 	f.lookup = lookup
 
 	svc := newAPIService(f.local)
@@ -433,6 +434,7 @@ func newFixtureOver(t *testing.T, with []service.Option, mutators ...func(*apiFi
 	if err != nil {
 		t.Fatalf("building router: %v", err)
 	}
+	f.router = router
 	f.server = httptest.NewServer(checkContract(t, router))
 	t.Cleanup(f.server.Close)
 
@@ -490,15 +492,27 @@ func seedProject(t *testing.T, st *sqlite.Store, tenantID, key string) core.Proj
 	return project
 }
 
-func mintToken(t *testing.T, clk *clock.Fake, lookup mapTokens, tenantID, actorID string) string {
+func mintToken(t *testing.T, st *sqlite.Store, clk *clock.Fake, lookup mapTokens, tenantID, actorID string) string {
 	t.Helper()
+	name := "agent"
+	for _, tok := range lookup.byHash {
+		if tok.TenantID == tenantID {
+			name = "agent-" + actorID
+		}
+	}
 	minted, err := auth.MintAPIToken(clk, tenantID, core.CreateTokenInput{
-		Name: "agent", ActorID: actorID, Scopes: []core.Scope{core.ScopeAll},
+		Name: name, ActorID: actorID, Scopes: []core.Scope{core.ScopeAll},
 	})
 	if err != nil {
 		t.Fatalf("minting token: %v", err)
 	}
 	stored := minted.Issued.APIToken
+	if err := st.Update(context.Background(), core.TenantScope{TenantID: tenantID}, func(tx store.Tx) error {
+		row := stored
+		return tx.CreateToken(context.Background(), &row, minted.Hash)
+	}); err != nil {
+		t.Fatalf("storing token: %v", err)
+	}
 	lookup.byHash[minted.Hash] = &stored
 	return minted.Issued.Token
 }

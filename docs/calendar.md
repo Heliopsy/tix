@@ -62,6 +62,13 @@ tix calendar revoke    # stops it; subscribed calendars keep what they last fetc
 tix calendar show      # whether you have one, since when, and its filter
 ```
 
+A feed does not expire on its own. A calendar app subscribed to an address has no way to be handed a new
+one, so an expiry would make a subscription go quiet one day with nothing to say why. What bounds a feed
+instead: it is read-only, it reads with your current role on every fetch, it stops when you leave the tenant
+or your account is disabled, and you rotate or revoke it at any time. The one exception is a feed created with
+an API token that expires: that feed ends when the token does (`expires_at` on the feed), so a short-lived
+token cannot leave behind an address that outlives it. Creating a feed after that one expired replaces it.
+
 The server log records a feed request with the secret replaced by `[redacted]`.
 
 ## What an event carries

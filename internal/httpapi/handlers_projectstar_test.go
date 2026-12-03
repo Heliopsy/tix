@@ -33,7 +33,7 @@ func starredList(t *testing.T, f *apiFixture, token string) []core.Project {
 func TestProjectStarEndpointsArePerCaller(t *testing.T) {
 	f := newFixture(t)
 	bob := seedActor(t, f.store, f.tenantA.ID, "bob-a")
-	bobToken := mintToken(t, f.clock, f.lookup, f.tenantA.ID, bob.ID)
+	bobToken := mintToken(t, f.store, f.clock, f.lookup, f.tenantA.ID, bob.ID)
 
 	for range 2 {
 		resp := f.call(http.MethodPut, projectStarPath("infra"), nil)
