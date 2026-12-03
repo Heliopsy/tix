@@ -45,7 +45,7 @@ func TestATokenWithoutAccountReadCannotTouchTheSecondFactor(t *testing.T) {
 		}
 	}
 	after := storedTOTP(t, l, scope, user.ID)
-	if !after.Confirmed() || string(after.SecretCipher) != string(before.SecretCipher) || after.Failures != 0 {
+	if !after.Confirmed() || after.SecretCipher != before.SecretCipher || after.Failures != 0 {
 		t.Fatalf("the enrolment changed under refused calls: before %+v, after %+v", before, after)
 	}
 	result, err := l.Login(loginContext(scope), core.LoginInput{
@@ -78,7 +78,7 @@ func TestAConfirmedFactorIsNotReplacedByANewEnrolment(t *testing.T) {
 		t.Fatalf("BeginTOTPEnrolment over a confirmed factor = %v, want precondition failed", err)
 	}
 	after := storedTOTP(t, l, scope, user.ID)
-	if !after.Confirmed() || string(after.SecretCipher) != string(before.SecretCipher) {
+	if !after.Confirmed() || after.SecretCipher != before.SecretCipher {
 		t.Fatal("starting an enrolment replaced the confirmed factor")
 	}
 	if err := l.RemoveTOTP(authContext(actor)); err != nil {
