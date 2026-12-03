@@ -19686,7 +19686,8 @@ components:
             - "null"
             - string
         depends_on:
-          description: DependsOn lists the IDs of the tasks this one waits for.
+          description: DependsOn lists the IDs of the tasks this one waits for that
+            the reader may read.
           items:
             type: string
           type: array
@@ -19806,7 +19807,8 @@ components:
           type: integer
         waiting_on:
           description: WaitingOn names, by reference, the unfinished tasks that make
-            this one Blocked, in reference order. Empty when Blocked is false.
+            this one Blocked, in reference order, leaving out those the reader may
+            not read. Empty when Blocked is false, and may be empty when it is true.
           items:
             type: string
           type: array

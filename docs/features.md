@@ -17,9 +17,10 @@ brands itself. [docs/theming.md](theming.md).
 
 **Dependencies.** A task can depend on other tasks (`depends_on`). While any of them is unfinished the
 task is waiting on other tasks: `claim next` skips it, `is:waiting-on` (or the older `is:blocked`) selects
-it, the CLI table's WAITING column and JSON's `waiting_on` name what it waits on, JSON keeps `blocked` as
-the flag, the browser marks the card "waiting on AICP-12", and the terminal marks it `!`. This is a
-separate thing from a workflow state in the blocked category, which is a column a task is moved into.
+it, the CLI table's WAITING column and JSON's `waiting_on` name what it waits on (leaving out tasks the
+reader cannot read, which still keep it waiting), JSON keeps `blocked` as the flag, the browser marks the
+card "waiting on AICP-12", and the terminal marks it `!`. This is a separate thing from a workflow state
+in the blocked category, which is a column a task is moved into.
 Marking a waiting task done is allowed, and says what it still waits on: `default-3 is done but still
 waits on default-2 (todo)` on stderr (not with `--quiet`), `open_dependencies` in the JSON answer and the
 API, and the same sentence in the browser's toast and the terminal's status line. Cancelling never warns.

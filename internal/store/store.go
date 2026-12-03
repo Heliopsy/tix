@@ -267,6 +267,15 @@ type TaskTx interface {
 	WakeSnooze(ctx context.Context, taskID string, until time.Time) (bool, error)
 	// StarredTasks reports which of the given tasks the actor has starred.
 	StarredTasks(ctx context.Context, actorID string, taskIDs []string) (map[string]bool, error)
+	// TaskHomes reports the project and reference of each of the given tasks,
+	// deleted ones included, keyed by task ID. An unknown ID is left out.
+	TaskHomes(ctx context.Context, taskIDs []string) (map[string]TaskHome, error)
+}
+
+// TaskHome is where a task lives: its project and its reference there.
+type TaskHome struct {
+	ProjectID string
+	Ref       string
 }
 
 // ViewTx covers each actor's own arrangement of the groups a view draws.

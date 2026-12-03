@@ -754,9 +754,11 @@ type Task struct {
 	// completed nor deleted.
 	Blocked bool `json:"blocked" yaml:"blocked"`
 	// WaitingOn names, by reference, the unfinished tasks that make this one
-	// Blocked, in reference order. Empty when Blocked is false.
+	// Blocked, in reference order, leaving out those the reader may not read.
+	// Empty when Blocked is false, and may be empty when it is true.
 	WaitingOn []string `json:"waiting_on,omitempty" yaml:"waiting_on,omitempty"`
-	// DependsOn lists the IDs of the tasks this one waits for.
+	// DependsOn lists the IDs of the tasks this one waits for that the reader
+	// may read.
 	DependsOn []string `json:"depends_on,omitempty" yaml:"depends_on,omitempty"`
 
 	// Starred is the reading actor's own star, never anybody else's. Only a
