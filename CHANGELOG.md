@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.71.2](https://github.com/Heliopsy/tix/compare/v0.71.1...v0.71.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* leave other projects' tasks out of events for a pinned subscriber ([e3360be](https://github.com/Heliopsy/tix/commit/e3360be6c7c5086e28fd7399bde562debca3378b))
+
 ## [0.71.1](https://github.com/Heliopsy/tix/compare/v0.71.0...v0.71.1) (2026-12-03)
 
 
