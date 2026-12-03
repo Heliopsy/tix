@@ -186,6 +186,7 @@ func (l *Local) PutWebhook(ctx context.Context, in core.WebhookInput) (*core.Iss
 
 	result := core.IssuedWebhook{WebhookEndpoint: webhook.Redact(out)}
 	if generated {
+		withholdReplay(ctx)
 		result.SigningSecret = out.Secret
 	}
 	return &result, nil

@@ -152,6 +152,7 @@ func (l *Local) CreateToken(ctx context.Context, in core.CreateTokenInput) (*cor
 		if err != nil {
 			return err
 		}
+		withholdReplay(ctx)
 		tok := minted.Issued.APIToken
 		if err := m.tx.CreateToken(ctx, &tok, minted.Hash); err != nil {
 			return err
@@ -348,6 +349,7 @@ func (l *Local) RotateToken(ctx context.Context, ref string, in core.RotateToken
 		if err != nil {
 			return err
 		}
+		withholdReplay(ctx)
 		tok := minted.Issued.APIToken
 		if err := m.tx.CreateToken(ctx, &tok, minted.Hash); err != nil {
 			return err

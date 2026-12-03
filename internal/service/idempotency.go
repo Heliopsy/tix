@@ -4,6 +4,8 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"time"
 
 	"github.com/heliopsy/tix/internal/core"
@@ -70,6 +72,9 @@ type IdempotencyClaim struct {
 	TenantID string
 	ActorID  string
 	Key      string
+	// withheld is set by a request whose answer carries a secret, which is
+	// never kept for replay.
+	withheld bool
 }
 
 // IdempotentStart is the answer of BeginIdempotent.
@@ -112,6 +117,34 @@ func idempotencyClaimFrom(ctx context.Context) *IdempotencyClaim {
 	return c
 }
 
+// withholdReplay marks the running request's answer as carrying a secret: a
+// token, password, signing secret, second factor seed or recovery code. Such
+// an answer is not kept, so the secret never sits in the idempotency table and
+// a repeat is told the request was applied instead of being shown it again.
+func withholdReplay(ctx context.Context) {
+	if c := idempotencyClaimFrom(ctx); c != nil {
+		c.withheld = true
+	}
+}
+
+// boundFingerprint ties a request's fingerprint to the credential that sent
+// it. Keys are kept per actor, and an actor may hold credentials of different
+// reach, so another token of the same actor reusing a key must not be shown
+// what the first one was answered.
+func boundFingerprint(actor *core.Actor, fingerprint string) string {
+	credential := ""
+	switch {
+	case actor.TokenID != "":
+		credential = "token:" + actor.TokenID
+	case actor.SessionID != "":
+		credential = "session:" + actor.SessionID
+	default:
+		return fingerprint
+	}
+	sum := sha256.Sum256([]byte(credential + "\n" + fingerprint))
+	return hex.EncodeToString(sum[:])
+}
+
 // markIdempotent records, inside a mutation's transaction, that the request
 // holding the claim committed a write. A claim from another tenant is left
 // alone: the row is not in this transaction's scope.
@@ -141,6 +174,7 @@ func (l *Local) BeginIdempotent(ctx context.Context, in IdempotentRequest) (*Ide
 	if in.Lease <= 0 {
 		in.Lease = defaultIdempotencyLease
 	}
+	in.Fingerprint = boundFingerprint(actor, in.Fingerprint)
 	now := l.clock.Now().UTC()
 	var out *IdempotentStart
 	err = l.store.Update(ctx, core.TenantScope{TenantID: actor.TenantID}, func(tx store.Tx) error {
@@ -205,8 +239,8 @@ func decideIdempotent(rec *store.IdempotencyRecord, fingerprint string, now time
 // that committed a write keeps its answer whatever the status, since running
 // it again would apply the change twice. One that committed nothing keeps a
 // 2xx answer and releases the key otherwise, so a retry runs. An answer over
-// MaxIdempotentBody is not kept, and a request that committed one stays
-// applied without a kept answer.
+// MaxIdempotentBody, or one carrying a secret, is not kept, and a request that
+// committed one stays applied without a kept answer.
 func (l *Local) FinishIdempotent(ctx context.Context, c *IdempotencyClaim, resp IdempotentResponse) error {
 	if c == nil {
 		return nil
@@ -224,7 +258,7 @@ func (l *Local) FinishIdempotent(ctx context.Context, c *IdempotencyClaim, resp 
 			return nil
 		}
 		committed := rec.State == store.IdempotencyExecuted
-		fits := !resp.TooLarge && len(resp.Body) <= MaxIdempotentBody
+		fits := !c.withheld && !resp.TooLarge && len(resp.Body) <= MaxIdempotentBody
 		success := resp.Status >= 200 && resp.Status < 300
 		if !committed && (!success || !fits) {
 			return tx.DeleteIdempotencyKey(ctx, rec.ID)

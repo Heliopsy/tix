@@ -429,7 +429,10 @@ error: forbidden: this token requires a claim on infra-12 before changing it; ru
 ```
 
 Claiming is not affected, so `tix claim task REF --start` and `tix claim next --start` claim and move in one
-step. Nor are creating tasks, commenting, reactions, reading, renewing and releasing a claim. A claim held by
+step. Nor are creating tasks, commenting, reactions, reading, renewing and releasing a claim. Stars, snoozes,
+dependencies, and restoring or purging a task from the trash are not gated either: a dependency or a snooze
+changes no field of the task, and a trashed task cannot be claimed. Leave `task:delete` off an agent's token
+if it must not purge the trash. A claim held by
 another actor, or one whose lease has run out, does not count. Moving a claimed task still needs the lease
 token, as it always has, and a move into a finished state under it releases the lease.
 
@@ -556,7 +559,11 @@ two apart by filtering on the action. The entry names the token and the actor it
 carries. Human roles map to scope sets: `viewer` gets the read scopes plus `event:subscribe` and `audit:read`;
 `member` adds task write, transition, claim, comments, artifacts and `export`; `admin` gets `*`.
 
-`--project` on a token pins it to one project. A project-scoped credential subscribing to the event stream has
+A token acting as a person never holds more than that person's role grants now. A `*` token, which `tix login`
+stores, is an admin's while its person is an admin and a member's once they are made a member; it stops
+working when they leave the tenant. A token acting as an agent actor keeps the scopes it was minted with.
+
+`--project` on a token pins it to one project, and it cannot create new ones. A project-scoped credential subscribing to the event stream has
 its subscription narrowed to that project, and naming a different project is refused.
 
 A useful agent token is `task:read`, `task:claim`, `task:transition` and, if the agent comments on its work,

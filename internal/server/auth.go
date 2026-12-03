@@ -27,8 +27,9 @@ func NewStoreCredentials(st store.Store, sessions core.SessionPolicy) *StoreCred
 	return &StoreCredentials{store: st, sessions: sessions}
 }
 
-// TokenByHash returns the token behind a hash, or nil when there is none. A
-// token whose actor is disabled is refused with auth.Withdrawn.
+// TokenByHash returns the token behind a hash, or nil when there is none, with
+// its scopes narrowed to its owner's role. A token whose actor is disabled, or
+// whose person is no longer a member, is refused with auth.Withdrawn.
 func (c *StoreCredentials) TokenByHash(ctx context.Context, hash string) (*core.APIToken, error) {
 	scope, ok := core.TenantFrom(ctx)
 	if !ok {
@@ -43,14 +44,14 @@ func (c *StoreCredentials) TokenByHash(ctx context.Context, hash string) (*core.
 		if err != nil {
 			return err
 		}
-		withdrawn, err := service.StandingWithdrawn(ctx, tx, token.ActorID)
+		standing, err := service.TokenStanding(ctx, tx, token)
 		if err != nil {
 			return err
 		}
-		if withdrawn {
+		if standing == nil {
 			return auth.Withdrawn(token.ID, token.Name)
 		}
-		out = token
+		out = standing
 		return nil
 	})
 	if err != nil {

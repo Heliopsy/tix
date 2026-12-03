@@ -706,6 +706,9 @@ func (l *Local) AddMember(ctx context.Context, actorID string, role core.Role) (
 	if !role.Valid() {
 		return nil, core.Invalid("role %q must be %q, %q or %q", role, core.RoleViewer, core.RoleMember, core.RoleAdmin)
 	}
+	if err := l.roleCeiling(ctx, actor, role); err != nil {
+		return nil, err
+	}
 
 	var out *core.Membership
 	err = l.write(ctx, actor, func(m *mutation) error {
@@ -754,8 +757,9 @@ func (l *Local) ListMembers(ctx context.Context) ([]core.Membership, error) {
 	return out, nil
 }
 
-// RemoveMember revokes an actor's membership in the current tenant, and the
-// SSH keys it holds here with it.
+// RemoveMember revokes an actor's membership in the current tenant, and ends
+// the sessions and revokes the tokens and SSH keys the actor holds here. The
+// tenant's last admin cannot be removed.
 func (l *Local) RemoveMember(ctx context.Context, actorID string) error {
 	actor, err := l.authorize(ctx, authz.ActionTenantAdmin, authz.Resource{})
 	if err != nil {
@@ -766,10 +770,19 @@ func (l *Local) RemoveMember(ctx context.Context, actorID string) error {
 		if err != nil {
 			return err
 		}
+		if err := l.roleCeiling(ctx, actor, before.Role); err != nil {
+			return err
+		}
+		if before.Role == core.RoleAdmin {
+			if err := keepsAnAdmin(ctx, m.tx, actor, actorID); err != nil {
+				return err
+			}
+		}
 		if err := m.tx.RemoveMember(ctx, actorID); err != nil {
 			return err
 		}
-		if _, err := revokeActorSSHKeys(ctx, m, actorID); err != nil {
+		ended, err := revokeStanding(ctx, m, actorID)
+		if err != nil {
 			return err
 		}
 		if target, err := m.tx.GetActor(ctx, actorID); err == nil {
@@ -780,7 +793,8 @@ func (l *Local) RemoveMember(ctx context.Context, actorID string) error {
 			return err
 		}
 		return m.Record(auditMemberRemove, eventMemberRemoved, "membership", actorID, "", before, nil,
-			map[string]any{"role": string(before.Role)})
+			map[string]any{"role": string(before.Role), "sessions_ended": ended.sessions,
+				"tokens_revoked": ended.tokens, "keys_revoked": ended.keys})
 	})
 }
 
