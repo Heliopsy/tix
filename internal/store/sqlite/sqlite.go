@@ -161,6 +161,7 @@ func createPrivate(path string) {
 	if _, err := os.Stat(path); err == nil {
 		return
 	}
+	// #nosec G304 -- path is the database the operator configured, the same one sql.Open is about to open
 	if f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600); err == nil {
 		_ = f.Close()
 	}
