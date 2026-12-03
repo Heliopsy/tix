@@ -139,6 +139,13 @@ func (p Policy) CanRotateToken(actor *core.Actor, owner, project string) error {
 	return nil
 }
 
+// ReadsEveryProject reports whether nothing but the action decides what the
+// actor may read: Can answers alike for every project of its tenant, so a task
+// already read needs no per-project check on the tasks it names.
+func (p Policy) ReadsEveryProject(actor *core.Actor) bool {
+	return actor != nil && !actor.ScopedToProject()
+}
+
 // Allowed reports whether the actor may act, for UI affordances that need no error.
 func (p Policy) Allowed(actor *core.Actor, action Action, res Resource) bool {
 	return p.Can(actor, action, res) == nil

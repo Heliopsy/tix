@@ -56,6 +56,10 @@ func (l *Local) exportTasks(ctx context.Context, actor *core.Actor, in core.Task
 		if err != nil {
 			return err
 		}
+		x.readable = func(projectID string) bool {
+			return l.policy.ReadsEveryProject(actor) || l.policy.Allowed(actor, authz.ActionTaskRead,
+				authz.Resource{TenantID: actor.TenantID, ProjectID: projectID})
+		}
 		out, err := taskio.NewWriter(w, in.Format, x.columns,
 			taskio.WriteOptions{Delimiter: core.TaskDelimiters[in.Delimiter], Date: date})
 		if err != nil {
@@ -107,6 +111,9 @@ type taskExport struct {
 
 	handles map[string]string
 	refs    map[string]string
+	// readable answers whether the exporting caller may read a project's
+	// tasks, so a reference to one it may not comes out empty.
+	readable func(projectID string) bool
 }
 
 func newTaskExport(ctx context.Context, tx store.Tx, now time.Time, actor *core.Actor,
@@ -297,6 +304,9 @@ func (x *taskExport) ref(ctx context.Context, id string) (string, error) {
 		return "", nil
 	case err != nil:
 		return "", err
+	case x.readable != nil && !x.readable(t.ProjectID):
+		x.refs[id] = ""
+		return "", nil
 	}
 	x.refs[id] = t.Ref
 	return t.Ref, nil

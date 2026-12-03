@@ -12,6 +12,7 @@ import (
 
 	"github.com/heliopsy/tix/internal/core"
 	"github.com/heliopsy/tix/internal/id"
+	"github.com/heliopsy/tix/internal/store"
 	sqlb "github.com/heliopsy/tix/internal/store/sql"
 )
 
@@ -640,6 +641,32 @@ func (t *tx) fillTaskRelations(ctx context.Context, tasks []core.Task) error {
 			task.WaitingOn = append(task.WaitingOn, ref)
 		}
 	})
+}
+
+// TaskHomes reports the project and reference of each of the given tasks.
+func (t *tx) TaskHomes(ctx context.Context, taskIDs []string) (map[string]store.TaskHome, error) {
+	out := make(map[string]store.TaskHome, len(taskIDs))
+	if len(taskIDs) == 0 {
+		return out, nil
+	}
+	b := t.builder("tasks").
+		Select("tasks.id", "tasks.project_id", "p.key || '-' || CAST(tasks.seq AS TEXT)").
+		Join("JOIN projects p ON p.id = tasks.project_id AND p.tenant_id = tasks.tenant_id")
+	b.WhereIn("tasks.id", taskIDs)
+	rows, err := t.query(ctx, b, "reading task projects")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var id string
+		var home store.TaskHome
+		if err := rows.Scan(&id, &home.ProjectID, &home.Ref); err != nil {
+			return nil, mapErr(err, "reading task projects")
+		}
+		out[id] = home
+	}
+	return out, mapRowsErr(rows, "reading task projects")
 }
 
 func (t *tx) eachPair(ctx context.Context, b *sqlb.Builder, what string, fn func(a, c string)) error {

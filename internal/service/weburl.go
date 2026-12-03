@@ -71,29 +71,47 @@ func (l *Local) linkInvite(ctx context.Context, issued *core.IssuedInvite) {
 	issued.URL = strings.TrimRight(l.webBase(ctx), "/") + issued.Path
 }
 
-// linked returns t with web_url set, passing an error through.
+// present readies tasks for the caller: it hides the dependencies the caller
+// may not read and sets web_url. Every task the service hands back passes
+// through it, after the transaction, so neither change reaches an audit entry
+// or an event.
+func (l *Local) present(ctx context.Context, tasks ...*core.Task) error {
+	if err := l.hideUnreadableDependencies(ctx, tasks...); err != nil {
+		return err
+	}
+	l.linkTasks(ctx, tasks...)
+	return nil
+}
+
+// linked returns t presented, passing an error through.
 func (l *Local) linked(ctx context.Context, t *core.Task, err error) (*core.Task, error) {
 	if err == nil {
-		l.linkTasks(ctx, t)
+		err = l.present(ctx, t)
 	}
-	return t, err
+	if err != nil {
+		return nil, err
+	}
+	return t, nil
 }
 
-// linkedClaim returns c with web_url set on its task.
+// linkedClaim returns c with its task presented.
 func (l *Local) linkedClaim(ctx context.Context, c *core.Claim, err error) (*core.Claim, error) {
 	if err == nil && c != nil {
-		l.linkTasks(ctx, c.Task)
+		err = l.present(ctx, c.Task)
 	}
-	return c, err
+	if err != nil {
+		return nil, err
+	}
+	return c, nil
 }
 
-// linkSlice sets web_url on every task in a slice.
-func (l *Local) linkSlice(ctx context.Context, tasks []core.Task) {
+// presentSlice presents every task in a slice.
+func (l *Local) presentSlice(ctx context.Context, tasks []core.Task) error {
 	ptrs := make([]*core.Task, len(tasks))
 	for i := range tasks {
 		ptrs[i] = &tasks[i]
 	}
-	l.linkTasks(ctx, ptrs...)
+	return l.present(ctx, ptrs...)
 }
 
 // CreateTask creates a task; see core.Service.
@@ -112,9 +130,12 @@ func (l *Local) GetTask(ctx context.Context, ref core.TaskRef) (*core.Task, erro
 func (l *Local) ListTasks(ctx context.Context, f core.TaskFilter) (core.TaskPage, error) {
 	page, err := l.listTasks(ctx, f)
 	if err == nil {
-		l.linkSlice(ctx, page.Tasks)
+		err = l.presentSlice(ctx, page.Tasks)
 	}
-	return page, err
+	if err != nil {
+		return core.TaskPage{}, err
+	}
+	return page, nil
 }
 
 // UpdateTask changes a task; see core.Service.
@@ -133,9 +154,12 @@ func (l *Local) TransitionTask(ctx context.Context, ref core.TaskRef, in core.Tr
 func (l *Local) TransitionRoute(ctx context.Context, ref core.TaskRef, in core.RouteInput) (*core.RouteResult, error) {
 	r, err := l.transitionRoute(ctx, ref, in)
 	if err == nil && r != nil {
-		l.linkTasks(ctx, r.Task)
+		err = l.present(ctx, r.Task)
 	}
-	return r, err
+	if err != nil {
+		return nil, err
+	}
+	return r, nil
 }
 
 // RestoreTask brings a task back from the trash; see core.Service.
@@ -148,9 +172,12 @@ func (l *Local) RestoreTask(ctx context.Context, ref core.TaskRef) (*core.Task, 
 func (l *Local) TaskTree(ctx context.Context, ref core.TaskRef, depth int) ([]core.Task, error) {
 	tasks, err := l.taskTree(ctx, ref, depth)
 	if err == nil {
-		l.linkSlice(ctx, tasks)
+		err = l.presentSlice(ctx, tasks)
 	}
-	return tasks, err
+	if err != nil {
+		return nil, err
+	}
+	return tasks, nil
 }
 
 // CopyTask copies a task; see core.Service.
@@ -163,9 +190,12 @@ func (l *Local) CopyTask(ctx context.Context, ref core.TaskRef, in core.CopyTask
 func (l *Local) MoveTask(ctx context.Context, ref core.TaskRef, in core.MoveTaskInput) (*core.TaskMove, error) {
 	out, err := l.moveTask(ctx, ref, in)
 	if err == nil {
-		l.linkTasks(ctx, &out.Task)
+		err = l.present(ctx, &out.Task)
 	}
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // CheckTaskItem ticks or clears a checklist item; see core.Service.
