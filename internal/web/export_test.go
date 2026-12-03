@@ -13,3 +13,9 @@ func Stylesheet() (string, error) {
 	sheet, err := bundleStylesheet(sub)
 	return string(sheet), err
 }
+
+// FormToken is a value a form carries for a CSRF cookie and a session token,
+// as a rendered page would carry it.
+func FormToken(csrfCookie, session string) string {
+	return maskCSRF(bindCSRF(csrfCookie, session))
+}

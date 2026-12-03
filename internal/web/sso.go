@@ -162,6 +162,7 @@ func (h *handler) signedInThroughSSO(w http.ResponseWriter, r *http.Request, res
 		return h.renderTOTP(w, r, http.StatusOK, v)
 	}
 	http.SetCookie(w, auth.SessionCookie(*result.Session, h.secureCookie(r)))
+	r = h.rotateCSRF(w, r, result.Session.Token)
 	if len(result.RecoveryCodes) > 0 {
 		return h.renderRecoveryCodes(w, r, result.RecoveryCodes, next,
 			"You are signed in. Keep these codes somewhere safe: each one signs you in "+

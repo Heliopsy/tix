@@ -7,6 +7,7 @@ import (
 	"net/url"
 
 	"github.com/heliopsy/tix/internal/core"
+	"github.com/heliopsy/tix/internal/httpapi"
 )
 
 // tenantParams are parameter names a caller might use to aim a request at
@@ -16,6 +17,7 @@ var tenantParams = []string{"tenant", "tenant_id", "tenant_key"}
 // wrap gives a route its authentication, tenant pinning and CSRF checks.
 func (h *handler) wrap(rt route) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		httpapi.SetDefaultHeaders(w.Header())
 		r = r.WithContext(core.WithSource(r.Context(), core.SourceWeb))
 		if core.ViaFrom(r.Context()).Kind == core.ViaUnknown {
 			r = r.WithContext(core.WithVia(r.Context(), core.Via{Kind: core.ViaWeb}))

@@ -287,7 +287,9 @@ func (rt *Router) handleLogout(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, err)
 		return
 	}
-	http.SetCookie(w, auth.ClearSessionCookie(rt.secureCookie(r)))
+	for _, c := range auth.ClearSessionCookies(rt.secureCookie(r)) {
+		http.SetCookie(w, c)
+	}
 	writeNoContent(w)
 }
 

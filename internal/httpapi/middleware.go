@@ -513,8 +513,8 @@ func credentialHash(r *http.Request) string {
 			return auth.HashToken(v)
 		}
 	}
-	if c, err := r.Cookie(wire.SessionCookieName); err == nil && c.Value != "" {
-		return auth.HashToken(c.Value)
+	if token := auth.SessionTokenFrom(r); token != "" {
+		return auth.HashToken(token)
 	}
 	return ""
 }
@@ -594,6 +594,9 @@ func (rt *Router) authenticate(next http.Handler) http.Handler {
 			WriteError(w, core.Unauthenticated("credential is not valid for this host"))
 			return
 		}
+		if refuseCookieRequest(w, r) {
+			return
+		}
 		if actor.TenantID == "" && ok {
 			actor.TenantID = scope.TenantID
 		}
@@ -603,9 +606,9 @@ func (rt *Router) authenticate(next http.Handler) http.Handler {
 		ctx = context.WithValue(ctx, ctxKeyRevalidate, rt.revalidator(r))
 		// Logout ends the session the caller presented, so it has to know which
 		// one that was. Only a cookie identifies a session; a bearer token does not.
-		if c, err := r.Cookie(wire.SessionCookieName); err == nil && c.Value != "" {
-			ctx = service.WithSessionToken(ctx, c.Value)
-			if renewed := auth.RenewedSessionCookie(c.Value, actor.Term, rt.secureCookie(r)); renewed != nil {
+		if token := auth.SessionTokenFrom(r); token != "" {
+			ctx = service.WithSessionToken(ctx, token)
+			if renewed := auth.RenewedSessionCookie(token, actor.Term, rt.secureCookie(r)); renewed != nil {
 				http.SetCookie(w, renewed)
 			}
 		}

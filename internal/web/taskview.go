@@ -144,7 +144,7 @@ type viewLink struct {
 // target view does not use, so switching back restores it, and the page
 // number: the reader stays on the page they chose, clamped to the last page
 // of the view they switch to.
-var viewDropped = []string{CursorParam, TrailParam, "flash", "flashref", FlashUndoParam, DialogParam}
+var viewDropped = []string{CursorParam, TrailParam, "flash", "flashref", FlashUndoParam, FlashSigParam, DialogParam}
 
 // viewLinks is the view switch: one link per drawing to route, each carrying
 // the request's query with its own view.

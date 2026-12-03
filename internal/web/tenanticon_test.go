@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/heliopsy/tix/internal/auth"
 	"github.com/heliopsy/tix/internal/core"
 	"github.com/heliopsy/tix/internal/web"
 )
@@ -90,7 +91,7 @@ func (v *visitor) postMultipart(path string, form url.Values, file []byte) (*htt
 	v.w.t.Helper()
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
-	form.Set("csrf_token", v.cookie(web.CSRFCookieName))
+	form.Set("csrf_token", web.FormToken(v.cookie(web.CSRFCookieName), v.cookie(auth.SessionCookieName)))
 	for k, vals := range form {
 		for _, val := range vals {
 			_ = mw.WriteField(k, val)

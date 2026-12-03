@@ -96,7 +96,7 @@ func TestTheCSRFValueOnAPageIsMaskedPerResponse(t *testing.T) {
 	f := newFixture(t)
 	b := f.as("alice")
 	b.createTask("infra", "a row with forms")
-	cookie := b.csrf()
+	cookie := b.csrfCookie()
 
 	first := formToken.FindStringSubmatch(b.page("/tasks"))
 	second := formToken.FindStringSubmatch(b.page("/tasks"))
@@ -118,7 +118,7 @@ func TestTheCSRFValueOnAPageIsMaskedPerResponse(t *testing.T) {
 	}{
 		{"a token from one page", first[1], http.StatusSeeOther},
 		{"a token from another", second[1], http.StatusSeeOther},
-		{"the cookie value itself", cookie, http.StatusSeeOther},
+		{"the cookie value itself", cookie, http.StatusForbidden},
 		{"a token with one byte changed", flipOne(first[1]), http.StatusForbidden},
 	} {
 		resp := b.postRaw("/tasks/"+ref+"/star", url.Values{"csrf_token": {tc.token}, "next": {"/tasks"}})

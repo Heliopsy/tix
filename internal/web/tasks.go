@@ -395,7 +395,7 @@ func summaryOf(page core.TaskPage, complete map[string]string, now time.Time) ta
 // reader's own filter kept. An is:waiting-on already there is not repeated.
 func waitingHref(r *http.Request, route string) string {
 	query := r.URL.Query()
-	for _, k := range []string{CursorParam, TrailParam, PageParam, MoreParam, "flash", "flashref", FlashUndoParam} {
+	for _, k := range []string{CursorParam, TrailParam, PageParam, MoreParam, "flash", "flashref", FlashUndoParam, FlashSigParam} {
 		query.Del(k)
 	}
 	q := strings.TrimSpace(query.Get("q"))
@@ -933,6 +933,7 @@ func withoutFlash(path string, query url.Values) string {
 	query.Del("flash")
 	query.Del("flashref")
 	query.Del(FlashUndoParam)
+	query.Del(FlashSigParam)
 	query.Del(QuickAddParam)
 	if len(query) == 0 {
 		return path
@@ -1030,7 +1031,7 @@ func (h *handler) completeTask(w http.ResponseWriter, r *http.Request) error {
 		back = RouteTasks
 	}
 	undo := undoRoute(flow.Definition, target, task.Status)
-	redirectTo(w, r, withUndo(back, undo), "t-"+task.Ref,
+	redirectTo(w, r, withUndo(r, back, task.Ref, undo), "t-"+task.Ref,
 		withNotices(done+output.ShowRef(task.Ref), stillWaitsOf(langOf(r), moved)))
 	return nil
 }
@@ -1130,6 +1131,7 @@ func showAllHref(r *http.Request, route string) string {
 	query.Del("flash")
 	query.Del("flashref")
 	query.Del(FlashUndoParam)
+	query.Del(FlashSigParam)
 	query.Set(AllParam, "1")
 	return route + "?" + query.Encode()
 }

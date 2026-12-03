@@ -509,7 +509,7 @@ func (h *handler) newView(r *http.Request, name, title string, data any) view {
 		Columns:         columnsOf(r),
 		Flash:           r.URL.Query().Get("flash"),
 		FlashRef:        r.URL.Query().Get("flashref"),
-		FlashUndo:       r.URL.Query().Get(FlashUndoParam),
+		FlashUndo:       signedUndo(r),
 		CSRF:            csrfFrom(r),
 		EventsPath:      h.eventsPath,
 		Brand:           h.brand(r),
@@ -640,6 +640,7 @@ func here(r *http.Request) string {
 	query.Del("flash")
 	query.Del("flashref")
 	query.Del(FlashUndoParam)
+	query.Del(FlashSigParam)
 	query.Del(DialogParam)
 	if len(query) == 0 {
 		return r.URL.Path

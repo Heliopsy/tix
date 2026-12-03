@@ -24,7 +24,13 @@ curl -H "Authorization: Bearer $TIX_TOKEN" http://127.0.0.1:8080/api/v1/whoami
 ```
 
 Browsers use a session cookie obtained from `POST /api/v1/auth/login`. The cookie is marked `Secure` when the
-server is reached over TLS. It ends when the browser closes, unless the step that completes the sign-in sent
+server is reached over TLS, and is then named `__Host-tix_session`, which no other host on the site can set; a
+client may send the session as `tix_session`, and when both arrive the `__Host-` one counts. A request that a
+session cookie authenticates and that changes state is refused (403) when the browser says it comes from another
+origin, by `Sec-Fetch-Site` or, without that, by an `Origin` that is neither the server's host nor
+`server.public_url`, and refused (415) when it has a body and no `Content-Type`. Bearer tokens are not checked.
+Every response carries `Cache-Control: no-store` unless it is cacheable by design (assets, icons, calendar
+feeds), and none may be framed. It ends when the browser closes, unless the step that completes the sign-in sent
 `"remember": true` and the tenant offers Keep me signed in: then the session lasts the tenant's remember_ttl,
 the answer's session carries `"remembered": true`, and the cookie persists with a `Max-Age` ending with the
 session. Each use renews a session to its `ttl` (or `remember_ttl`) past that use, at most once a minute and

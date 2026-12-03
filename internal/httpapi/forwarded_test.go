@@ -38,7 +38,7 @@ func loginWithHeaders(t *testing.T, f *apiFixture, headers map[string]string) *h
 	defer func() { _ = resp.Body.Close() }()
 	mustStatus(t, resp, http.StatusOK)
 	for _, c := range resp.Cookies() {
-		if c.Name == auth.SessionCookieName {
+		if c.Name == auth.SessionCookieName || c.Name == auth.SecureSessionCookieName {
 			return c
 		}
 	}
@@ -80,8 +80,12 @@ func TestSessionCookieSecureFollowsForwardedProto(t *testing.T) {
 			if tt.header != "" {
 				headers[auth.HeaderForwardedProto] = tt.header
 			}
-			if got := loginWithHeaders(t, f, headers).Secure; got != tt.want {
-				t.Fatalf("session cookie Secure = %v, want %v", got, tt.want)
+			c := loginWithHeaders(t, f, headers)
+			if c.Secure != tt.want {
+				t.Fatalf("session cookie Secure = %v, want %v", c.Secure, tt.want)
+			}
+			if (c.Name == auth.SecureSessionCookieName) != c.Secure {
+				t.Errorf("session cookie %s with Secure %v; the __Host- name goes with Secure and only with it", c.Name, c.Secure)
 			}
 		})
 	}

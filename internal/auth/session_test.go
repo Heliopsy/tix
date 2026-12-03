@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -175,13 +176,48 @@ func TestNewSessionCookie(t *testing.T) {
 	}
 
 	secure := NewSessionCookie("value", expires, true)
-	if !secure.Secure || !secure.HttpOnly {
+	if !secure.Secure || !secure.HttpOnly || secure.Name != SecureSessionCookieName || secure.Domain != "" {
 		t.Fatalf("unexpected cookie %+v", secure)
 	}
 
-	cleared := ClearSessionCookie(true)
-	if cleared.Value != "" || cleared.MaxAge >= 0 {
-		t.Fatalf("unexpected cleared cookie %+v", cleared)
+	cleared := ClearSessionCookies(true)
+	names := []string{}
+	for _, c := range cleared {
+		if c.Value != "" || c.MaxAge >= 0 {
+			t.Fatalf("unexpected cleared cookie %+v", c)
+		}
+		names = append(names, c.Name)
+	}
+	if strings.Join(names, ",") != SecureSessionCookieName+","+SessionCookieName {
+		t.Fatalf("cleared %v, want both the __Host- and the plain cookie", names)
+	}
+}
+
+// TestSessionCookieFromPrefersTheHostCookie pins that a plain session cookie
+// planted beside a __Host- one, as a sibling subdomain can, is not the one
+// read, while a client that sends only the plain name still signs in.
+func TestSessionCookieFromPrefersTheHostCookie(t *testing.T) {
+	tests := []struct {
+		name    string
+		cookies []*http.Cookie
+		want    string
+	}{
+		{"plain only", []*http.Cookie{{Name: SessionCookieName, Value: "app"}}, "app"},
+		{"host only", []*http.Cookie{{Name: SecureSessionCookieName, Value: "browser"}}, "browser"},
+		{"planted plain first", []*http.Cookie{{Name: SessionCookieName, Value: "planted"},
+			{Name: SecureSessionCookieName, Value: "browser"}}, "browser"},
+		{"none", nil, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodGet, "/", nil)
+			for _, c := range tt.cookies {
+				r.AddCookie(c)
+			}
+			if got := SessionTokenFrom(r); got != tt.want {
+				t.Errorf("SessionTokenFrom = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }
 

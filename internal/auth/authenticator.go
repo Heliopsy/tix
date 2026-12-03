@@ -78,21 +78,20 @@ func (a *BearerAuthenticator) Authenticate(ctx context.Context, r *http.Request)
 // CookieAuthenticator authenticates a browser session from its cookie.
 type CookieAuthenticator struct {
 	verifier *SessionVerifier
-	name     string
 }
 
 // NewCookieAuthenticator returns an authenticator over the session verifier.
 func NewCookieAuthenticator(v *SessionVerifier) *CookieAuthenticator {
-	return &CookieAuthenticator{verifier: v, name: SessionCookieName}
+	return &CookieAuthenticator{verifier: v}
 }
 
 // Authenticate resolves a session cookie, abstaining when it is absent.
 func (a *CookieAuthenticator) Authenticate(ctx context.Context, r *http.Request) (*core.Actor, error) {
-	cookie, err := r.Cookie(a.name)
-	if err != nil || cookie.Value == "" {
+	token := SessionTokenFrom(r)
+	if token == "" {
 		return nil, ErrNoCredential
 	}
-	return a.verifier.Verify(ctx, cookie.Value)
+	return a.verifier.Verify(ctx, token)
 }
 
 // StaticAuthenticator returns a fixed actor, as no-auth mode does.
