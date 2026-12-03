@@ -126,23 +126,53 @@ func (l *Local) ListDependencies(ctx context.Context, ref core.TaskRef) ([]core.
 // finished nor deleted, leaving out those the caller may not read, as
 // ListDependencies does.
 func (l *Local) openDependencies(ctx context.Context, tx store.Tx, taskID string) ([]core.OpenDependency, error) {
+	open, _, err := l.openDependencyCount(ctx, tx, taskID)
+	return open, err
+}
+
+// openDependencyCount is openDependencies together with how many more open
+// dependencies the caller may not read: those still count, unnamed.
+func (l *Local) openDependencyCount(ctx context.Context, tx store.Tx, taskID string) ([]core.OpenDependency, int, error) {
 	edges, err := tx.ListDependencies(ctx, taskID)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	var out []core.OpenDependency
+	unseen := 0
 	for _, edge := range edges {
 		other, err := tx.GetTask(ctx, core.TaskRef{ID: edge.DependsOn})
 		if err := ignoreNotFound(err); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
-		if other == nil || other.CompletedAt != nil || other.Deleted() ||
-			l.authorizeTask(ctx, authz.ActionTaskRead, other) != nil {
+		if other == nil || other.CompletedAt != nil || other.Deleted() {
+			continue
+		}
+		if l.authorizeTask(ctx, authz.ActionTaskRead, other) != nil {
+			unseen++
 			continue
 		}
 		out = append(out, core.OpenDependency{Ref: other.Ref, Title: other.Title, Status: other.Status})
 	}
-	return out, nil
+	return out, unseen, nil
+}
+
+// requireDependenciesDone refuses a move across an edge that requires the
+// task's dependencies to be done while any is still open. It names the ones
+// the caller may read and only counts the others.
+func (l *Local) requireDependenciesDone(ctx context.Context, tx store.Tx, edge core.Transition, task *core.Task) error {
+	if !edge.RequiresDependenciesDone {
+		return nil
+	}
+	open, unseen, err := l.openDependencyCount(ctx, tx, task.ID)
+	if err != nil || len(open)+unseen == 0 {
+		return err
+	}
+	refs := make([]string, len(open))
+	for i, d := range open {
+		refs[i] = d.Ref
+	}
+	return core.Precondition("cannot move %s to %q: it still waits on %s",
+		task.Ref, edge.To, core.WaitingOnList(open, unseen)).WithDetail("waiting_on", refs)
 }
 
 // linkDependency adds an edge after refusing a self edge, a repeat and any cycle.

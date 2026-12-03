@@ -17,7 +17,7 @@ func TestRouteSentenceNamesOpenDependenciesAfterAMoveToDone(t *testing.T) {
 		{
 			name: "open dependency",
 			task: core.Task{Status: "done", OpenDependencies: []core.OpenDependency{{Ref: "default-2", Status: "todo"}}},
-			want: "moved DEFAULT-3 from doing to done; DEFAULT-3 is done but still waits on default-2 (todo)",
+			want: "moved DEFAULT-3 from doing to done; DEFAULT-3 is done but still waits on DEFAULT-2 (todo)",
 		},
 		{
 			name: "none open",

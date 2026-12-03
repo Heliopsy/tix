@@ -293,11 +293,22 @@ func (m Model) transition(route string) tea.Cmd {
 func routeSentence(label, from string, r *core.RouteResult) string {
 	sentence := journeySentence(label, from, r)
 	if r.Task != nil && !r.Partial() {
-		if waits := core.StillWaitsOn(label, r.Task.Status, r.Task.OpenDependencies); waits != "" {
+		if waits := core.StillWaitsOn(label, r.Task.Status, shownDependencies(r.Task.OpenDependencies)); waits != "" {
 			sentence += "; " + waits
 		}
 	}
 	return sentence
+}
+
+// shownDependencies writes open dependencies' references the way the TUI
+// writes every other reference.
+func shownDependencies(deps []core.OpenDependency) []core.OpenDependency {
+	out := make([]core.OpenDependency, len(deps))
+	for i, d := range deps {
+		d.Ref = output.ShowRef(d.Ref)
+		out[i] = d
+	}
+	return out
 }
 
 // journeySentence is the part of routeSentence that says where the task went.

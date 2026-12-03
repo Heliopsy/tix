@@ -96,7 +96,7 @@ func TestTickRoutesCompleteAndReopen(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			routes, choose, locked := tickRoutes(tt.def, tt.from, tt.has, tt.reopen)
+			routes, choose, locked := tickRoutes(tt.def, tt.from, tt.has, tt.reopen, false)
 			if locked.Key != tt.locked {
 				t.Fatalf("locked = %q, want %q", locked.Key, tt.locked)
 			}
@@ -127,7 +127,7 @@ func TestStatusMovesLeaveOutWhatTheReaderCannotApply(t *testing.T) {
 		}
 		return out
 	}
-	if got, want := values(statusMoves(service.BuiltinWorkflow(), "todo", member)),
+	if got, want := values(statusMoves(service.BuiltinWorkflow(), "todo", member, false)),
 		[]string{"doing", "blocked", "cancelled", "doing>done"}; !slices.Equal(got, want) {
 		t.Errorf("moves from todo = %v, want %v", got, want)
 	}
@@ -137,10 +137,10 @@ func TestStatusMovesLeaveOutWhatTheReaderCannotApply(t *testing.T) {
 			commented.Transitions[i].RequiresComment = true
 		}
 	}
-	if got := values(statusMoves(commented, "todo", member)); slices.Contains(got, "blocked") {
+	if got := values(statusMoves(commented, "todo", member, false)); slices.Contains(got, "blocked") {
 		t.Errorf("a move needing a comment is offered: %v", got)
 	}
-	if got := statusMoves(service.BuiltinWorkflow(), "todo", holds(core.ScopeTaskRead)); got != nil {
+	if got := statusMoves(service.BuiltinWorkflow(), "todo", holds(core.ScopeTaskRead), false); got != nil {
 		t.Errorf("a reader who cannot move tasks is offered %v", values(got))
 	}
 }

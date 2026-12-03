@@ -5,6 +5,7 @@ package core
 import (
 	"encoding/json"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -443,6 +444,9 @@ type Transition struct {
 	RequiresScope Scope `json:"requires_scope,omitempty" yaml:"requires_scope,omitempty"`
 	// RequiresComment refuses the move unless it carries a comment.
 	RequiresComment bool `json:"requires_comment,omitempty" yaml:"requires_comment,omitempty"`
+	// RequiresDependenciesDone refuses the move while the task depends on a
+	// task that is neither finished nor deleted.
+	RequiresDependenciesDone bool `json:"requires_dependencies_done,omitempty" yaml:"requires_dependencies_done,omitempty"`
 }
 
 // WorkflowDefinition is the state machine, stored as one JSON document.
@@ -814,6 +818,41 @@ func OpenDependencyList(deps []OpenDependency) string {
 		parts[i] = d.Ref + " (" + d.Status + ")"
 	}
 	return strings.Join(parts, ", ")
+}
+
+// MaxNamedDependencies is how many open dependencies a refusal names before
+// it counts the rest.
+const MaxNamedDependencies = 5
+
+// WaitingOnList names the open dependencies a refused move still waits on, at
+// most MaxNamedDependencies of them, then counts the rest and the ones the
+// caller cannot see, such as "default-2 (todo) and 1 task you cannot see".
+func WaitingOnList(deps []OpenDependency, unseen int) string {
+	named := deps
+	if len(named) > MaxNamedDependencies {
+		named = named[:MaxNamedDependencies]
+	}
+	var tail []string
+	if more := len(deps) - len(named); more > 0 {
+		tail = append(tail, strconv.Itoa(more)+" more")
+	}
+	switch {
+	case unseen == 1:
+		tail = append(tail, "1 task you cannot see")
+	case unseen > 1:
+		tail = append(tail, strconv.Itoa(unseen)+" tasks you cannot see")
+	}
+	list := OpenDependencyList(named)
+	switch {
+	case len(tail) == 0:
+		return list
+	case list == "":
+		return strings.Join(tail, " and ")
+	case len(tail) == 1:
+		return list + " and " + tail[0]
+	default:
+		return list + ", " + tail[0] + " and " + tail[1]
+	}
 }
 
 // ClaimedAtTime reports whether the task is effectively claimed at time now.

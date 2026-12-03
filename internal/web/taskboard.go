@@ -55,6 +55,8 @@ func workflowShape(d core.WorkflowDefinition) string {
 		b.WriteString(string(t.RequiresScope))
 		b.WriteByte('|')
 		b.WriteString(strconv.FormatBool(t.RequiresComment))
+		b.WriteByte('|')
+		b.WriteString(strconv.FormatBool(t.RequiresDependenciesDone))
 		b.WriteByte(';')
 	}
 	return b.String()

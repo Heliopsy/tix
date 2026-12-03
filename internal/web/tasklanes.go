@@ -57,6 +57,8 @@ var lockKeys = []string{
 	"reopening it needs a comment",
 	"finishing it needs the %s scope",
 	"reopening it needs the %s scope",
+	"finishing it waits on open dependencies",
+	"reopening it waits on open dependencies",
 }
 
 // Tickable reports whether the tick is a box that applies one route.
@@ -202,9 +204,9 @@ func newLaneCard(t core.Task, def core.WorkflowDefinition, haveDef bool, has fun
 		c.State.Category = laneCategory(def, st)
 		c.Finished = st.Terminal
 	}
-	c.Tick, c.Choose, c.Locked = tickRoutes(def, t.Status, has, c.Finished)
-	c.Moves = statusMoves(def, t.Status, has)
-	c.Commented = commentedMoves(def, t.Status, has)
+	c.Tick, c.Choose, c.Locked = tickRoutes(def, t.Status, has, c.Finished, t.Blocked)
+	c.Moves = statusMoves(def, t.Status, has, t.Blocked)
+	c.Commented = commentedMoves(def, t.Status, has, t.Blocked)
 	return c
 }
 
@@ -233,9 +235,10 @@ func laneCategory(def core.WorkflowDefinition, st core.State) core.StateCategory
 // the nearest is the one meant. One candidate is a box. More than one is a
 // menu of the usable ones and never a box, even when only one is usable,
 // because guessing writes a history nobody chose. A step needing a comment
-// has nowhere to type one, and a step needing a scope the reader lacks would
-// only be refused after the click, so both make a candidate unusable.
-func tickRoutes(def core.WorkflowDefinition, from string, has func(core.Scope) bool, reopen bool) ([]flowRoute, bool, lockReason) {
+// has nowhere to type one, and a step needing a scope the reader lacks, or
+// done dependencies a blocked task lacks, would only be refused after the
+// click, so each makes a candidate unusable.
+func tickRoutes(def core.WorkflowDefinition, from string, has func(core.Scope) bool, reopen, blocked bool) ([]flowRoute, bool, lockReason) {
 	if has == nil || !has(core.ScopeTaskTransition) {
 		return nil, false, lockReason{Key: "you cannot move tasks"}
 	}
@@ -249,7 +252,7 @@ func tickRoutes(def core.WorkflowDefinition, from string, has func(core.Scope) b
 	var usable []flowRoute
 	var why lockReason
 	for _, r := range found {
-		reason := routeBlocked(def, r, has, reopen)
+		reason := routeBlocked(def, r, has, reopen, blocked)
 		if reason.Key == "" {
 			usable = append(usable, r)
 		} else if why.Key == "" {
@@ -283,8 +286,9 @@ func tickCandidates(def core.WorkflowDefinition, from string, reopen bool) []flo
 }
 
 // routeBlocked is why this reader cannot apply a route from a lane, or the
-// zero reason when they can.
-func routeBlocked(def core.WorkflowDefinition, r flowRoute, has func(core.Scope) bool, reopen bool) lockReason {
+// zero reason when they can. Blocked is whether the task still waits on open
+// dependencies.
+func routeBlocked(def core.WorkflowDefinition, r flowRoute, has func(core.Scope) bool, reopen, blocked bool) lockReason {
 	verb := "finishing"
 	if reopen {
 		verb = "reopening"
@@ -292,6 +296,9 @@ func routeBlocked(def core.WorkflowDefinition, r flowRoute, has func(core.Scope)
 	at := r.From
 	for _, next := range r.Keys() {
 		edge, _ := def.CanTransition(at, next)
+		if edge.RequiresDependenciesDone && blocked {
+			return lockReason{Key: verb + " it waits on open dependencies"}
+		}
 		if edge.RequiresComment {
 			return lockReason{Key: verb + " it needs a comment"}
 		}
@@ -306,13 +313,13 @@ func routeBlocked(def core.WorkflowDefinition, r flowRoute, has func(core.Scope)
 // statusMoves are the routes the status menu offers: every state the
 // workflow reaches from here, less the ones this reader could not apply from
 // a lane.
-func statusMoves(def core.WorkflowDefinition, from string, has func(core.Scope) bool) []flowRoute {
+func statusMoves(def core.WorkflowDefinition, from string, has func(core.Scope) bool, blocked bool) []flowRoute {
 	if has == nil || !has(core.ScopeTaskTransition) {
 		return nil
 	}
 	var out []flowRoute
 	for _, r := range flowRoutes(def, from) {
-		if routeBlocked(def, r, has, false).Key == "" {
+		if routeBlocked(def, r, has, false, blocked).Key == "" {
 			out = append(out, r)
 		}
 	}
@@ -321,13 +328,13 @@ func statusMoves(def core.WorkflowDefinition, from string, has func(core.Scope) 
 
 // commentedMoves are the routes this reader could take but for a comment,
 // which a menu has nowhere to type.
-func commentedMoves(def core.WorkflowDefinition, from string, has func(core.Scope) bool) []flowRoute {
+func commentedMoves(def core.WorkflowDefinition, from string, has func(core.Scope) bool, blocked bool) []flowRoute {
 	if has == nil || !has(core.ScopeTaskTransition) {
 		return nil
 	}
 	var out []flowRoute
 	for _, r := range flowRoutes(def, from) {
-		if routeBlocked(def, r, has, false).Key == "finishing it needs a comment" {
+		if routeBlocked(def, r, has, false, blocked).Key == "finishing it needs a comment" {
 			out = append(out, r)
 		}
 	}

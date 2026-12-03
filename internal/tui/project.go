@@ -163,6 +163,9 @@ func transitionNote(t core.Transition) string {
 	if t.RequiresScope != "" {
 		needs = append(needs, string(t.RequiresScope))
 	}
+	if t.RequiresDependenciesDone {
+		needs = append(needs, "done dependencies")
+	}
 	if len(needs) == 0 {
 		return line
 	}
