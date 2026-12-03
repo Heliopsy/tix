@@ -87,6 +87,25 @@ func (l *Local) totpSelf(ctx context.Context) (*core.Actor, *core.User, error) {
 	return actor, user, nil
 }
 
+// totpOwner is totpSelf for a call that changes or proves the factor. A token
+// reaches it only when it carries account:read, which is minted only for its
+// owner's own actor: a narrow automation token, or one an administrator of
+// one tenant minted for a person who also works in another, must not be able
+// to replace, strip or exhaust a factor that guards every tenant the person
+// belongs to.
+func (l *Local) totpOwner(ctx context.Context) (*core.Actor, *core.User, error) {
+	actor, user, err := l.totpSelf(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	if actor.TokenID != "" && !actor.HasScope(core.ScopeAccountRead) {
+		return nil, nil, core.Forbidden("a token changes or proves its owner's second factor only when it carries %s; "+
+			"sign in, or use the token tix login --tenant stores", core.ScopeAccountRead).
+			WithDetail("scope", string(core.ScopeAccountRead))
+	}
+	return actor, user, nil
+}
+
 // TOTPStatus reports the caller's enrolment and what the tenant requires.
 func (l *Local) TOTPStatus(ctx context.Context) (*core.TOTPStatus, error) {
 	actor, user, err := l.totpSelf(ctx)
@@ -145,7 +164,7 @@ func (l *Local) TOTPStatus(ctx context.Context) (*core.TOTPStatus, error) {
 
 // BeginTOTPEnrolment generates a secret and stores it unconfirmed.
 func (l *Local) BeginTOTPEnrolment(ctx context.Context) (*core.TOTPEnrolment, error) {
-	actor, user, err := l.totpSelf(ctx)
+	actor, user, err := l.totpOwner(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -183,9 +202,15 @@ func (l *Local) beginEnrolment(ctx context.Context, actor *core.Actor, user *cor
 		if name := strings.TrimSpace(tenant.Name); name != "" {
 			issuer = name
 		}
-		// Replacing whatever was there is the point: re-enrolment has to stop
-		// the previous secret being accepted, and an abandoned enrolment must
-		// not block a second attempt.
+		// An abandoned enrolment is replaced, so it never blocks a second
+		// attempt. A confirmed one is not: replacing it would leave the
+		// account unchallenged until the new one is confirmed.
+		switch current, err := m.tx.GetUserTOTP(ctx, user.ID); {
+		case err == nil && current.Confirmed():
+			return core.Precondition("a second factor is already enrolled; remove it before enrolling another")
+		case err != nil && !core.IsKind(err, core.KindNotFound):
+			return err
+		}
 		if err := m.tx.PutUserTOTP(ctx, enrolment); err != nil {
 			return err
 		}
@@ -205,7 +230,7 @@ func (l *Local) beginEnrolment(ctx context.Context, actor *core.Actor, user *cor
 
 // ConfirmTOTPEnrolment proves possession and issues the recovery codes.
 func (l *Local) ConfirmTOTPEnrolment(ctx context.Context, code string) (*core.TOTPRecoveryCodes, error) {
-	actor, user, err := l.totpSelf(ctx)
+	actor, user, err := l.totpOwner(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -264,7 +289,7 @@ func (l *Local) ConfirmTOTPEnrolment(ctx context.Context, code string) (*core.TO
 // a rate limited enrolment is refused as rate limited rather than as a wrong
 // code, so the surface can say "wait" instead of "that code is wrong".
 func (l *Local) VerifySecondFactor(ctx context.Context, code string) error {
-	actor, user, err := l.totpSelf(ctx)
+	actor, user, err := l.totpOwner(ctx)
 	if err != nil {
 		return err
 	}
@@ -339,7 +364,7 @@ func (l *Local) verifyWithRecoveryCode(ctx context.Context, actor *core.Actor, u
 
 // RemoveTOTP drops the caller's own enrolment and every code beside it.
 func (l *Local) RemoveTOTP(ctx context.Context) error {
-	actor, user, err := l.totpSelf(ctx)
+	actor, user, err := l.totpOwner(ctx)
 	if err != nil {
 		return err
 	}
@@ -454,7 +479,7 @@ func (l *Local) clearEnrolment(ctx context.Context, actor *core.Actor, userID, a
 
 // RegenerateRecoveryCodes replaces the caller's codes and returns them once.
 func (l *Local) RegenerateRecoveryCodes(ctx context.Context) (*core.TOTPRecoveryCodes, error) {
-	actor, user, err := l.totpSelf(ctx)
+	actor, user, err := l.totpOwner(ctx)
 	if err != nil {
 		return nil, err
 	}
