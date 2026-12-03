@@ -132,7 +132,7 @@ func withholdReplay(ctx context.Context) {
 // reach, so another token of the same actor reusing a key must not be shown
 // what the first one was answered.
 func boundFingerprint(actor *core.Actor, fingerprint string) string {
-	credential := ""
+	var credential string
 	switch {
 	case actor.TokenID != "":
 		credential = "token:" + actor.TokenID
