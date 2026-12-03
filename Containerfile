@@ -70,5 +70,10 @@ ENTRYPOINT ["/usr/local/bin/tix"]
 # configuration key, so there is nothing to set. serve refuses a non-loopback
 # address without a certificate, and TLS in front of a container belongs to the
 # ingress or proxy. Override the command to supply a certificate and key.
+#
+# server.cookie_security stays auto. Behind a TLS ingress the operator lists it
+# in TIX_SERVER_TRUSTED_PROXIES, and the server logs a warning when one that is
+# not listed reports https. Forcing always here would break sign-in for the
+# plain-http quickstart, since browsers refuse a Secure cookie over http.
 ENV TIX_SERVER_LISTEN=0.0.0.0:8080
 CMD ["serve", "--insecure-no-tls"]

@@ -1252,6 +1252,10 @@ of a task moved away, and `copied_from` on a copy and its copied comments. The e
 `{"type":"ping","id":"p1"}` gets `{"type":"pong","id":"p1"}`. The server also sends WebSocket-level pings every
 30 seconds and closes a connection that does not answer within 10.
 
+The credential the stream was opened with is checked again on every ping, and before an event whenever the last
+check is more than a second old. A revoked token, an ended session or a changed role closes the stream with a
+policy-violation close and an `unauthenticated` error; no event is written to it after that check.
+
 ### Events
 
 ```json
