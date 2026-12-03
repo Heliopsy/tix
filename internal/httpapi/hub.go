@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/heliopsy/tix/internal/connections"
 	"github.com/heliopsy/tix/internal/core"
@@ -45,7 +46,21 @@ type Hub struct {
 
 	onFirst func(tenantID string)
 	onLast  func(tenantID string)
+
+	// homes resolves the tasks an event names beyond its subject, for the
+	// connections confined to one project. Without it those connections are
+	// told nothing about such tasks.
+	homes EventHomeReader
 }
+
+// EventHomeReader resolves the projects of the tasks events name beyond their
+// subjects, keyed as the payloads name them.
+type EventHomeReader interface {
+	EventHomes(ctx context.Context, tenantID string, events []core.Event) (map[string]string, error)
+}
+
+// resolveTimeout bounds the one read a live event may cost its fan-out.
+const resolveTimeout = 5 * time.Second
 
 // NewHub builds an empty hub feeding the process-wide connection registry.
 func NewHub() *Hub {
@@ -66,6 +81,13 @@ func (h *Hub) SetRegistry(r *connections.Registry) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.live = r
+}
+
+// SetEventHomes gives the hub the reader it resolves far-end tasks through.
+func (h *Hub) SetEventHomes(r EventHomeReader) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.homes = r
 }
 
 // SetTenantHooks registers callbacks fired when a tenant gains its first
@@ -174,10 +196,35 @@ func (h *Hub) Len() int {
 }
 
 // Broadcast delivers an event to every entitled subscription without ever blocking on one connection.
+// An event naming a second task is resolved at most once, however many
+// confined connections receive it.
 func (h *Hub) Broadcast(e core.Event) {
+	var homes map[string]string
+	resolved := false
 	for _, c := range h.snapshot() {
-		c.route(e)
+		if !resolved && c.entitled(e) && service.EventConfined(c.actor, e) {
+			homes, resolved = h.resolve(e), true
+		}
+		c.route(e, homes)
 	}
+}
+
+// resolve reads where the tasks e names live, or nothing when it cannot, which
+// leaves every far-end field out for a confined connection.
+func (h *Hub) resolve(e core.Event) map[string]string {
+	h.mu.RLock()
+	r := h.homes
+	h.mu.RUnlock()
+	if r == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), resolveTimeout)
+	defer cancel()
+	homes, err := r.EventHomes(ctx, e.TenantID, []core.Event{e})
+	if err != nil {
+		return nil
+	}
+	return homes
 }
 
 // Pump broadcasts every event from src until it closes or ctx is cancelled.
@@ -240,11 +287,13 @@ func newConn(a *core.Actor, queue int) *wsConn {
 // entitled reports whether the connection's credential may see the event at all.
 func (c *wsConn) entitled(e core.Event) bool { return service.MayReceiveEvent(c.actor, e) }
 
-// route offers an event to every matching subscription on the connection.
-func (c *wsConn) route(e core.Event) {
+// route offers an event to every matching subscription on the connection,
+// without the fields naming tasks the connection may not see.
+func (c *wsConn) route(e core.Event, homes map[string]string) {
 	if !c.entitled(e) {
 		return
 	}
+	e = service.ConfineEvent(c.actor, e, homes)
 	for _, s := range c.snapshotSubs() {
 		if !s.filter.Matches(e) {
 			continue

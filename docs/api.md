@@ -1232,6 +1232,10 @@ nothing.
 
 A project-scoped token has its subscription narrowed to that project automatically, and naming a different
 project is `forbidden`.
+Its events also leave out the payload fields that name a task in another project: `depends_on` on
+`dependency.added` and on the `task.updated` of a removed dependency, `ref` and `project` on the `task.updated`
+of a task moved away, and `copied_from` on a copy and its copied comments. The event still arrives. The poll and
+`tix watch` do the same.
 
 `{"type":"ping","id":"p1"}` gets `{"type":"pong","id":"p1"}`. The server also sends WebSocket-level pings every
 30 seconds and closes a connection that does not answer within 10.

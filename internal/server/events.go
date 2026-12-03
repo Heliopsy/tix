@@ -12,6 +12,7 @@ import (
 	"github.com/heliopsy/tix/internal/core"
 	"github.com/heliopsy/tix/internal/httpapi"
 	"github.com/heliopsy/tix/internal/outbox"
+	"github.com/heliopsy/tix/internal/service"
 	"github.com/heliopsy/tix/internal/store"
 )
 
@@ -40,6 +41,21 @@ func (e eventLog) OldestSeq(ctx context.Context, tenantID string) (int64, error)
 		return 0, err
 	}
 	return events[0].Seq, nil
+}
+
+// EventHomes resolves the projects of the tasks events name beyond their
+// subjects, so the hub can confine them for a project-pinned connection.
+func (e eventLog) EventHomes(ctx context.Context, tenantID string, events []core.Event) (map[string]string, error) {
+	if e.store == nil {
+		return nil, core.Internal("event log has no store")
+	}
+	var homes map[string]string
+	err := e.store.View(ctx, core.TenantScope{TenantID: tenantID}, func(tx store.Tx) error {
+		var err error
+		homes, err = service.EventHomes(ctx, tx, events)
+		return err
+	})
+	return homes, err
 }
 
 // tenantReader adapts eventLog to the cursor reader a tailer expects.

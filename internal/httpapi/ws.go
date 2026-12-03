@@ -271,11 +271,13 @@ func (s *EventStream) replay(ctx context.Context, c *wsConn, sub *subscription) 
 			c.enqueue(errorMessage(sub.id, err))
 			return false
 		}
+		homes := s.homesFor(ctx, c, events)
 		for i := range events {
 			cursor = events[i].Seq
 			if !c.entitled(events[i]) || !sub.filter.Matches(events[i]) {
 				continue
 			}
+			events[i] = service.ConfineEvent(c.actor, events[i], homes)
 			sub.note(events[i].Seq)
 			if !c.enqueue(eventMessage(sub.id, events[i])) {
 				return false
@@ -285,6 +287,29 @@ func (s *EventStream) replay(ctx context.Context, c *wsConn, sub *subscription) 
 			return true
 		}
 	}
+}
+
+// homesFor resolves, in one read, the far-end tasks of the replayed events
+// the connection would be shown less of, and reads nothing when there are none.
+func (s *EventStream) homesFor(ctx context.Context, c *wsConn, events []core.Event) map[string]string {
+	r, ok := s.log.(EventHomeReader)
+	if !ok {
+		return nil
+	}
+	var named []core.Event
+	for _, e := range events {
+		if c.entitled(e) && service.EventConfined(c.actor, e) {
+			named = append(named, e)
+		}
+	}
+	if len(named) == 0 {
+		return nil
+	}
+	homes, err := r.EventHomes(ctx, c.actor.TenantID, named)
+	if err != nil {
+		return nil
+	}
+	return homes
 }
 
 // writeLoop is the only writer on the socket, pinging while it waits for work.

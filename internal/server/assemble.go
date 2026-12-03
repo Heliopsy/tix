@@ -147,6 +147,7 @@ func Assemble(opts Options) (*Server, error) {
 	log := eventLog{store: opts.Store}
 	pump := newPumps(context.Background(), hub, log, opts.EventPollInterval, opts.Logger)
 	hub.SetTenantHooks(pump.start, pump.stop)
+	hub.SetEventHomes(log)
 
 	var provisioning http.Handler
 	if p, ok := opts.Service.(core.Provisioner); ok {
