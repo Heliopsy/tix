@@ -46,7 +46,8 @@ Pass `--actor` naming a real user.
 for its passphrase without echo. It prints the same session `tix login
 --email` does. The signature is an `ssh-keygen -Y sign` signature under the
 namespace `tix-login@HOST`, over a nonce valid two minutes and usable once
-per key, so it is worthless for git or against another server. A TOTP
+per key, so it is worthless for git or against another server. HOST must be
+`server.public_url`'s host, a tenant's own domain or a loopback name. A TOTP
 enrolment still asks for the code after the key. Over HTTP it is
 `POST /api/v1/auth/ssh/challenge` then `POST /api/v1/auth/ssh/verify`. Exit
 `5` names the check that failed (not enrolled, revoked, wrong namespace,
