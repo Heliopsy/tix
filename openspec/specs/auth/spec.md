@@ -1224,7 +1224,7 @@ The SSH key sign-in challenge and verify routes SHALL answer only when the reque
 
 #### Scenario: A relay names its own host
 
-- **GIVEN** a server with `server.public_url` https://tix.example and a default tenant
+- **GIVEN** a server with `server.public_url` `https://tix.example` and a default tenant
 - **WHEN** a challenge is requested with Host evil.example
 - **THEN** it is refused, and a request with Host tix.example is answered
 
