@@ -13,6 +13,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"errors"
+	"io"
 	"log/slog"
 	"math/big"
 	"net"
@@ -506,4 +507,42 @@ func (b *syncBuffer) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.buf.String()
+}
+
+// A kept-alive connection nobody sends a request on is closed, so idle
+// connections cannot pile up until the process runs out of descriptors.
+func TestAnIdleKeptAliveConnectionIsClosed(t *testing.T) {
+	srv := mustServer(t, server.Config{Addr: "127.0.0.1:0", Handler: okHandler(), IdleTimeout: 50 * time.Millisecond})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	if err := srv.Listen(); err != nil {
+		t.Fatalf("listening: %v", err)
+	}
+	go func() { done <- srv.Serve(ctx) }()
+	t.Cleanup(func() { cancel(); <-done })
+
+	conn, err := net.Dial("tcp", srv.Addr())
+	if err != nil {
+		t.Fatalf("dialling: %v", err)
+	}
+	defer func() { _ = conn.Close() }()
+	if _, err := conn.Write([]byte("GET / HTTP/1.1\r\nHost: x\r\n\r\n")); err != nil {
+		t.Fatalf("writing request: %v", err)
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	buf := make([]byte, 4096)
+	var got []byte
+	for {
+		n, err := conn.Read(buf)
+		got = append(got, buf[:n]...)
+		if err != nil {
+			if !errors.Is(err, io.EOF) {
+				t.Fatalf("the idle connection was not closed by the server: %v (read %q)", err, got)
+			}
+			break
+		}
+	}
+	if !bytes.HasPrefix(got, []byte("HTTP/1.1 200")) {
+		t.Fatalf("answer = %q, want a 200 before the close", got)
+	}
 }

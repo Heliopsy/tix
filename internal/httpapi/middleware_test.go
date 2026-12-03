@@ -5,9 +5,12 @@ package httpapi_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"math"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -342,4 +345,30 @@ type abstainingAuthenticator struct{}
 
 func (abstainingAuthenticator) Authenticate(context.Context, *http.Request) (*core.Actor, error) {
 	return nil, auth.ErrNoCredential
+}
+
+// A request whose body stops arriving loses its connection once the request
+// timeout has passed twice over, rather than holding it open for as long as
+// the client keeps it.
+func TestAStalledRequestBodyDoesNotHoldTheConnection(t *testing.T) {
+	f := newFixtureWith(t, func(_ *apiFixture, cfg *httpapi.Config) { cfg.RequestTimeout = 100 * time.Millisecond })
+
+	srv := httptest.NewServer(f.router)
+	t.Cleanup(srv.Close)
+	conn, err := net.Dial("tcp", srv.Listener.Addr().String())
+	if err != nil {
+		t.Fatalf("dialling: %v", err)
+	}
+	defer func() { _ = conn.Close() }()
+	head := "POST " + wire.RouteTasks + " HTTP/1.1\r\nHost: " + f.hostA + "\r\n" +
+		wire.HeaderAuth + ": Bearer " + f.tokenA + "\r\nContent-Type: application/json\r\nContent-Length: 1000\r\n\r\n{"
+	if _, err := conn.Write([]byte(head)); err != nil {
+		t.Fatalf("writing request: %v", err)
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	_, err = io.ReadAll(conn)
+	var ne net.Error
+	if errors.As(err, &ne) && ne.Timeout() {
+		t.Fatal("the server still held the connection of a stalled body after 5s")
+	}
 }
