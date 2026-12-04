@@ -93,6 +93,9 @@ func threadModel(t *testing.T) (Model, *fakeService) {
 	svc.dependencies = []core.Dependency{{DependsOn: "infra-7"}, {DependsOn: "infra-9"}}
 	svc.tags = []core.Tag{{Name: "urgent"}, {Name: "backend"}}
 	m.svc = svc
+	reader := *m.actor
+	reader.ID = "a-grace"
+	m.actor = &reader
 	task, _ := TaskAt(m.columns, m.sel)
 	task.Tags = []string{"backend"}
 	m, _ = m.reduce(detailMsg{task: task, comments: svc.thread, deps: svc.dependencies,

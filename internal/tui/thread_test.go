@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/heliopsy/tix/internal/capability"
+	"github.com/heliopsy/tix/internal/core"
 )
 
 // threadHeaders returns the author lines of the comment thread and nothing else:
@@ -164,6 +165,52 @@ func TestEditingACommentRefusesWhereThereIsNoneToEdit(t *testing.T) {
 	}
 	if !strings.Contains(next.err, "no comments") {
 		t.Fatalf("err = %q", next.err)
+	}
+}
+
+// TestOnlyTheAuthorIsOfferedTheEditOfAComment follows the service's rule that
+// a comment stays its author's: the edit opens on nothing else, and says why.
+func TestOnlyTheAuthorIsOfferedTheEditOfAComment(t *testing.T) {
+	m, svc := threadModel(t)
+	next, cmd := m.reduce(pressKey("M"))
+	if next.prompt != promptNone || cmd != nil {
+		t.Fatal("an edit opened on a comment somebody else wrote")
+	}
+	if !strings.Contains(next.err, "only its author") {
+		t.Fatalf("err = %q", next.err)
+	}
+	if len(svc.commentsEdited) != 0 {
+		t.Fatalf("commentsEdited = %+v", svc.commentsEdited)
+	}
+}
+
+// TestTheDeleteFormOffersSomebodyElsesCommentOnlyToATenantAdmin keeps the
+// delete form to what the service allows: the author, or a tenant admin.
+func TestTheDeleteFormOffersSomebodyElsesCommentOnlyToATenantAdmin(t *testing.T) {
+	member, _ := threadModel(t)
+	reader := *member.actor
+	reader.Role = core.RoleMember
+	member.actor = &reader
+	member.allowed = ActionAccess{"DeleteTask": true, "DeleteComment": true}
+	next, _ := member.reduce(pressKey("X"))
+	if got := formRow(t, next.Frame(), "delete", "what"); strings.Contains(got, "comment") {
+		t.Fatalf("a member was offered somebody else's comment to delete: %q", got)
+	}
+
+	own, _ := threadModel(t)
+	own.actor = &reader
+	own.allowed = member.allowed
+	own, _ = own.reduce(pressKey("right"))
+	next, _ = own.reduce(pressKey("X"))
+	if got := formRow(t, next.Frame(), "delete", "what"); !strings.Contains(got, "comment") {
+		t.Fatalf("the author was not offered their own comment: %q", got)
+	}
+
+	admin, _ := threadModel(t)
+	admin.allowed = member.allowed
+	next, _ = admin.reduce(pressKey("X"))
+	if got := formRow(t, next.Frame(), "delete", "what"); !strings.Contains(got, "comment") {
+		t.Fatalf("a tenant admin was not offered the comment: %q", got)
 	}
 }
 

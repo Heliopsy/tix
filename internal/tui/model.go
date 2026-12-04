@@ -1602,8 +1602,13 @@ func (m Model) openPrompt(kind promptKind) (Model, tea.Cmd) {
 		return m, nil
 	}
 	if kind == promptCommentEdit || kind == promptReact {
-		if _, ok := m.selectedComment(); !ok {
+		comment, ok := m.selectedComment()
+		if !ok {
 			m.err = m.noCommentReason()
+			return m, nil
+		}
+		if kind == promptCommentEdit && !m.mayReviseComment(comment, false) {
+			m.err = "only its author may edit a comment"
 			return m, nil
 		}
 	}
@@ -1948,6 +1953,23 @@ func (m Model) selectedComment() (core.Comment, bool) {
 	return m.detail.comments[m.commentSel], true
 }
 
+// mayReviseComment reports whether this reader may rewrite a comment, or with
+// removing set delete it. It follows authz.CanReviseComment: the author may do
+// both, and a tenant admin not pinned to a project may also delete.
+func (m Model) mayReviseComment(c core.Comment, removing bool) bool {
+	method := "EditComment"
+	if removing {
+		method = "DeleteComment"
+	}
+	if !m.mayPerform(method) || m.actor == nil {
+		return false
+	}
+	if c.AuthorActorID == m.actor.ID {
+		return true
+	}
+	return removing && !m.actor.ScopedToProject() && m.actor.HasScope(core.ScopeTenantAdmin)
+}
+
 // noCommentReason says why there is no comment to act on, which is a different
 // answer on the board than on a task with an empty thread.
 func (m Model) noCommentReason() string {
@@ -1979,8 +2001,9 @@ func (m Model) openDeleteForm() (Model, tea.Cmd) {
 		m.err = "no task is selected"
 		return m, nil
 	}
+	comment, hasComment := m.selectedComment()
 	form := DeleteForm(task.Ref, m.commentTarget(),
-		m.mayPerform("DeleteTask"), m.mayPerform("DeleteComment"))
+		m.mayPerform("DeleteTask"), hasComment && m.mayReviseComment(comment, true))
 	if !form.Open() {
 		m.err = "nothing here can be deleted"
 		return m, nil
