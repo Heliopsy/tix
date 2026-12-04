@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.71.5](https://github.com/Heliopsy/tix/compare/v0.71.4...v0.71.5) (2026-12-04)
+
+
+### Bug Fixes
+
+* bind ssh key sign-in to the server's own host and throttle sign-in posts ([420a9bb](https://github.com/Heliopsy/tix/commit/420a9bbc28643558f6113dbc235c08c2111ad189))
+* bound minted credentials, IdP answers, connections and stored signing secrets ([9a7cb59](https://github.com/Heliopsy/tix/commit/9a7cb596e62a75c26751b5a4385580e0ad23487e))
+* hold tokens to their owner's current role and tighten admin actions ([f867451](https://github.com/Heliopsy/tix/commit/f867451b242913809054238ac630001bc1ef981b))
+* keep app passwords and calendar feeds a token mints within the token's scopes and lifetime ([c2b5d89](https://github.com/Heliopsy/tix/commit/c2b5d897c7adf4c7a3c2eace4dc3bf6454237e3d))
+* keep narrow tokens off the second factor and recheck invites when used ([afd38ee](https://github.com/Heliopsy/tix/commit/afd38ee42d3d153d293bba42c5349c2272c5a2a4))
+* **server:** close stalled request connections and idle keep-alives ([3846881](https://github.com/Heliopsy/tix/commit/3846881f1ae0f31fe50e7cfe55b9f85b30d22b58))
+* **sso:** cap identity provider answers after decompression and share one discovery per issuer ([4367220](https://github.com/Heliopsy/tix/commit/4367220e0e530ff9282856fdfc7fbfde6492ecd0))
+* **store:** mark the sealing purpose labels for gosec ([90cd73c](https://github.com/Heliopsy/tix/commit/90cd73c763c5482b9f761030b58b9c7620173cf9))
+* **store:** seal webhook and channel signing secrets at rest ([4d51d07](https://github.com/Heliopsy/tix/commit/4d51d075d84f170090c6ed5f605718f1dc3e1007))
+* verify release signatures and tighten a few defaults ([b521fdd](https://github.com/Heliopsy/tix/commit/b521fdd57d8e92b2dca80a2ff07981c8b1978931))
+
+
+### Dependencies
+
+* **deps:** bump the go-modules group with 5 updates ([c83ee6c](https://github.com/Heliopsy/tix/commit/c83ee6c1f6217d2089443e8374cd787c78b71dac))
+
 ## [0.71.4](https://github.com/Heliopsy/tix/compare/v0.71.3...v0.71.4) (2026-12-03)
 
 
