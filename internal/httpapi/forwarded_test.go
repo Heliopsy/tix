@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/heliopsy/tix/internal/auth"
@@ -200,6 +201,42 @@ func TestCookieSecurityHonoursEverySettingConfigAccepts(t *testing.T) {
 			if derived != overridden {
 				t.Fatalf("setting %q is not handled by the router: Secure = %v derived but %v when the derivation changes, so it fell through to %q",
 					security, derived, overridden, config.CookieSecurityAuto)
+			}
+		})
+	}
+}
+
+// TestAnUntrustedProxyReportingHTTPSIsLogged: behind a TLS proxy that is not
+// in server.trusted_proxies the session cookie goes out without Secure, which
+// nothing else shows. The first request that says so is logged, once.
+func TestAnUntrustedProxyReportingHTTPSIsLogged(t *testing.T) {
+	tests := []struct {
+		name     string
+		trusted  []string
+		security string
+		header   string
+		want     int
+	}{
+		{name: "https from a proxy that is not trusted", header: "https", want: 1},
+		{name: "no forwarded scheme", want: 0},
+		{name: "plain http from a proxy that is not trusted", header: "http", want: 0},
+		{name: "a trusted proxy", trusted: []string{"127.0.0.1", "::1"}, header: "https", want: 0},
+		{name: "cookies already always secure", security: config.CookieSecurityAlways, header: "https", want: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixtureWith(t, func(_ *apiFixture, cfg *httpapi.Config) {
+				cfg.TrustedProxies = tt.trusted
+				cfg.CookieSecurity = tt.security
+			})
+			headers := map[string]string{}
+			if tt.header != "" {
+				headers[auth.HeaderForwardedProto] = tt.header
+			}
+			loginWithHeaders(t, f, headers)
+			loginWithHeaders(t, f, headers)
+			if got := strings.Count(f.logs.String(), "reports https, so session cookies are not marked Secure"); got != tt.want {
+				t.Fatalf("warning logged %d times, want %d:\n%s", got, tt.want, f.logs.String())
 			}
 		})
 	}

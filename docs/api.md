@@ -1172,8 +1172,9 @@ curl -X POST https://tix.example.com/api/v1/tasks \
 ```
 
 A key belongs to the tenant and the actor the credential resolves to, so two actors, or two tenants, never see
-each other's keys. The server compares a SHA-256 of the method, the path with its query, and the body; headers are
-not part of it.
+each other's keys. A kept answer replays only to the token or session that sent the request; another credential
+of the same actor sending the same key gets `422` as a different request. The server compares a SHA-256 of the
+method, the path with its query, and the body; headers are not part of it.
 
 | The key was | Answer |
 | --- | --- |
@@ -1187,7 +1188,10 @@ not part of it.
 What is kept: an answer to a request that committed a write is kept whatever its status, a `5xx` included,
 because running it again would apply the change twice. A request that committed nothing keeps a `2xx` answer and
 releases the key on anything else, so a validation error, a conflict or a server error can be retried with the
-same key once the cause is fixed. An answer over 1 MiB is not kept.
+same key once the cause is fixed. An answer over 1 MiB is not kept, and neither is one carrying a secret the
+server minted (a token, app password, invite link, calendar feed, webhook or channel secret, second-factor seed,
+recovery codes or a session): its repeat is answered as applied with its answer lost, so the secret is never
+stored and is shown once.
 
 The write and the record that the request ran commit in one transaction, so a crash between the write and the
 answer never lets a retry apply the change twice; that is the "applied, but its answer was lost" row. A request that
@@ -1251,6 +1255,10 @@ of a task moved away, and `copied_from` on a copy and its copied comments. The e
 
 `{"type":"ping","id":"p1"}` gets `{"type":"pong","id":"p1"}`. The server also sends WebSocket-level pings every
 30 seconds and closes a connection that does not answer within 10.
+
+The credential the stream was opened with is checked again on every ping, and before an event whenever the last
+check is more than a second old. A revoked token, an ended session or a changed role closes the stream with a
+policy-violation close and an `unauthenticated` error; no event is written to it after that check.
 
 ### Events
 

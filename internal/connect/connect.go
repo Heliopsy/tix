@@ -613,12 +613,8 @@ func (l tokenLookup) TokenByHash(ctx context.Context, hash string) (*core.APITok
 		if err != nil {
 			return err
 		}
-		withdrawn, err := service.StandingWithdrawn(ctx, tx, t.ActorID)
-		if err != nil || withdrawn {
-			return err
-		}
-		out = t
-		return nil
+		out, err = service.TokenStanding(ctx, tx, t)
+		return err
 	})
 	if err != nil {
 		return nil, err

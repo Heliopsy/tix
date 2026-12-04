@@ -2,7 +2,11 @@
 
 package authz
 
-import "github.com/heliopsy/tix/internal/core"
+import (
+	"slices"
+
+	"github.com/heliopsy/tix/internal/core"
+)
 
 // Resource identifies what an action is being performed on.
 type Resource struct {
@@ -205,4 +209,47 @@ func (p Policy) deny(action Action, res Resource, msg string) error {
 		err = err.WithDetail("owner_id", res.OwnerID)
 	}
 	return err
+}
+
+// CanGrantRole returns nil when the actor holds every scope the role carries,
+// so it may give that role to somebody or act on somebody who holds it. A
+// delegate holding user:admin alone is not a tenant admin and must not be able
+// to make one, or to take over one by resetting their password.
+func (p Policy) CanGrantRole(actor *core.Actor, role core.Role) error {
+	if actor == nil {
+		return core.Unauthenticated("no authenticated actor")
+	}
+	for _, s := range role.Scopes() {
+		if !actor.HasScope(s) {
+			return core.Forbidden("the caller does not hold every scope of the %s role", role).
+				WithDetail("action", string(ActionUserAdmin)).WithDetail("role", string(role))
+		}
+	}
+	return nil
+}
+
+// TokenScopes narrows a person's token to what their role grants now. A token
+// is minted under its owner's role, and a later demotion has to reach it, so
+// each scope survives only while the role carries it; "*" becomes the role's
+// own scopes. A scope held only when named is decided where it is used, and
+// is kept.
+func (p Policy) TokenScopes(granted []core.Scope, role core.Role) []core.Scope {
+	holder := &core.Actor{Role: role}
+	out := make([]core.Scope, 0, len(granted))
+	add := func(s core.Scope) {
+		if !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	for _, s := range granted {
+		switch {
+		case s.NamedOnly(), holder.HasScope(s):
+			add(s)
+		case s == core.ScopeAll:
+			for _, r := range role.Scopes() {
+				add(r)
+			}
+		}
+	}
+	return out
 }

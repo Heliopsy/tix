@@ -510,7 +510,7 @@ func TestSeedPutsItsOwnPasswordOnAnAdoptedAccount(t *testing.T) {
 			t.Fatalf("signing in as %s with the new password: %v", c.Email, err)
 		}
 	}
-	if _, err := tg.signIn(first.Credentials[0].Email, DefaultPassword); err == nil {
+	if _, err := tg.signIn(first.Credentials[0].Email, first.Credentials[0].Password); err == nil {
 		t.Error("the password the first seed set still signs in after it was replaced")
 	}
 }
@@ -541,6 +541,7 @@ func TestSeedGivesAgentsNoPassword(t *testing.T) {
 	tg := newTarget(t)
 	summary := tg.seed(t, DefaultDays)
 
+	password := summary.Credentials[0].Password
 	credentialed := map[string]bool{}
 	for _, c := range summary.Credentials {
 		credentialed[c.Handle] = true
@@ -552,7 +553,7 @@ func TestSeedGivesAgentsNoPassword(t *testing.T) {
 		if credentialed[p.handle] {
 			t.Errorf("agent %q is reported as a sign-in", p.handle)
 		}
-		if _, err := tg.signIn(p.email, DefaultPassword); err == nil {
+		if _, err := tg.signIn(p.email, password); err == nil {
 			t.Errorf("agent %q signs in with the demo password", p.handle)
 		}
 	}

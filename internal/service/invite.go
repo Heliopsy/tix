@@ -77,8 +77,14 @@ func (l *Local) CreateInvite(ctx context.Context, in core.CreateInviteInput) (*c
 
 	var out *core.IssuedInvite
 	err = l.write(ctx, actor, func(m *mutation) error {
+		if err := l.roleCeiling(ctx, actor, in.Role); err != nil {
+			return err
+		}
 		got, err := l.prepareInvitee(ctx, m, found, email, in)
 		if err != nil {
+			return err
+		}
+		if err := l.roleCeiling(ctx, actor, got.role); err != nil {
 			return err
 		}
 		inv := core.Invite{
@@ -159,6 +165,9 @@ func (l *Local) prepareInvitee(ctx context.Context, m *mutation, found invitee, 
 	}
 	current, err := userRole(ctx, m.tx, member.ID)
 	if err != nil {
+		return invited{}, err
+	}
+	if err := l.roleCeiling(ctx, m.actor, current); err != nil {
 		return invited{}, err
 	}
 	if existing && current != "" {
@@ -245,6 +254,7 @@ func (l *Local) createInvitedUser(ctx context.Context, m *mutation, email string
 
 // issueInvite mints a secret and stores the invite behind its hash.
 func issueInvite(ctx context.Context, m *mutation, inv core.Invite) (*core.IssuedInvite, error) {
+	withholdReplay(ctx)
 	token, hash, err := auth.MintInviteToken()
 	if err != nil {
 		return nil, err

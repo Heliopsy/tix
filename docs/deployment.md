@@ -258,6 +258,10 @@ certificate, and the flag follows the scheme the client used rather than the sch
 `server.cookie_security` to `always` or `never` to override the derivation; see
 [configuration.md](configuration.md).
 
+A proxy that sends `X-Forwarded-Proto: https` but is not listed is the misconfiguration that leaves the cookie
+without `Secure`, and the first such request is logged once at warn level: `a peer outside
+server.trusted_proxies reports https, so session cookies are not marked Secure`, with the peer's address.
+
 Set `server.public_url` to the address the proxy answers as. A request carries the host the proxy forwards,
 which is right for a page, but nothing outside a request knows the address: without the key an SSH session
 cannot run `tix task link`, the API's tasks carry no `web_url` and a notification channel message for a
@@ -558,6 +562,13 @@ picks the child for the host it is on.
 command to pass `--tls-cert` and `--tls-key` over a mounted certificate. See
 [Behind a reverse proxy](#behind-a-reverse-proxy).
 
+**Cookie security is left at `auto` in the image.** Behind a TLS ingress, set `TIX_SERVER_TRUSTED_PROXIES` to
+the ingress's addresses, or `TIX_SERVER_COOKIE_SECURITY=always`, or the session cookie goes out without
+`Secure`; the warning above says so in the log. The image does not default to `always` because the command at
+the top of this section is plain HTTP: a browser refuses a `Secure` cookie set over `http://`, with an exception
+for `localhost` that not every browser makes, so sign-in would fail with no error on the page for anyone trying
+the image out, or reaching it across a trusted LAN, without a proxy.
+
 The address can still be argued on the command line: `--listen 0.0.0.0:8080` says the same thing as the
 variable. The variable is the default because that is the layer a container has.
 
@@ -655,8 +666,8 @@ image tags drop the leading `v`, so every lookup asked for something that was ne
 bare `manifest unknown`. The workflow now verifies what it published, against the registry, as its own last
 step, so a release that signs but does not attest fails rather than being found later.
 
-Release archives are signed too, and `tix update` checks a checksum rather than a signature. See
-[upgrading.md](upgrading.md).
+Release archives are signed too, and `tix update` checks that signature before it installs anything. See
+[upgrading.md](upgrading.md#what-is-checked).
 
 ### Kubernetes
 
@@ -796,6 +807,10 @@ just image-scan      # trivy against the layers, not the source tree
 it, and is what CI runs before a push.
 
 ## Backup
+
+A SQLite database tix creates is written `0600`, and SQLite gives its `-wal` and `-shm` files the same mode, since
+it holds password hashes and sealed secrets. A file that already exists keeps the mode it has, so a group a backup
+job reads through is not taken away; `chmod 600` one created by an older release if nothing else needs it.
 
 For SQLite, stop writers or use `sqlite3 tix.db ".backup out.db"` rather than copying a live file. A logical
 alternative that works while the server runs, and is portable across engines:

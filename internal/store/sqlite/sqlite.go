@@ -7,6 +7,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"os"
 	"runtime"
 	"strings"
 
@@ -129,6 +130,7 @@ func Open(path string, c clock.Clock, opts ...Option) (*Store, error) {
 	if c == nil {
 		c = clock.New()
 	}
+	createPrivate(path)
 
 	writer, err := sql.Open(driverName, dsn(path, mode))
 	if err != nil {
@@ -151,6 +153,21 @@ func Open(path string, c clock.Clock, opts ...Option) (*Store, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+// createPrivate creates a database that does not exist yet as an empty file
+// only its owner can read; SQLite gives the write-ahead log and shared-memory
+// files it creates beside it the same mode. An existing file keeps the mode
+// its operator chose. A failure is left for the open that follows to report,
+// in the words it already uses for a path that cannot be written.
+func createPrivate(path string) {
+	if _, err := os.Stat(path); err == nil {
+		return
+	}
+	// #nosec G304 -- path is the database the operator configured, the same one sql.Open is about to open
+	if f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600); err == nil {
+		_ = f.Close()
+	}
 }
 
 // dsn builds a connection string whose pragmas are applied to every connection

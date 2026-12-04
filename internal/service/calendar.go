@@ -197,6 +197,7 @@ func issueCalendarFeed(ctx context.Context, m *mutation, actor *core.Actor, filt
 	if err != nil {
 		return nil, err
 	}
+	withholdReplay(ctx)
 	feed := core.CalendarFeed{ID: id.NewAt(m.now), ActorID: actor.ID, Filter: filter, CreatedAt: m.now,
 		ExpiresAt: expires}
 	if err := m.tx.CreateCalendarFeed(ctx, &feed, hash); err != nil {
