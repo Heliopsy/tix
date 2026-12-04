@@ -216,6 +216,10 @@ type TaskFilter struct {
 
 	ParentID     string `json:"parent_id,omitempty" yaml:"parent_id,omitempty"`
 	ParentIsNull bool   `json:"parent_is_null,omitempty" yaml:"parent_is_null,omitempty"`
+	// RootWithin, when set, is the projects whose tasks count as parents for
+	// ParentIsNull: a task whose parent lies outside them is a root too. The
+	// service sets it from the reader's pin, never from the wire.
+	RootWithin []string `json:"-" yaml:"-"`
 
 	Claimed TriState `json:"claimed,omitempty" yaml:"claimed,omitempty"`
 	Blocked TriState `json:"blocked,omitempty" yaml:"blocked,omitempty"`

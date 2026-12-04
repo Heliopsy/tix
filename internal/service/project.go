@@ -21,15 +21,29 @@ func lookupProject(ctx context.Context, tx store.Tx, ref string) (*core.Project,
 	}
 	p, err := tx.GetProject(ctx, ref)
 	if err == nil {
-		return p, nil
+		return pinnedSees(ctx, p, ref)
 	}
 	if !core.IsKind(err, core.KindNotFound) {
 		return nil, err
 	}
 	if lower := strings.ToLower(ref); lower != ref {
-		return tx.GetProject(ctx, lower)
+		p, err := tx.GetProject(ctx, lower)
+		if err != nil {
+			return nil, err
+		}
+		return pinnedSees(ctx, p, lower)
 	}
 	return nil, err
+}
+
+// pinnedSees answers a project outside the caller's pin as the store answers
+// a reference that names no project, so a pinned token learns nothing about
+// the projects beyond its own.
+func pinnedSees(ctx context.Context, p *core.Project, ref string) (*core.Project, error) {
+	if actor, ok := core.ActorFrom(ctx); ok && actor.ScopedToProject() && actor.ProjectID != p.ID {
+		return nil, core.NotFound("project %q", strings.ToLower(ref))
+	}
+	return p, nil
 }
 
 // projectPage normalizes a project filter's page and fixes its sort field.
