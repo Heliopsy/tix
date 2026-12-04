@@ -12,24 +12,26 @@ import (
 	"testing"
 	"time"
 
-	"github.com/heliopsy/tix/internal/clock"
 	gossh "golang.org/x/crypto/ssh"
+
+	"github.com/heliopsy/tix/internal/clock"
+	"github.com/heliopsy/tix/internal/ratelimit"
 )
 
 func TestTakeSaysHowLongUntilTheNextToken(t *testing.T) {
 	clk := clock.NewFakeAt()
-	l := newLimiter(clk, time.Minute, 1, 4)
-	if wait := l.take("a"); wait != 0 {
+	l := ratelimit.New(clk, time.Minute, 1, 4)
+	if wait := l.Take("a"); wait != 0 {
 		t.Fatalf("the first connection was told to wait %v", wait)
 	}
-	if wait := l.take("a"); wait != time.Minute {
+	if wait := l.Take("a"); wait != time.Minute {
 		t.Fatalf("an empty bucket said wait %v, want a full interval", wait)
 	}
 	clk.Advance(45 * time.Second)
-	if wait := l.take("a"); wait != 15*time.Second {
+	if wait := l.Take("a"); wait != 15*time.Second {
 		t.Fatalf("a bucket three quarters refilled said wait %v, want 15s", wait)
 	}
-	if wait := newLimiter(clk, 0, 1, 4).take(""); wait != 0 {
+	if wait := ratelimit.New(clk, 0, 1, 4).Take(""); wait != 0 {
 		t.Fatalf("an unknown address was told to wait %v", wait)
 	}
 }
@@ -94,7 +96,7 @@ func TestAThrottledConnectionIsToldWhy(t *testing.T) {
 	if err := throttleRefusal(t, dialKeys(1)); err != nil {
 		t.Fatalf("the first connection of a burst of 1 was throttled: %v", err)
 	}
-	if got := srv.limiter.buckets["127.0.0.1"].tokens; got != 0 {
+	if got, _ := srv.limiter.Tokens("127.0.0.1"); got != 0 {
 		t.Fatalf("one connection left %v tokens, want it to spend exactly one", got)
 	}
 

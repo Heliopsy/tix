@@ -4,6 +4,7 @@
 package ratelimit
 
 import (
+	"slices"
 	"sync"
 	"time"
 
@@ -100,4 +101,28 @@ func (l *Limiter) evict(now time.Time) {
 		}
 	}
 	delete(l.buckets, oldest)
+}
+
+// Keys returns the keys holding an allowance, sorted.
+func (l *Limiter) Keys() []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	keys := make([]string, 0, len(l.buckets))
+	for key := range l.buckets {
+		keys = append(keys, key)
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+// Tokens returns what is left of key's allowance as of its last take, and
+// false when the limiter holds none for it.
+func (l *Limiter) Tokens(key string) (float64, bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	b, ok := l.buckets[key]
+	if !ok {
+		return 0, false
+	}
+	return b.tokens, true
 }

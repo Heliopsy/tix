@@ -20,7 +20,7 @@ func (s *Server) throttle(ctx ssh.Context) {
 	if _, ok := ctx.Value(throttleKey{}).(time.Duration); ok {
 		return
 	}
-	ctx.SetValue(throttleKey{}, s.limiter.take(sourceOf(ctx.RemoteAddr())))
+	ctx.SetValue(throttleKey{}, s.limiter.Take(sourceOf(ctx.RemoteAddr())))
 }
 
 // throttled returns how long the connection behind ctx must wait, or zero

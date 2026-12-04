@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net"
 	"path/filepath"
-	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -57,7 +56,7 @@ func TestSourceOfReducesAnAddressToTheHostTheLimitCountsAgainst(t *testing.T) {
 // rate limit at once, because either half alone passes over a listener that is
 // not limiting anything.
 //
-// The limiter's own arithmetic is covered in ratelimit_test.go; what is
+// The limiter's own arithmetic is covered in internal/ratelimit; what is
 // covered here is that the server hands it a real source. A sourceOf returning
 // the empty string is admitted unconditionally, and a sourceOf keeping the
 // ephemeral port gives every reconnection a fresh allowance: in both cases the
@@ -109,13 +108,7 @@ func TestTheListenerRateLimitsTheSourceItExtracted(t *testing.T) {
 	// And the allowance they were counted against is the host, with no port:
 	// a limiter keyed by host:port refuses nobody, because every reconnection
 	// arrives on a port it has never seen.
-	srv.limiter.mu.Lock()
-	var sources []string
-	for source := range srv.limiter.buckets {
-		sources = append(sources, source)
-	}
-	srv.limiter.mu.Unlock()
-	sort.Strings(sources)
+	sources := srv.limiter.Keys()
 	if len(sources) != 1 || sources[0] != "127.0.0.1" {
 		t.Fatalf("the limiter counted %q, want exactly one allowance under %q",
 			sources, "127.0.0.1")

@@ -12,12 +12,14 @@ import (
 	"time"
 
 	"charm.land/ssh"
+
 	"github.com/heliopsy/tix/internal/auth"
 	"github.com/heliopsy/tix/internal/clock"
 	"github.com/heliopsy/tix/internal/config"
 	"github.com/heliopsy/tix/internal/connections"
 	"github.com/heliopsy/tix/internal/core"
 	"github.com/heliopsy/tix/internal/output"
+	"github.com/heliopsy/tix/internal/ratelimit"
 	"github.com/heliopsy/tix/internal/server"
 	"github.com/heliopsy/tix/internal/store"
 )
@@ -157,7 +159,7 @@ type Server struct {
 	opts     Options
 	ssh      *ssh.Server
 	listener net.Listener
-	limiter  *limiter
+	limiter  *ratelimit.Limiter
 	live     *gate
 	waiting  *preauth
 	verifier *auth.PublicKeyVerifier
@@ -193,7 +195,7 @@ func New(o Options) (*Server, error) {
 	s := &Server{
 		opts:    o,
 		log:     o.Logger,
-		limiter: newLimiter(o.Clock, rateInterval(o.RatePerHour), o.RateBurst, o.MaxTenants*4),
+		limiter: ratelimit.New(o.Clock, rateInterval(o.RatePerHour), o.RateBurst, o.MaxTenants*4),
 		live:    newGate(o.MaxSessionsPerKey, o.MaxSessions),
 		waiting: newPreauth(o.MaxPreAuthPerSource, o.MaxPreAuthConnections),
 		proxies: proxies,

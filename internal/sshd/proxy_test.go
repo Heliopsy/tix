@@ -13,14 +13,14 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/heliopsy/tix/internal/auth"
 	gossh "golang.org/x/crypto/ssh"
+
+	"github.com/heliopsy/tix/internal/auth"
 )
 
 // parseBudget is how long a test listener waits for a header. It is a real
@@ -449,13 +449,7 @@ func TestTheRateLimiterBucketsByTheResolvedAddress(t *testing.T) {
 		t.Errorf("a second client behind the same proxy was refused: %v", err)
 	}
 
-	srv.limiter.mu.Lock()
-	var sources []string
-	for source := range srv.limiter.buckets {
-		sources = append(sources, source)
-	}
-	srv.limiter.mu.Unlock()
-	sort.Strings(sources)
+	sources := srv.limiter.Keys()
 	want := []string{"198.51.100.9", "203.0.113.7"}
 	if strings.Join(sources, ",") != strings.Join(want, ",") {
 		t.Fatalf("the limiter counted %q, want one allowance per client %q", sources, want)
