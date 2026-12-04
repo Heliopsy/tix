@@ -22,7 +22,9 @@ import (
 const (
 	DefaultShutdownTimeout = 15 * time.Second
 	DefaultReadHeaderWait  = 10 * time.Second
-	DefaultAddr            = "127.0.0.1:8080"
+	// DefaultIdleTimeout closes a kept-alive connection no request arrives on.
+	DefaultIdleTimeout = 120 * time.Second
+	DefaultAddr        = "127.0.0.1:8080"
 )
 
 // ErrShutdownTimeout reports that work was still in flight when the shutdown
@@ -44,6 +46,9 @@ type Config struct {
 
 	ShutdownTimeout   time.Duration
 	ReadHeaderTimeout time.Duration
+	// IdleTimeout closes a kept-alive connection after this long without a
+	// request. Zero uses DefaultIdleTimeout.
+	IdleTimeout time.Duration
 
 	Workers []Worker
 
@@ -89,6 +94,9 @@ func New(cfg Config) (*Server, error) {
 	if cfg.ReadHeaderTimeout <= 0 {
 		cfg.ReadHeaderTimeout = DefaultReadHeaderWait
 	}
+	if cfg.IdleTimeout <= 0 {
+		cfg.IdleTimeout = DefaultIdleTimeout
+	}
 
 	tlsConfig, err := loadTLS(cfg.CertFile, cfg.KeyFile)
 	if err != nil {
@@ -109,6 +117,7 @@ func New(cfg Config) (*Server, error) {
 			Addr:              cfg.Addr,
 			Handler:           cfg.Handler,
 			ReadHeaderTimeout: cfg.ReadHeaderTimeout,
+			IdleTimeout:       cfg.IdleTimeout,
 			TLSConfig:         tlsConfig,
 		},
 	}

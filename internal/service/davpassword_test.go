@@ -5,6 +5,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -312,5 +313,59 @@ func TestAppPasswordInputIsChecked(t *testing.T) {
 		if _, err := f.l.CreateDAVPassword(f.member, in); !core.IsKind(err, core.KindInvalid) {
 			t.Errorf("%s: %v, want invalid", name, err)
 		}
+	}
+}
+
+// tokenContext mints the member an API token with scopes and returns the
+// context a request carrying it would: the token's actor as the verifier
+// builds it.
+func (f davFixture) tokenContext(t *testing.T, scopes []core.Scope, expires *time.Time) context.Context {
+	t.Helper()
+	issued, err := f.l.CreateToken(f.admin, core.CreateTokenInput{Name: fmt.Sprintf("script-%d", len(scopes)),
+		ActorID: f.actor.ID, Scopes: scopes, ExpiresAt: expires})
+	if err != nil {
+		t.Fatalf("minting the member a token: %v", err)
+	}
+	return taskContext(&core.Actor{ID: f.actor.ID, TenantID: f.scope.TenantID, Kind: core.ActorAgent,
+		Handle: issued.Name, Scopes: scopes, TokenID: issued.ID, TokenName: issued.Name})
+}
+
+// A token mints an app password no stronger than itself: one that writes
+// needs a token that may write and transition tasks.
+func TestATokenThatCannotWriteMintsOnlyAReadOnlyAppPassword(t *testing.T) {
+	f := newDAVFixture(t)
+	reader := f.tokenContext(t, []core.Scope{core.ScopeTaskRead}, nil)
+	_, err := f.l.CreateDAVPassword(reader, core.CreateDAVPasswordInput{Name: "phone", Collections: core.DAVCollectionsAll})
+	if !core.IsKind(err, core.KindForbidden) {
+		t.Fatalf("a task:read token minted a writing app password: %v", err)
+	}
+	if p := f.create(t, reader, core.CreateDAVPasswordInput{Name: "phone", ReadOnly: true}); !p.ReadOnly {
+		t.Errorf("the read-only app password was issued %+v", p.DAVPassword)
+	}
+	writer := f.tokenContext(t, []core.Scope{core.ScopeTaskRead, core.ScopeTaskWrite, core.ScopeTaskTransition}, nil)
+	if p := f.create(t, writer, core.CreateDAVPasswordInput{Name: "laptop"}); p.ReadOnly {
+		t.Errorf("a token that writes was refused a writing app password: %+v", p.DAVPassword)
+	}
+}
+
+// An app password minted with an expiring token expires with it at the latest.
+func TestAnAppPasswordDoesNotOutliveTheTokenThatMintedIt(t *testing.T) {
+	f := newDAVFixture(t)
+	tokenEnds := f.clk.Now().Add(time.Hour).UTC().Truncate(time.Second)
+	ctx := f.tokenContext(t, []core.Scope{core.ScopeAll}, &tokenEnds)
+	forever := f.create(t, ctx, core.CreateDAVPasswordInput{Name: "forever"})
+	if forever.ExpiresAt == nil || !forever.ExpiresAt.Equal(tokenEnds) {
+		t.Errorf("an app password asked to never expire expires %v, want the token's %s", forever.ExpiresAt, tokenEnds)
+	}
+	later := tokenEnds.Add(24 * time.Hour)
+	if p := f.create(t, ctx, core.CreateDAVPasswordInput{Name: "later", ExpiresAt: &later}); p.ExpiresAt == nil || !p.ExpiresAt.Equal(tokenEnds) {
+		t.Errorf("an app password asked to expire after the token expires %v, want %s", p.ExpiresAt, tokenEnds)
+	}
+	sooner := tokenEnds.Add(-30 * time.Minute)
+	if p := f.create(t, ctx, core.CreateDAVPasswordInput{Name: "sooner", ExpiresAt: &sooner}); p.ExpiresAt == nil || !p.ExpiresAt.Equal(sooner) {
+		t.Errorf("an app password asked to expire before the token expires %v, want %s", p.ExpiresAt, sooner)
+	}
+	if p := f.create(t, f.member, core.CreateDAVPasswordInput{Name: "session"}); p.ExpiresAt != nil {
+		t.Errorf("an app password a session minted expires %v, want never", p.ExpiresAt)
 	}
 }

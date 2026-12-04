@@ -5,6 +5,7 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -138,6 +139,9 @@ func Assemble(opts Options) (*Server, error) {
 
 	latest, err := migrations.Latest()
 	if err != nil {
+		return nil, err
+	}
+	if err := SealStoredSecrets(context.Background(), opts.Store, opts.Logger); err != nil {
 		return nil, err
 	}
 	// One event reader per tenant that has a live connection. Events are only
@@ -347,6 +351,31 @@ func workersFor(opts Options) []Worker {
 		workers = append(workers, FuncWorker{WorkerName: "saml-metadata-refresher", Fn: refresher.Run})
 	}
 	return workers
+}
+
+// SealStoredSecrets seals, in every tenant, the webhook and channel signing
+// secrets still stored in plaintext: those written before secrets were sealed,
+// or while the server had no key. A store with no sealer seals nothing.
+func SealStoredSecrets(ctx context.Context, st store.Store, logger *slog.Logger) error {
+	tenants, err := liveTenants(st)(ctx)
+	if err != nil {
+		return err
+	}
+	total := 0
+	for _, id := range tenants {
+		err := st.Update(ctx, core.TenantScope{TenantID: id}, func(tx store.Tx) error {
+			n, err := tx.SealStoredSecrets(ctx)
+			total += n
+			return err
+		})
+		if err != nil {
+			return fmt.Errorf("sealing the signing secrets of tenant %s: %w", id, err)
+		}
+	}
+	if total > 0 {
+		logger.Info("sealed signing secrets stored in plaintext", "count", total)
+	}
+	return nil
 }
 
 // liveTenants lists every tenant not deleted, for the background work that

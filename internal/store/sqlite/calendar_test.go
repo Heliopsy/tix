@@ -29,7 +29,9 @@ func TestCalendarFeedsAreOneLivePerActorAndStayInTheirTenant(t *testing.T) {
 		}
 	}
 
-	feed := core.CalendarFeed{ID: "01FEED0000000000000000000A", ActorID: a.actor.ID, Filter: "tag:ops", CreatedAt: created}
+	expires := created.Add(time.Hour)
+	feed := core.CalendarFeed{ID: "01FEED0000000000000000000A", ActorID: a.actor.ID, Filter: "tag:ops", CreatedAt: created,
+		ExpiresAt: &expires}
 	if err := update(a, func(tx store.Tx) error { return tx.CreateCalendarFeed(ctx, &feed, "hash-a") }); err != nil {
 		t.Fatalf("creating: %v", err)
 	}
@@ -48,7 +50,8 @@ func TestCalendarFeedsAreOneLivePerActorAndStayInTheirTenant(t *testing.T) {
 			return err
 		}
 		if live.ID != feed.ID || byHash.ID != feed.ID || live.Filter != "tag:ops" ||
-			live.TenantID != a.scope.TenantID || !live.CreatedAt.Equal(created) || live.RevokedAt != nil {
+			live.TenantID != a.scope.TenantID || !live.CreatedAt.Equal(created) || live.RevokedAt != nil ||
+			live.ExpiresAt == nil || !live.ExpiresAt.Equal(expires) {
 			t.Fatalf("read back %+v and %+v", live, byHash)
 		}
 		return nil

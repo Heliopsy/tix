@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/netip"
@@ -222,4 +223,56 @@ func (p Policy) CheckRedirect(next func(*http.Request, []*http.Request) error) f
 // redirect hop. next is the caller's own redirect rule, nil for the default.
 func (p Policy) Client(timeout time.Duration, next func(*http.Request, []*http.Request) error) *http.Client {
 	return &http.Client{Timeout: timeout, Transport: p.Transport(), CheckRedirect: p.CheckRedirect(next)}
+}
+
+// ErrBodyTooLarge is the read error of a response body longer than the cap
+// LimitBodies set on it.
+var ErrBodyTooLarge = errors.New("response body exceeds the size limit")
+
+// LimitBodies wraps next, nil meaning the default transport, so every
+// response body fails with ErrBodyTooLarge once more than limit bytes have
+// been read from it. The count is of the bytes the caller reads, after the
+// transport's transparent decompression, so a small compressed answer cannot
+// unpack into an unbounded one.
+func LimitBodies(next http.RoundTripper, limit int64) http.RoundTripper {
+	if next == nil {
+		next = http.DefaultTransport
+	}
+	return limitedTransport{next: next, limit: limit}
+}
+
+type limitedTransport struct {
+	next  http.RoundTripper
+	limit int64
+}
+
+func (t limitedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := t.next.RoundTrip(req)
+	if err != nil || resp.Body == nil {
+		return resp, err
+	}
+	resp.Body = &limitedBody{ReadCloser: resp.Body, left: t.limit}
+	return resp, nil
+}
+
+// limitedBody reads at most left more bytes, then fails.
+type limitedBody struct {
+	io.ReadCloser
+	left int64
+}
+
+func (b *limitedBody) Read(p []byte) (int, error) {
+	if b.left <= 0 {
+		var probe [1]byte
+		if n, err := b.ReadCloser.Read(probe[:]); n == 0 && err != nil {
+			return 0, err
+		}
+		return 0, ErrBodyTooLarge
+	}
+	if int64(len(p)) > b.left {
+		p = p[:b.left]
+	}
+	n, err := b.ReadCloser.Read(p)
+	b.left -= int64(n)
+	return n, err
 }

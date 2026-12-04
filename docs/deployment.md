@@ -73,6 +73,11 @@ answered, such as a long poll from a phone that dropped off the network, is reco
 `note="client closed request"`, as nginx does. The client never sees that status, and it is not a server error:
 alert on `5xx`, not on `499`. A request that ran past `--request-timeout` is still a `504`.
 
+The connection a request arrives on is held to twice `--request-timeout`: a body that stops arriving, or a
+client that stops reading the answer, loses the connection then rather than holding it open. A kept-alive
+connection with no request on it is closed after two minutes. The event stream (`/api/v1/events`) is exempt
+from both, since it is meant to stay open.
+
 ### Refused authentication
 
 A refused credential reads `invalid credentials` to the client whatever the cause, so that a stranger learns
@@ -474,6 +479,10 @@ in `tix serve` beyond three things:
   scheme decides whether the callback is `https`; see [Behind a reverse proxy](#behind-a-reverse-proxy).
 - An identity provider on an internal address needs its host in `server.egress_allow`, as an internal webhook
   target does.
+
+Every answer from an identity provider is capped at 2 MiB after decompression and 15 seconds. An issuer's
+discovery document is read once per hour per issuer, and a failed read is remembered for 30 seconds, so sign-in
+attempts against an issuer that is down or misbehaving do not each fetch it again.
 
 `auth.mode` stays `token`; `oidc` there is refused. Keep at least one global admin with a password, which is the
 way back in to a tenant that turned passwords off. See [sso.md](sso.md).

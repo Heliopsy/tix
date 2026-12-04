@@ -188,7 +188,7 @@ func TestKeysBelongToOneActorInOneTenant(t *testing.T) {
 	f := newFixture(t)
 	seedProject(t, f.store, f.tenantB.ID, "infra")
 	carol := seedActor(t, f.store, f.tenantA.ID, "carol")
-	carolToken := mintToken(t, f.clock, f.lookup, f.tenantA.ID, carol.ID)
+	carolToken := mintToken(t, f.store, f.clock, f.lookup, f.tenantA.ID, carol.ID)
 
 	body := core.CreateTaskInput{ProjectRef: "infra", Title: "deploy"}
 	for _, who := range []struct{ host, token string }{

@@ -3,7 +3,10 @@
 package egress
 
 import (
+	"bytes"
+	"compress/gzip"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -317,5 +320,40 @@ func TestCheckAddrRefusesWhatIsNotAnAddress(t *testing.T) {
 func TestStrict(t *testing.T) {
 	if !(Policy{}).Strict() || Permissive().Strict() {
 		t.Fatal("Strict misreports the policy")
+	}
+}
+
+func TestLimitBodiesCountsTheDecompressedBytes(t *testing.T) {
+	const limit = 1 << 20
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		size := limit
+		if r.URL.Path == "/big" {
+			size = 8 * limit
+		}
+		if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+			t.Errorf("the transport did not ask for gzip, so the test proves nothing")
+		}
+		w.Header().Set("Content-Encoding", "gzip")
+		zw := gzip.NewWriter(w)
+		_, _ = zw.Write(bytes.Repeat([]byte{' '}, size))
+		_ = zw.Close()
+	}))
+	t.Cleanup(srv.Close)
+	client := &http.Client{Transport: LimitBodies(Permissive().Transport(), limit)}
+
+	read := func(path string) (int, error) {
+		resp, err := client.Get(srv.URL + path)
+		if err != nil {
+			t.Fatalf("requesting %s: %v", path, err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		body, err := io.ReadAll(resp.Body)
+		return len(body), err
+	}
+	if n, err := read("/big"); !errors.Is(err, ErrBodyTooLarge) || n > limit {
+		t.Errorf("a body unpacking to 8 MiB read %d bytes with %v, want at most %d and ErrBodyTooLarge", n, err, limit)
+	}
+	if n, err := read("/fits"); err != nil || n != limit {
+		t.Errorf("a body of exactly the limit read %d bytes with %v, want all of it", n, err)
 	}
 }

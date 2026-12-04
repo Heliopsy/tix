@@ -408,6 +408,9 @@ func dialLocal(ctx context.Context, cfg *config.Resolved, target Target, ov Over
 	if err := st.Migrate(ctx); err != nil {
 		return nil, closeWith(conn, err)
 	}
+	if err := sealSecretsWith(st, cfg.Config.Auth.TOTPKey); err != nil {
+		return nil, closeWith(conn, err)
+	}
 	egressPolicy, err := cfg.Config.Server.Egress()
 	if err != nil {
 		return nil, closeWith(conn, err)
@@ -672,4 +675,20 @@ func (c *Conn) InTenant(ctx context.Context, key string) (*Conn, error) {
 func artifactTypes(list []string) []string {
 	out, _ := core.ParseArtifactTypes(list)
 	return out
+}
+
+// sealSecretsWith gives the store the key webhook and channel signing secrets
+// are sealed under at rest, the same key second factors are sealed under.
+// With no key configured they are stored as given.
+func sealSecretsWith(st store.Store, key string) error {
+	sealing, ok := st.(store.SecretSealing)
+	if !ok || key == "" {
+		return nil
+	}
+	sealer, err := auth.NewSealer(key)
+	if err != nil {
+		return err
+	}
+	sealing.SetSecretSealer(sealer)
+	return nil
 }

@@ -51,6 +51,12 @@ The flags of `create`:
   create`, which defaults to ninety days, because a phone account that stops syncing one day with no prompt
   looks broken rather than expired.
 
+Created with an API token rather than from a signed-in session, an app password is held to that token: it
+writes only when the token carries `task:write` and `task:transition` (otherwise ask for `read_only`, or the
+request is refused), and it expires no later than the token does. `tix login` stores a token that never
+expires and carries every scope, so passwords made from the command line are unaffected; a short-lived token
+handed to a script cannot leave behind a credential stronger or longer-lived than itself.
+
 From the browser: **Settings**, then **Tasks in other apps**. The section shows the address and your
 username, lists your app passwords with their collections, when each was created and last used, and has a
 Revoke button on each behind a confirm dialog. Its create button asks for a name, the collections and

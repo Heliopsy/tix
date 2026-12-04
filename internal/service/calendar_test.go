@@ -416,3 +416,39 @@ func TestFeedFilterMeIsTheOwner(t *testing.T) {
 		t.Fatalf("assignee:me lists %v, want %s", refs, mine.Ref)
 	}
 }
+
+// A feed an expiring API token asks for stops answering when the token
+// expires, and makes way for a new one; a feed asked for from a session does
+// not expire.
+func TestAFeedDoesNotOutliveTheTokenThatMintedIt(t *testing.T) {
+	f := newDAVFixture(t)
+	tokenEnds := f.clk.Now().Add(time.Hour).UTC().Truncate(time.Second)
+	ctx := f.tokenContext(t, []core.Scope{core.ScopeTaskRead}, &tokenEnds)
+	feedCtx := core.WithTenant(context.Background(), f.scope)
+
+	issued, err := f.l.CreateCalendarFeed(ctx, core.CalendarFeedInput{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if issued.ExpiresAt == nil || !issued.ExpiresAt.Equal(tokenEnds) {
+		t.Fatalf("the feed expires %v, want the token's %s", issued.ExpiresAt, tokenEnds)
+	}
+	if _, err := f.l.ReadCalendarFeed(feedCtx, issued.Token); err != nil {
+		t.Fatalf("reading the feed before the token expires: %v", err)
+	}
+	f.clk.Advance(2 * time.Hour)
+	if _, err := f.l.ReadCalendarFeed(feedCtx, issued.Token); !core.IsKind(err, core.KindNotFound) {
+		t.Fatalf("reading the feed after the token expired = %v, want not found", err)
+	}
+
+	again, err := f.l.CreateCalendarFeed(f.member, core.CalendarFeedInput{})
+	if err != nil {
+		t.Fatalf("creating a feed over an expired one: %v", err)
+	}
+	if again.ExpiresAt != nil {
+		t.Errorf("a feed a session asked for expires %v, want never", again.ExpiresAt)
+	}
+	if _, err := f.l.ReadCalendarFeed(feedCtx, again.Token); err != nil {
+		t.Fatalf("reading the session's feed: %v", err)
+	}
+}

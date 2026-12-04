@@ -351,13 +351,20 @@ func timeoutBody() []byte {
 	}}), '\n')
 }
 
-// withTimeout bounds how long a request may run.
+// withTimeout bounds how long a request may run, and how long its connection
+// may sit on a body that never arrives or a reader that never reads: twice the
+// request timeout, so the timeout answer itself still goes out. The event
+// stream is exempt, since it is meant to stay open.
 func (rt *Router) withTimeout(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == wire.RouteEvents {
 			next.ServeHTTP(w, r)
 			return
 		}
+		connDeadline := time.Now().Add(2 * rt.cfg.RequestTimeout)
+		rc := http.NewResponseController(w)
+		_ = rc.SetReadDeadline(connDeadline)
+		_ = rc.SetWriteDeadline(connDeadline)
 		ctx, cancel := context.WithTimeout(r.Context(), rt.cfg.RequestTimeout)
 		defer cancel()
 

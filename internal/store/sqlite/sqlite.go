@@ -41,6 +41,9 @@ type Store struct {
 	// only that case: a separate tix invocation writing the same file is seen
 	// by the ticker, late rather than never. See WakeOnCommit.
 	wakers *store.Wakers
+
+	// sealer seals signing secrets at rest; nil stores them as given.
+	sealer store.SecretSealer
 }
 
 // JournalMode is the SQLite journal mode a store runs in.

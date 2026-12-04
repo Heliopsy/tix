@@ -9,6 +9,7 @@ import (
 
 	"github.com/heliopsy/tix/internal/core"
 	"github.com/heliopsy/tix/internal/id"
+	"github.com/heliopsy/tix/internal/store"
 	sqlb "github.com/heliopsy/tix/internal/store/sql"
 )
 
@@ -43,10 +44,14 @@ func (t *tx) PutWebhook(ctx context.Context, e *core.WebhookEndpoint) error {
 		return core.Internal("encoding event types of webhook %q", e.URL).Wrap(err)
 	}
 	if e.ID != "" {
+		secret, err := t.sealSecret(store.PurposeWebhookSecret, e.ID, e.Secret)
+		if err != nil {
+			return err
+		}
 		upd := t.builder("webhook_endpoints").
 			Where("id = ?", e.ID).
 			Set("url", e.URL).
-			Set("secret", e.Secret).
+			Set("secret", secret).
 			Set("event_types", types).
 			Set("active", e.Active)
 		n, err := t.execUpdate(ctx, upd, "updating webhook %q", e.ID)
@@ -63,10 +68,14 @@ func (t *tx) PutWebhook(ctx context.Context, e *core.WebhookEndpoint) error {
 	if e.CreatedAt.IsZero() {
 		e.CreatedAt = t.store.clock.Now()
 	}
+	secret, err := t.sealSecret(store.PurposeWebhookSecret, e.ID, e.Secret)
+	if err != nil {
+		return err
+	}
 	ins := t.insert("webhook_endpoints").
 		Set("id", e.ID).
 		Set("url", e.URL).
-		Set("secret", e.Secret).
+		Set("secret", secret).
 		Set("event_types", types).
 		Set("active", e.Active).
 		Set("created_at", timeArg(e.CreatedAt))
@@ -83,6 +92,9 @@ func (t *tx) GetWebhook(ctx context.Context, endpointID string) (*core.WebhookEn
 		if core.IsKind(err, core.KindNotFound) {
 			return nil, core.NotFound("webhook %q", endpointID)
 		}
+		return nil, err
+	}
+	if e.Secret, err = t.openSecret(store.PurposeWebhookSecret, e.ID, e.Secret); err != nil {
 		return nil, err
 	}
 	return &e, nil
@@ -104,6 +116,9 @@ func (t *tx) ListWebhooks(ctx context.Context) ([]core.WebhookEndpoint, error) {
 	for rows.Next() {
 		v, err := scanWebhook(rows)
 		if err != nil {
+			return nil, err
+		}
+		if v.Secret, err = t.openSecret(store.PurposeWebhookSecret, v.ID, v.Secret); err != nil {
 			return nil, err
 		}
 		out = append(out, v)

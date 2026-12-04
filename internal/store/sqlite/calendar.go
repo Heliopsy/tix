@@ -12,15 +12,16 @@ import (
 	sqlb "github.com/heliopsy/tix/internal/store/sql"
 )
 
-var calendarFeedColumns = []string{"id", "tenant_id", "actor_id", "filter", "created_at", "revoked_at"}
+var calendarFeedColumns = []string{"id", "tenant_id", "actor_id", "filter", "created_at", "revoked_at", "expires_at"}
 
 func scanCalendarFeed(s scanner) (*core.CalendarFeed, error) {
 	var (
 		f       core.CalendarFeed
 		created sql.NullString
 		revoked sql.NullString
+		expires sql.NullString
 	)
-	if err := s.Scan(&f.ID, &f.TenantID, &f.ActorID, &f.Filter, &created, &revoked); err != nil {
+	if err := s.Scan(&f.ID, &f.TenantID, &f.ActorID, &f.Filter, &created, &revoked, &expires); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, core.NotFound("calendar feed not found")
 		}
@@ -31,6 +32,9 @@ func scanCalendarFeed(s scanner) (*core.CalendarFeed, error) {
 		return nil, err
 	}
 	if f.RevokedAt, err = sqlb.ScanNullTime(revoked); err != nil {
+		return nil, err
+	}
+	if f.ExpiresAt, err = sqlb.ScanNullTime(expires); err != nil {
 		return nil, err
 	}
 	return &f, nil
@@ -45,6 +49,9 @@ func (t *tx) CreateCalendarFeed(ctx context.Context, f *core.CalendarFeed, token
 		Set("token_hash", tokenHash).
 		Set("filter", f.Filter).
 		Set("created_at", sqlb.TimeText(f.CreatedAt))
+	if f.ExpiresAt != nil {
+		ins = ins.Set("expires_at", sqlb.TimeText(*f.ExpiresAt))
+	}
 	_, err := t.execInsert(ctx, ins, "creating calendar feed")
 	return err
 }

@@ -15191,6 +15191,14 @@ components:
           description: CreatedAt is when this secret was issued, RFC 3339.
           format: date-time
           type: string
+        expires_at:
+          description: 'ExpiresAt is when the feed stops answering, RFC 3339, absent
+            when it does not expire. Only a feed minted with an expiring API token
+            has one: it ends with that token.'
+          format: date-time
+          type:
+            - "null"
+            - string
         filter:
           description: Filter is the task filter expression the feed selects with.
             Empty means the tasks assigned to the owner that are not finished.
@@ -17205,6 +17213,14 @@ components:
           description: CreatedAt is when this secret was issued, RFC 3339.
           format: date-time
           type: string
+        expires_at:
+          description: 'ExpiresAt is when the feed stops answering, RFC 3339, absent
+            when it does not expire. Only a feed minted with an expiring API token
+            has one: it ends with that token.'
+          format: date-time
+          type:
+            - "null"
+            - string
         filter:
           description: Filter is the task filter expression the feed selects with.
             Empty means the tasks assigned to the owner that are not finished.
