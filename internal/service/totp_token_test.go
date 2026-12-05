@@ -4,6 +4,7 @@ package service
 
 import (
 	"testing"
+	"time"
 
 	"github.com/heliopsy/tix/internal/core"
 )
@@ -40,7 +41,7 @@ func TestATokenWithoutAccountReadCannotTouchTheSecondFactor(t *testing.T) {
 		if err := l.VerifySecondFactor(ctx, "000000"); !core.IsKind(err, core.KindForbidden) {
 			t.Errorf("%v: VerifySecondFactor = %v, want forbidden", scopes, err)
 		}
-		if err := l.RemoveTOTP(ctx); !core.IsKind(err, core.KindForbidden) {
+		if err := l.RemoveTOTP(ctx, codeFor(t, secret, clk)); !core.IsKind(err, core.KindForbidden) {
 			t.Errorf("%v: RemoveTOTP = %v, want forbidden", scopes, err)
 		}
 	}
@@ -71,7 +72,7 @@ func TestAConfirmedFactorIsNotReplacedByANewEnrolment(t *testing.T) {
 	l, clk, scope, admin := newTOTPLocal(t)
 	user := seedUser(t, l, admin, "ada@example.com")
 	actor := userActor(t, l, user, core.RoleMember)
-	enrol(t, l, clk, actor)
+	secret, _ := enrol(t, l, clk, actor)
 	before := storedTOTP(t, l, scope, user.ID)
 
 	if _, err := l.BeginTOTPEnrolment(authContext(actor)); !core.IsKind(err, core.KindPrecondition) {
@@ -81,7 +82,8 @@ func TestAConfirmedFactorIsNotReplacedByANewEnrolment(t *testing.T) {
 	if !after.Confirmed() || after.SecretCipher != before.SecretCipher {
 		t.Fatal("starting an enrolment replaced the confirmed factor")
 	}
-	if err := l.RemoveTOTP(authContext(actor)); err != nil {
+	clk.Advance(30 * time.Second)
+	if err := l.RemoveTOTP(authContext(actor), codeFor(t, secret, clk)); err != nil {
 		t.Fatalf("RemoveTOTP: %v", err)
 	}
 	if _, err := l.BeginTOTPEnrolment(authContext(actor)); err != nil {

@@ -199,7 +199,7 @@ an action unbound.
 | `p` | cycle priority one place down, wrapping from `P5` back to `P1` | board, detail |
 | `A` | assign, from the tenant's directory | board, detail |
 | `m` | comment | board, detail |
-| `M` | edit the selected comment | detail |
+| `M` | edit the selected comment, when you wrote it | detail |
 | `&` | react to the selected comment with an emoji, or take back one you already left | detail |
 | `#`, `U` | add tag, remove tag, by name | board, detail |
 | `L` | pick a tag from the ones the tenant has | board, detail |
@@ -215,7 +215,7 @@ an action unbound.
 | `^` | share the task: copy its link, a Markdown link or its key and title to the terminal's clipboard; on activity, copy the selected event as JSON | board, detail, activity |
 | `B` | pick a task template: create a task from it, show it, rename it or delete it | board, detail |
 | `E` | save the task as a template, for this project or the whole tenant | board, detail |
-| `X` | delete the task or the selected comment; removes the selected domain or member; deletes the selected user or revokes the selected invite; removes the selected endpoint or source; ends a connection; deletes a tenant or user, revokes a global admin; revokes the selected token, key or session | board, detail, project, tenant, people, integrations, server, global admin, account |
+| `X` | delete the task, or the selected comment when you wrote it or are a tenant admin; removes the selected domain or member; deletes the selected user or revokes the selected invite; removes the selected endpoint or source; ends a connection; deletes a tenant or user, revokes a global admin; revokes the selected token, key or session | board, detail, project, tenant, people, integrations, server, global admin, account |
 | `Z` | hide the selected column, for you, on this project's board everywhere | board |
 | `+` | star the selected column, or unstar it; starred columns lead | board |
 | `z` | collapse the selected column to its name and count, or expand it | board |
@@ -948,7 +948,8 @@ One cursor runs over the second factor, the tokens, the keys, the sessions and t
 token, a key or a session revokes it and on the second factor removes it, each behind a confirmation naming
 what goes; a revoked token or key has nothing left to revoke and is not offered. The service decides
 whether the factor may be removed from the surface you came in on: a tenant that requires one over SSH
-refuses it there, and the status bar carries that refusal.
+refuses it there, and the status bar carries that refusal. Removing the factor first asks for its current
+code or an unused recovery code, which the service checks.
 
 The sessions are your browser and terminal sign-ins in this tenant, newest first, each with how and when it
 signed in, when it expires and its user agent. Revoking one signs whatever holds it out at once. The

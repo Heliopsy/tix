@@ -769,6 +769,16 @@ func TOTPCodeForm() Form {
 	}
 }
 
+// TOTPRemoveForm asks for the factor before it is turned off, since the
+// service removes a confirmed factor only on a code it accepts.
+func TOTPRemoveForm() Form {
+	return Form{
+		Kind: formTOTPRemove, Title: "turn off the second factor",
+		Note:   "the six digits the authenticator shows, or an unused recovery code",
+		Fields: []FormField{{Key: "code", Label: "code", Kind: FieldText, Limit: 64}},
+	}
+}
+
 // recoveryTitle introduces recovery codes shown once.
 const recoveryTitle = "recovery codes, shown once: each signs you in once if you lose the authenticator"
 
@@ -993,7 +1003,7 @@ func (m Model) confirmAccountRemoval() (Model, tea.Cmd) {
 			m.err = "this session may not remove the second factor"
 			return m, nil
 		}
-		c.Kind, c.Note = confirmRemoveTOTP, "and every recovery code beside it"
+		return m.openForm(TOTPRemoveForm())
 	case accountRowToken:
 		if !m.mayPerform("RevokeToken") {
 			m.err = "this session may not revoke tokens"
@@ -1067,6 +1077,18 @@ func (m Model) submitAccountForm(form Form) (Model, tea.Cmd) {
 			}
 			return accountDoneMsg{status: "key " + keyName(*k) + " enrolled"}
 		})
+	case formTOTPRemove:
+		code := strings.TrimSpace(form.Value("code"))
+		if code == "" {
+			m.err = "type the current code or a recovery code to turn the factor off"
+			return m.openForm(form)
+		}
+		target := "the second factor"
+		if row, ok := m.selectedAccountRow(); ok && row.Kind == accountRowFactor {
+			target = row.Label
+		}
+		return m.askConfirm(Confirm{Kind: confirmRemoveTOTP, Target: target,
+			Note: "and every recovery code beside it", code: code}, "there is nothing named to remove")
 	case formTOTPCode:
 		code := strings.TrimSpace(form.Value("code"))
 		return m, m.accountCall("confirming the code", func(svc core.Service, ctx context.Context) accountDoneMsg {
@@ -1110,7 +1132,7 @@ func (m Model) runAccountConfirm(c Confirm) tea.Cmd {
 		})
 	case confirmRemoveTOTP:
 		return m.accountCall("removing the second factor", func(svc core.Service, ctx context.Context) accountDoneMsg {
-			return accountDoneMsg{err: svc.RemoveTOTP(ctx), status: "second factor removed"}
+			return accountDoneMsg{err: svc.RemoveTOTP(ctx, c.code), status: "second factor removed"}
 		})
 	case confirmRecoveryCodes:
 		return m.accountCall("replacing the recovery codes", func(svc core.Service, ctx context.Context) accountDoneMsg {

@@ -559,13 +559,14 @@ func TestRemovingOnesOwnSecondFactor(t *testing.T) {
 	l, clk, scope, admin := newTOTPLocal(t)
 	user := seedUser(t, l, admin, "ada@example.com")
 	actor := userActor(t, l, user, core.RoleMember)
-	enrol(t, l, clk, actor)
+	secret, _ := enrol(t, l, clk, actor)
 	ctx := authContext(actor)
 
-	if err := l.RemoveTOTP(ctx); err != nil {
+	clk.Advance(30 * time.Second)
+	if err := l.RemoveTOTP(ctx, codeFor(t, secret, clk)); err != nil {
 		t.Fatalf("removing: %v", err)
 	}
-	if err := l.RemoveTOTP(ctx); !core.IsKind(err, core.KindNotFound) {
+	if err := l.RemoveTOTP(ctx, ""); !core.IsKind(err, core.KindNotFound) {
 		t.Fatalf("removing twice = %v, want not found", err)
 	}
 	if err := l.store.View(context.Background(), scope, func(tx store.Tx) error {
@@ -774,6 +775,50 @@ func storedTOTP(t *testing.T, l *Local, scope core.TenantScope, userID string) *
 	return out
 }
 
+// TestRemovingAConfirmedFactorNeedsTheFactor keeps a session or a token alone
+// from stripping the second factor: the current code or an unused recovery
+// code is asked for, and a refusal leaves the enrolment in place.
+func TestRemovingAConfirmedFactorNeedsTheFactor(t *testing.T) {
+	l, clk, scope, admin := newTOTPLocal(t)
+	user := seedUser(t, l, admin, "ada@example.com")
+	actor := userActor(t, l, user, core.RoleMember)
+	secret, recovery := enrol(t, l, clk, actor)
+	ctx := authContext(actor)
+
+	for _, code := range []string{"", "  ", "000000", "not-a-recovery-code"} {
+		err := l.RemoveTOTP(ctx, code)
+		if !core.IsKind(err, core.KindInvalid) || core.FieldOf(err) != "code" {
+			t.Errorf("RemoveTOTP(%q) = %v, want invalid on the code field", code, err)
+		}
+	}
+	if !storedTOTP(t, l, scope, user.ID).Confirmed() {
+		t.Fatal("a refused removal dropped the enrolment")
+	}
+	if err := l.RemoveTOTP(ctx, codeFor(t, secret, clk)); !core.IsKind(err, core.KindInvalid) {
+		t.Errorf("the code that confirmed the enrolment was accepted again: %v", err)
+	}
+	if err := l.RemoveTOTP(ctx, recovery[1]); err != nil {
+		t.Fatalf("removing with a recovery code: %v", err)
+	}
+	if _, err := l.TOTPStatus(ctx); err != nil {
+		t.Fatalf("status after removal: %v", err)
+	}
+}
+
+// TestAPendingEnrolmentIsDroppedWithoutACode covers the enrolment that was
+// begun and never confirmed: it protects nothing, so no code is asked for.
+func TestAPendingEnrolmentIsDroppedWithoutACode(t *testing.T) {
+	l, _, _, admin := newTOTPLocal(t)
+	actor := userActor(t, l, seedUser(t, l, admin, "ada@example.com"), core.RoleMember)
+	ctx := authContext(actor)
+	if _, err := l.BeginTOTPEnrolment(ctx); err != nil {
+		t.Fatalf("beginning: %v", err)
+	}
+	if err := l.RemoveTOTP(ctx, ""); err != nil {
+		t.Fatalf("dropping a pending enrolment: %v", err)
+	}
+}
+
 // TestRemovalIsRefusedWhereTheSurfaceRequiresAFactor pins the rule in the
 // service rather than on a screen. The browser hid the control and explained
 // why, which a crafted POST walks straight past.
@@ -781,7 +826,7 @@ func TestRemovalIsRefusedWhereTheSurfaceRequiresAFactor(t *testing.T) {
 	l, clk, _, admin := newTOTPLocal(t)
 	user := seedUser(t, l, admin, "ada@example.com")
 	actor := userActor(t, l, user, core.RoleMember)
-	enrol(t, l, clk, actor)
+	_, recovery := enrol(t, l, clk, actor)
 
 	on := true
 	if _, err := l.UpdateTenant(authContext(admin), "", core.UpdateTenantInput{RequireTOTPWeb: &on}); err != nil {
@@ -789,7 +834,7 @@ func TestRemovalIsRefusedWhereTheSurfaceRequiresAFactor(t *testing.T) {
 	}
 
 	web := core.WithSource(authContext(actor), core.SourceWeb)
-	if err := l.RemoveTOTP(web); !core.IsKind(err, core.KindPrecondition) {
+	if err := l.RemoveTOTP(web, ""); !core.IsKind(err, core.KindPrecondition) {
 		t.Errorf("RemoveTOTP from the browser = %v, want precondition", err)
 	}
 
@@ -797,7 +842,7 @@ func TestRemovalIsRefusedWhereTheSurfaceRequiresAFactor(t *testing.T) {
 	// requiring a factor in the browser alone does not make the enrolment
 	// unremovable from the terminal, where nothing demands it.
 	ssh := core.WithSource(authContext(actor), core.SourceTUI)
-	if err := l.RemoveTOTP(ssh); err != nil {
+	if err := l.RemoveTOTP(ssh, recovery[0]); err != nil {
 		t.Errorf("RemoveTOTP over ssh where only the browser requires one = %v, want it allowed", err)
 	}
 }

@@ -54,6 +54,7 @@ const (
 	formToken
 	formSSHKey
 	formTOTPCode
+	formTOTPRemove
 	formRotateToken
 	formTransfer
 	formNewProject

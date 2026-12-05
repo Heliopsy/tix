@@ -1598,10 +1598,11 @@ var registry = []Operation{
 	},
 	{
 		Name: "totp.remove", Method: "RemoveTOTP",
-		CLI:  "tix user totp rm",
-		HTTP: apiDelete(wire.RouteTOTP),
-		Web:  webPost(web.RouteTOTPRemove),
-		TUI:  "account",
+		Contract: Contract{Body: httpapi.TOTPRemoveRequest{}, OptionalBody: true},
+		CLI:      "tix user totp rm",
+		HTTP:     apiDelete(wire.RouteTOTP),
+		Web:      webPost(web.RouteTOTPRemove),
+		TUI:      "account",
 	},
 	{
 		Name: "totp.codes", Method: "RegenerateRecoveryCodes",

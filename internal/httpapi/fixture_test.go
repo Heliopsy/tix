@@ -62,6 +62,8 @@ type apiService struct {
 	sessions map[string]*core.Session
 	block    chan struct{}
 	fail     error
+	// totpRemovals are the codes RemoveTOTP was called with.
+	totpRemovals []string
 }
 
 var _ core.Service = (*apiService)(nil)
@@ -156,7 +158,10 @@ func (s *apiService) ConfirmTOTPEnrolment(_ context.Context, code string) (*core
 	return &core.TOTPRecoveryCodes{Codes: []string{"AAAA-BBBB"}}, nil
 }
 
-func (s *apiService) RemoveTOTP(context.Context) error { return nil }
+func (s *apiService) RemoveTOTP(_ context.Context, code string) error {
+	s.totpRemovals = append(s.totpRemovals, code)
+	return nil
+}
 
 func (s *apiService) RegenerateRecoveryCodes(context.Context) (*core.TOTPRecoveryCodes, error) {
 	return &core.TOTPRecoveryCodes{Codes: []string{"CCCC-DDDD"}}, nil

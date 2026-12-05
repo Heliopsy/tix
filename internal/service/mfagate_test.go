@@ -191,7 +191,7 @@ func TestClearingAFactorUnderThePolicyGatesThePersonAgain(t *testing.T) {
 	if err := listProjects(l, ada); err != nil {
 		t.Fatalf("enrolled under the policy: %v", err)
 	}
-	if err := l.RemoveTOTP(authContext(ada)); !core.IsKind(err, core.KindPrecondition) {
+	if err := l.RemoveTOTP(authContext(ada), ""); !core.IsKind(err, core.KindPrecondition) {
 		t.Errorf("removing one's own factor under the policy = %v, want a precondition failure", err)
 	}
 	if err := l.ClearUserTOTP(authContext(admin), ada.ID); err != nil {

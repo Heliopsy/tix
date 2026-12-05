@@ -36,6 +36,7 @@ type accountFake struct {
 	codes         []string
 	began         int
 	removed       int
+	removedWith   string
 	regenerated   int
 	confirmErr    error
 }
@@ -106,8 +107,9 @@ func (f *accountFake) ConfirmTOTPEnrolment(_ context.Context, code string) (*cor
 	return &core.TOTPRecoveryCodes{Codes: []string{"aaaa-bbbb", "cccc-dddd"}}, nil
 }
 
-func (f *accountFake) RemoveTOTP(context.Context) error {
+func (f *accountFake) RemoveTOTP(_ context.Context, code string) error {
 	f.removed++
+	f.removedWith = code
 	return nil
 }
 
@@ -492,13 +494,20 @@ func TestTheSecondFactorIsRemovedAndItsCodesReplacedBehindAConfirmation(t *testi
 
 	m = selectRow(t, m, accountRowFactor, "")
 	m, _ = m.reduce(pressKey("X"))
+	if m.form.Kind != formTOTPRemove || m.confirm.Open() {
+		t.Fatalf("X on the factor did not ask for a code first: form %v, confirm %q", m.form.Kind, m.confirm.Question())
+	}
+	m, _ = fill(t, m, map[string]string{"code": "123456"})
 	if !strings.Contains(m.confirm.Question(), "remove your second factor") {
-		t.Fatalf("X on the factor asked %q", m.confirm.Question())
+		t.Fatalf("the code led to %q", m.confirm.Question())
+	}
+	if svc.removed != 0 {
+		t.Fatal("the factor was removed before the reader agreed")
 	}
 	m, cmd = m.reduce(pressKey("y"))
 	_ = drainAccount(t, m, cmd)
-	if svc.removed != 1 {
-		t.Errorf("RemoveTOTP was called %d times", svc.removed)
+	if svc.removed != 1 || svc.removedWith != "123456" {
+		t.Errorf("RemoveTOTP was called %d times with %q", svc.removed, svc.removedWith)
 	}
 }
 

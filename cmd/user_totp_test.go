@@ -50,8 +50,17 @@ func TestUserTOTPEnrolStatusCodesAndRemoveRoundTripThroughTheCLI(t *testing.T) {
 		t.Fatalf("codes returned %d codes, want 10", len(replaced.RecoveryCodes))
 	}
 
-	if got := c.mustRunEnv(env, "user", "totp", "rm", "-o", "json"); !strings.Contains(got.out, statusOK) {
-		t.Fatalf("rm output = %q", got.out)
+	wrong := c.runTTYEnv(env, func(string) string { return "000000\n" }, "user", "totp", "rm", "-o", "json")
+	if wrong.code == core.ExitOK {
+		t.Fatalf("rm with a wrong code succeeded: %q", wrong.out)
+	}
+	if kept := decodeStatus(t, runEnv(c, env, "user", "totp", "status", "-o", "json").out); !kept.Enrolled {
+		t.Fatal("rm with a wrong code removed the factor")
+	}
+	got := c.runTTYEnv(env, func(string) string { return replaced.RecoveryCodes[0] + "\n" },
+		"user", "totp", "rm", "-o", "json")
+	if got.code != core.ExitOK || !strings.Contains(got.out, statusOK) {
+		t.Fatalf("rm with a recovery code exited %d: %q %s", got.code, got.out, got.err)
 	}
 	after := decodeStatus(t, runEnv(c, env, "user", "totp", "status", "-o", "json").out)
 	if after.Enrolled || after.RecoveryCodesLeft != 0 {
@@ -134,7 +143,14 @@ func TestEnrolDrawsAScannableCodeWhereTheTerminalCanShowOne(t *testing.T) {
 		t.Fatalf("no scannable code was drawn with colour forced:\n%s", drawn.err)
 	}
 
-	c.mustRunEnv(env, "user", "totp", "rm")
+	var recovery enrolment
+	if err := json.Unmarshal([]byte(drawn.out), &recovery); err != nil || len(recovery.RecoveryCodes) == 0 {
+		t.Fatalf("enrol printed no recovery codes: %v\n%s", err, drawn.out)
+	}
+	if rm := c.runTTYEnv(env, func(string) string { return recovery.RecoveryCodes[0] + "\n" },
+		"user", "totp", "rm"); rm.code != core.ExitOK {
+		t.Fatalf("rm exited %d\n%s", rm.code, rm.err)
+	}
 	plain := c.runTTYEnv(env, reply, "user", "totp", "enrol", "--no-color", "-o", "json")
 	if plain.code != core.ExitOK {
 		t.Fatalf("enrol exited %d\n%s", plain.code, plain.err)

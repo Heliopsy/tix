@@ -308,7 +308,14 @@ func (l *Local) VerifySecondFactor(ctx context.Context, code string) error {
 	if !enrolment.Confirmed() {
 		return core.Precondition("this second factor is not confirmed yet")
 	}
+	return l.proveFactor(ctx, actor, user, enrolment, code)
+}
 
+// proveFactor checks code against a confirmed enrolment, falling back to a
+// recovery code, and moves the replay mark when a TOTP code verified.
+func (l *Local) proveFactor(ctx context.Context, actor *core.Actor, user *core.User,
+	enrolment *core.UserTOTP, code string,
+) error {
 	attempt, verifyErr := l.verifyCode(ctx, actor, user, enrolment, code)
 	if verifyErr != nil {
 		if core.IsTOTPLocked(verifyErr) {
@@ -363,8 +370,9 @@ func (l *Local) verifyWithRecoveryCode(ctx context.Context, actor *core.Actor, u
 	return nil
 }
 
-// RemoveTOTP drops the caller's own enrolment and every code beside it.
-func (l *Local) RemoveTOTP(ctx context.Context) error {
+// RemoveTOTP drops the caller's own enrolment and every code beside it. A
+// confirmed factor is removed only on its current code or a recovery code.
+func (l *Local) RemoveTOTP(ctx context.Context, code string) error {
 	actor, user, err := l.totpOwner(ctx)
 	if err != nil {
 		return err
@@ -398,7 +406,39 @@ func (l *Local) RemoveTOTP(ctx context.Context) error {
 					"an administrator can clear it, which asks for a new one at the next sign-in", surface)
 		}
 	}
+	if err := l.proveToRemove(ctx, actor, user, code); err != nil {
+		return err
+	}
 	return l.clearEnrolment(ctx, actor, user.ID, auditTOTPRemove, eventTOTPRemoved)
+}
+
+// proveToRemove asks for the factor before it is removed, so a session or a
+// token alone cannot strip it. An enrolment never confirmed protects nothing
+// yet and is dropped without a code.
+func (l *Local) proveToRemove(ctx context.Context, actor *core.Actor, user *core.User, code string) error {
+	var enrolment *core.UserTOTP
+	if err := l.read(ctx, actor, func(tx store.Tx) error {
+		var err error
+		enrolment, err = tx.GetUserTOTP(ctx, user.ID)
+		return err
+	}); err != nil {
+		if core.IsKind(err, core.KindNotFound) {
+			return nil
+		}
+		return err
+	}
+	if !enrolment.Confirmed() {
+		return nil
+	}
+	if strings.TrimSpace(code) == "" {
+		return core.Invalid("removing a second factor needs its current code or a recovery code").
+			WithDetail(core.DetailField, "code")
+	}
+	err := l.proveFactor(ctx, actor, user, enrolment, code)
+	if core.IsKind(err, core.KindUnauthenticated) {
+		return core.Invalid("incorrect code").WithDetail(core.DetailField, "code")
+	}
+	return err
 }
 
 // tenantRequires reports whether this tenant demands a factor on surface.

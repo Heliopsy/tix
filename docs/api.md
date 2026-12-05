@@ -534,7 +534,7 @@ also carries `recovery_codes`, once. There is no way to send a code with the pas
 | `POST /auth/totp` | start an enrolment; `201` with `secret` and `uri`, inert until confirmed |
 | `POST /auth/totp/confirm` | `{"code":"..."}` confirms it and returns `{"codes":[...]}`, the recovery codes, once |
 | `POST /auth/totp/recovery-codes` | replace the caller's recovery codes and return the new set once |
-| `DELETE /auth/totp` | remove the caller's own enrolment; `204` |
+| `DELETE /auth/totp` | `{"code":"..."}`, the current code or an unused recovery code, removes the caller's own enrolment; `204`. An unconfirmed enrolment needs no body |
 | `POST /auth/totp/verify` | `{"code":"..."}` proves the caller's existing factor and mints nothing; `204`. It is for a surface whose first factor is not a password, such as an SSH key |
 | `DELETE /users/{id}/totp` | clear another user's enrolment; needs `totp:admin`; `204` |
 

@@ -391,7 +391,8 @@ func TestRemovingTheFactorOverSSHIsJudgedOnTheSSHSurface(t *testing.T) {
 	l, p, client := enrolled(t, nil)
 	sshd.RequireFactor(t, l.st, p.TenantID, core.SurfaceSSH)
 	secret := sshd.EnrolFactor(t, l.svc, l.clk, p)
-	r := run(t, client, "user totp rm", nil, map[string]string{sshd.EnvCode: sshd.TOTPNow(t, l.clk, secret)})
+	r := run(t, client, "user totp rm", strings.NewReader("000000\n"),
+		map[string]string{sshd.EnvCode: sshd.TOTPNow(t, l.clk, secret)})
 	if r.code != core.ExitPrecondtion || !strings.Contains(r.err, "ssh") {
 		t.Fatalf("user totp rm over ssh: exit %d, err %q", r.code, r.err)
 	}

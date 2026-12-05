@@ -239,10 +239,14 @@ func (h *handler) regenerateRecoveryCodes(w http.ResponseWriter, r *http.Request
 			"They are not shown again.")
 }
 
-// removeTOTP drops the reader's own enrolment.
+// totpRemoveDialog is the confirm dialog that asks for a code before the
+// second factor is turned off.
+const totpRemoveDialog = "totp-remove"
+
+// removeTOTP drops the reader's own enrolment on its current code.
 func (h *handler) removeTOTP(w http.ResponseWriter, r *http.Request) error {
-	if err := h.svc.RemoveTOTP(r.Context()); err != nil {
-		return err
+	if err := h.svc.RemoveTOTP(r.Context(), r.PostFormValue("code")); err != nil {
+		return h.refuseIn(w, r, totpRemoveDialog, RouteSettings, err, h.showSettings)
 	}
 	redirect(w, r, RouteSettings+"#second-factor", "second factor removed")
 	return nil

@@ -109,9 +109,12 @@ func (c *Client) VerifySecondFactor(ctx context.Context, code string) error {
 	return callVoid(ctx, c, http.MethodPost, wire.RouteTOTPVerify, nil, body)
 }
 
-// RemoveTOTP drops the caller's own enrolment.
-func (c *Client) RemoveTOTP(ctx context.Context) error {
-	return callVoid(ctx, c, http.MethodDelete, wire.RouteTOTP, nil, nil)
+// RemoveTOTP drops the caller's own enrolment, proved by code.
+func (c *Client) RemoveTOTP(ctx context.Context, code string) error {
+	body := struct {
+		Code string `json:"code"`
+	}{Code: code}
+	return callVoid(ctx, c, http.MethodDelete, wire.RouteTOTP, nil, body)
 }
 
 // RegenerateRecoveryCodes replaces the caller's codes.

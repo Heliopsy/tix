@@ -2236,14 +2236,14 @@ var serviceScenarios = []svcScenario{
 			if _, err := tg.svc.BeginTOTPEnrolment(tg.ctx); err != nil {
 				return nil, err
 			}
-			if err := tg.svc.RemoveTOTP(tg.ctx); err != nil {
+			if err := tg.svc.RemoveTOTP(tg.ctx, ""); err != nil {
 				return nil, err
 			}
 			status, err := tg.svc.TOTPStatus(tg.ctx)
 			if err != nil {
 				return nil, err
 			}
-			again := tg.svc.RemoveTOTP(tg.ctx)
+			again := tg.svc.RemoveTOTP(tg.ctx, "")
 			return sig{
 				"enrolled":               status.Enrolled,
 				"pending":                status.Pending,

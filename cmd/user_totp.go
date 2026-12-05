@@ -112,9 +112,11 @@ func userTOTPRmCmd(g *globals) *cobra.Command {
 		Aliases: []string{"remove", "delete"},
 		Short:   "Remove your second factor",
 		Long: "Drop your own enrolment and every recovery code beside it.\n\n" +
+			"A confirmed factor is removed only on its current code or an unused recovery code, " +
+			"asked for on the terminal or read from standard input.\n\n" +
 			"Sign-in on a surface this tenant requires a factor on will take you through enrolment " +
 			"again rather than refuse you.\n\n" +
-			"Exit codes: 3 nothing is enrolled, 5 permission denied.",
+			"Exit codes: 2 no code or an incorrect one, 3 nothing is enrolled, 5 permission denied.",
 		Example: "  tix user totp rm",
 		Args:    noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -125,7 +127,17 @@ func userTOTPRmCmd(g *globals) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := conn.Service.RemoveTOTP(ctx); err != nil {
+			status, err := conn.Service.TOTPStatus(ctx)
+			if err != nil {
+				return err
+			}
+			code := ""
+			if status.Enrolled {
+				if code, err = g.ask(cmd, "code from the authenticator, or a recovery code: "); err != nil {
+					return err
+				}
+			}
+			if err := conn.Service.RemoveTOTP(ctx, code); err != nil {
 				return err
 			}
 			return g.render(cmd, outcome{Ref: "totp", Status: statusOK})
