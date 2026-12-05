@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/heliopsy/tix/internal/auth"
 	"github.com/heliopsy/tix/internal/core"
 	"github.com/heliopsy/tix/internal/store"
 )
@@ -76,7 +77,13 @@ func resolveTaskFilter(ctx context.Context, tx store.Tx, f *core.TaskFilter) err
 	if err := r.resolveStatuses(ctx, f); err != nil {
 		return err
 	}
-	return r.resolveParent(ctx, f)
+	if err := r.resolveParent(ctx, f); err != nil {
+		return err
+	}
+	if actor, ok := core.ActorFrom(ctx); ok && actor.ScopedToProject() && f.ParentIsNull {
+		f.RootWithin = []string{actor.ProjectID}
+	}
+	return nil
 }
 
 // bindMe replaces every "me" in an actor-shaped term with the caller, so
@@ -274,6 +281,11 @@ func (r *filterRefs) resolveParent(ctx context.Context, f *core.TaskFilter) erro
 	parent, err := taskByRef(ctx, r.tx, ref)
 	if err != nil {
 		return err
+	}
+	if actor, ok := core.ActorFrom(ctx); ok && actor.ScopedToProject() && actor.ProjectID != parent.ProjectID {
+		noteRefused(ctx, actor, auth.RefusedProjectDenied)
+		parsed, _ := core.ParseTaskRef(ref)
+		return core.NotFound("task %q", parsed.String())
 	}
 	f.ParentID = parent.ID
 	return nil

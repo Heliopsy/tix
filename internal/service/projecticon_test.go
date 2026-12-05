@@ -163,8 +163,8 @@ func TestProjectIconIsReadLikeTheProject(t *testing.T) {
 	if _, err := l.GetProjectIcon(scoped, "mine"); err != nil {
 		t.Fatalf("its own project's icon: %v", err)
 	}
-	if _, err := l.GetProjectIcon(scoped, "other"); !core.IsKind(err, core.KindForbidden) {
-		t.Fatalf("another project's icon = %v, want forbidden", err)
+	if _, err := l.GetProjectIcon(scoped, "other"); !core.IsKind(err, core.KindNotFound) {
+		t.Fatalf("another project's icon = %v, want not_found", err)
 	}
 	if _, err := l.GetProjectIcon(ctx, "absent"); !core.IsKind(err, core.KindNotFound) {
 		t.Fatalf("an absent project's icon = %v, want not found", err)

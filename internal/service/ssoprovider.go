@@ -108,6 +108,9 @@ func (l *Local) CreateSSOProvider(ctx context.Context, in core.CreateSSOProvider
 	if err := p.Validate(); err != nil {
 		return nil, err
 	}
+	if err := l.ssoRoleCeiling(ctx, actor, p); err != nil {
+		return nil, err
+	}
 	if err := l.requireSSOKey(); err != nil {
 		return nil, err
 	}
@@ -175,6 +178,9 @@ func (l *Local) UpdateSSOProvider(ctx context.Context, ref string, in core.Updat
 		applyIdPMetadata(&next, md, entity, ssoURL, certs)
 		next.Normalize()
 		if err := next.Validate(); err != nil {
+			return err
+		}
+		if err := l.ssoRoleCeiling(ctx, actor, next); err != nil {
 			return err
 		}
 		if next.Kind == core.SSOKindSAML {
@@ -401,4 +407,22 @@ func (l *Local) passwordSignInAllowed(ctx context.Context, scope core.TenantScop
 	}
 	return core.Forbidden("this tenant signs in through single sign-on only; use a Sign in with button on the "+
 		"sign-in screen, or tix login --sso").WithDetail("reason", ReasonPasswordLoginDisabled)
+}
+
+// ssoRoleCeiling refuses a provider whose default role, or any role its group
+// mapping grants, the caller does not hold every scope of. A provider that
+// creates accounts grants those roles to whoever its identity provider vouches
+// for, so configuring one is granting them.
+func (l *Local) ssoRoleCeiling(ctx context.Context, actor *core.Actor, p core.SSOProvider) error {
+	if err := l.roleCeiling(ctx, actor, p.DefaultRole); err != nil {
+		return core.OnField(err, "default_role")
+	}
+	mapped := make([]core.Role, 0, len(p.RoleMapping))
+	for _, r := range p.RoleMapping {
+		mapped = append(mapped, r)
+	}
+	if err := l.roleCeiling(ctx, actor, highestRole(mapped)); err != nil {
+		return core.OnField(err, "role_mapping")
+	}
+	return nil
 }

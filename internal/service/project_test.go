@@ -394,8 +394,8 @@ func TestProjectScopedTokenIsConfined(t *testing.T) {
 	if _, err := l.GetProject(scopedCtx, "mine"); err != nil {
 		t.Fatalf("GetProject on its own project: %v", err)
 	}
-	if _, err := l.GetProject(scopedCtx, "other"); !core.IsKind(err, core.KindForbidden) {
-		t.Errorf("GetProject outside the token's project = %v, want forbidden", err)
+	if _, err := l.GetProject(scopedCtx, "other"); !core.IsKind(err, core.KindNotFound) {
+		t.Errorf("GetProject outside the token's project = %v, want not_found", err)
 	}
 	list, _, err := l.ListProjects(scopedCtx, core.ProjectFilter{})
 	if err != nil {

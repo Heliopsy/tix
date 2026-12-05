@@ -84,6 +84,8 @@ var filterExempt = map[string]string{
 	"StarredBy": "the reading actor, which the service sets from the caller and a caller never " +
 		"names: a filter that could name another actor would list by somebody else's stars. " +
 		"It is json:\"-\" so it cannot survive the wire, which is the point.",
+	"RootWithin": "the reader's pin, which the service sets from the caller so a task under a parent " +
+		"it cannot see counts as a root. A caller never names it, and it is json:\"-\" like StarredBy.",
 	"OmitBody": "not a set of tasks but what each one carries, for the browser's overdue badge, " +
 		"which counts tasks and draws none. It is json:\"-\" like StarredBy: a remote " +
 		"listing always carries bodies.",

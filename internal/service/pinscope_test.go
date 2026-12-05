@@ -109,8 +109,8 @@ func TestAPinnedCallersStatsCoverItsProjectAlone(t *testing.T) {
 			t.Errorf("stats list another project's task: %+v", o)
 		}
 	}
-	if _, err := f.l.Stats(f.pinned, core.StatsInput{ProjectRef: "secret"}); !core.IsKind(err, core.KindForbidden) {
-		t.Errorf("stats for another project = %v, want forbidden", err)
+	if _, err := f.l.Stats(f.pinned, core.StatsInput{ProjectRef: "secret"}); !core.IsKind(err, core.KindNotFound) {
+		t.Errorf("stats for another project = %v, want not_found", err)
 	}
 }
 
@@ -180,8 +180,8 @@ func TestAPinnedCallerExportsOnlyItsOwnProject(t *testing.T) {
 	kinds := []core.ComponentKind{core.ComponentFieldDef, core.ComponentTag, core.ComponentProject}
 	var buf bytes.Buffer
 	err := f.l.ExportBundle(f.pinned, core.BundleExportInput{Kinds: kinds, ProjectRefs: []string{"secret"}}, &buf)
-	if !core.IsKind(err, core.KindForbidden) {
-		t.Fatalf("exporting another project = %v, want forbidden", err)
+	if !core.IsKind(err, core.KindNotFound) {
+		t.Fatalf("exporting another project = %v, want not_found", err)
 	}
 	buf.Reset()
 	if err := f.l.ExportBundle(f.pinned, core.BundleExportInput{Kinds: kinds}, &buf); err != nil {
@@ -208,23 +208,24 @@ func TestAPinnedCallerImportsOntoItsOwnProjectAlone(t *testing.T) {
 		name      string
 		component string
 		in        core.BundleImportInput
+		want      core.Kind
 	}{
 		{"replace another project", `{"kind":"project_template","project":{"key":"secret","name":"PWNED"}}`,
-			core.BundleImportInput{OnCollision: core.CollisionReplace}},
+			core.BundleImportInput{OnCollision: core.CollisionReplace}, core.KindForbidden},
 		{"create a project", `{"kind":"project_template","project":{"key":"escape","name":"Escape"}}`,
-			core.BundleImportInput{OnCollision: core.CollisionReplace}},
+			core.BundleImportInput{OnCollision: core.CollisionReplace}, core.KindForbidden},
 		{"rename its own into a new one", `{"kind":"project_template","project":{"key":"fin","name":"Copy"}}`,
-			core.BundleImportInput{OnCollision: core.CollisionRename}},
+			core.BundleImportInput{OnCollision: core.CollisionRename}, core.KindForbidden},
 		{"field onto another project", `{"kind":"field_def","field":{"key":"risk","type":"text","label":"PWNED"}}`,
-			core.BundleImportInput{OnCollision: core.CollisionReplace, ProjectRef: "secret"}},
+			core.BundleImportInput{OnCollision: core.CollisionReplace, ProjectRef: "secret"}, core.KindNotFound},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, preview := range []bool{true, false} {
 				in := tc.in
 				in.Preview = preview
-				if _, err := f.l.ImportBundle(f.pinned, doc(tc.component), in); !core.IsKind(err, core.KindForbidden) {
-					t.Errorf("preview=%v: %v, want forbidden", preview, err)
+				if _, err := f.l.ImportBundle(f.pinned, doc(tc.component), in); !core.IsKind(err, tc.want) {
+					t.Errorf("preview=%v: %v, want %s", preview, err, tc.want)
 				}
 			}
 		})

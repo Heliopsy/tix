@@ -84,7 +84,9 @@ The same controls are on the SCIM provisioning screen in the browser, `/admin/sc
 and endpoint, Turn SCIM on and off, Issue a new token, the group mappings, and the provider's recent changes.
 Over HTTP they are `GET /api/v1/scim`, `POST /api/v1/scim/enable`, `POST /api/v1/scim/disable`,
 `POST /api/v1/scim/token`, `PUT /api/v1/scim/groups` and `DELETE /api/v1/scim/groups/{group}`, each needing
-`tenant:admin`. See [api.md](api.md#routes).
+`tenant:admin`. See [api.md](api.md#routes). Minting the token, by `enable` or `token`, also needs the whole
+admin role, since the token can provision and deactivate anybody, and mapping a group needs every scope of the
+role it maps to, so a token holding `tenant:admin` without `*` cannot map a group to `admin`.
 
 ## Users
 

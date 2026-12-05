@@ -894,7 +894,7 @@ in the target workflow's initial state, or in the same-named state with `keep_st
 copied), and `link` records the original as `copied_from_id` on each copy. Stars, claims, history and artifacts
 never travel. The whole copy is one transaction: each new task writes a `task.copy` audit entry and emits
 `task.created` with `copied_from` in its payload. An unknown project is `404`, a required field the target
-lacks `400`, and copying out of the project a token is pinned to `403`.
+lacks `400`, and a project outside the one a token is pinned to reads as unknown, `404`.
 
 ### Moving a task
 

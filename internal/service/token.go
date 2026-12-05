@@ -147,6 +147,10 @@ func (l *Local) CreateToken(ctx context.Context, in core.CreateTokenInput) (*cor
 		if err := checkTokenName(ctx, m.tx, in.Name); err != nil {
 			return err
 		}
+		issuer, err := tokenIssuer(ctx, m.tx, actor, target.ID, "")
+		if err != nil {
+			return err
+		}
 
 		minted, err := auth.MintAPIToken(l.clock, actor.TenantID, in)
 		if err != nil {
@@ -154,6 +158,7 @@ func (l *Local) CreateToken(ctx context.Context, in core.CreateTokenInput) (*cor
 		}
 		withholdReplay(ctx)
 		tok := minted.Issued.APIToken
+		tok.IssuedBy = issuer
 		if err := m.tx.CreateToken(ctx, &tok, minted.Hash); err != nil {
 			return err
 		}
@@ -342,6 +347,10 @@ func (l *Local) RotateToken(ctx context.Context, ref string, in core.RotateToken
 		if err := checkTokenName(ctx, m.tx, cur.Name); err != nil {
 			return err
 		}
+		issuer, err := tokenIssuer(ctx, m.tx, actor, cur.ActorID, cur.IssuedBy)
+		if err != nil {
+			return err
+		}
 		minted, err := auth.MintAPIToken(l.clock, actor.TenantID, core.CreateTokenInput{
 			Name: cur.Name, ActorID: cur.ActorID, Scopes: cur.Scopes, ProjectID: cur.ProjectID,
 			ExpiresAt: rotatedExpiry(cur, m.now), RequireClaim: cur.RequireClaim,
@@ -351,6 +360,7 @@ func (l *Local) RotateToken(ctx context.Context, ref string, in core.RotateToken
 		}
 		withholdReplay(ctx)
 		tok := minted.Issued.APIToken
+		tok.IssuedBy = issuer
 		if err := m.tx.CreateToken(ctx, &tok, minted.Hash); err != nil {
 			return err
 		}

@@ -415,6 +415,20 @@ func TestTaskRoundTrip(t *testing.T) {
 		if len(roots) != 1 || roots[0].ID != task.ID {
 			t.Fatalf("roots = %+v", roots)
 		}
+		hiddenParent, err := tx.ListTasks(ctx, core.TaskFilter{ParentIsNull: true, RootWithin: []string{"elsewhere"}})
+		if err != nil {
+			return err
+		}
+		if len(hiddenParent) != 2 {
+			t.Fatalf("roots with the parent's project hidden = %d tasks, want 2", len(hiddenParent))
+		}
+		seenParent, err := tx.ListTasks(ctx, core.TaskFilter{ParentIsNull: true, RootWithin: []string{f.project.ID}})
+		if err != nil {
+			return err
+		}
+		if len(seenParent) != 1 || seenParent[0].ID != task.ID {
+			t.Fatalf("roots with the parent's project visible = %+v", seenParent)
+		}
 		kidsOnly, err := tx.ListTasks(ctx, core.TaskFilter{ParentID: task.ID})
 		if err != nil {
 			return err

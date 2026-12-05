@@ -484,7 +484,7 @@ func (t *tx) applyTaskFilter(b *sqlb.Builder, f core.TaskFilter) error {
 		b.Where("tasks.parent_id = ?", f.ParentID)
 	}
 	if f.ParentIsNull {
-		b.Where("tasks.parent_id IS NULL")
+		rootOnly(b, f.RootWithin)
 	}
 	switch f.Claimed {
 	case core.Yes:
@@ -812,4 +812,22 @@ func (t *tx) Children(ctx context.Context, parentID string) ([]core.Task, error)
 		return nil, err
 	}
 	return out, t.fillTaskRelations(ctx, out)
+}
+
+// rootOnly keeps the tasks with no parent, and, when within names the
+// projects whose tasks count as parents, the tasks whose parent lies outside
+// them: their reader cannot see that parent, so to them the task is a root.
+func rootOnly(b *sqlb.Builder, within []string) {
+	if len(within) == 0 {
+		b.Where("tasks.parent_id IS NULL")
+		return
+	}
+	marks := strings.TrimSuffix(strings.Repeat("?, ", len(within)), ", ")
+	args := make([]any, 0, len(within))
+	for _, p := range within {
+		args = append(args, p)
+	}
+	b.Where("(tasks.parent_id IS NULL OR NOT EXISTS (SELECT 1 FROM tasks parent"+
+		" WHERE parent.tenant_id = tasks.tenant_id AND parent.id = tasks.parent_id"+
+		" AND parent.project_id IN ("+marks+")))", args...)
 }

@@ -1071,8 +1071,8 @@ func TestClaimIsRefusedOutsideTheActorsProject(t *testing.T) {
 	if _, err := f.local.ClaimTask(ctx, ref(task), core.ClaimInput{}); !core.IsKind(err, core.KindNotFound) {
 		t.Errorf("claim outside the actor's project = %v, want not_found", err)
 	}
-	if _, err := f.local.ClaimNext(ctx, core.ClaimNextInput{ProjectRefs: []string{f.project.Key}}); !core.IsKind(err, core.KindForbidden) {
-		t.Errorf("claim next outside the actor's project = %v, want forbidden", err)
+	if _, err := f.local.ClaimNext(ctx, core.ClaimNextInput{ProjectRefs: []string{f.project.Key}}); !core.IsKind(err, core.KindNotFound) {
+		t.Errorf("claim next outside the actor's project = %v, want not_found", err)
 	}
 	if _, err := f.local.ClaimNext(ctx, core.ClaimNextInput{}); !core.IsKind(err, core.KindNotFound) {
 		t.Errorf("unfiltered claim next = %v, want it confined to the actor's own project", err)

@@ -14552,6 +14552,11 @@ components:
           description: ID is the token's identifier, used to list and revoke it. It
             is not the secret.
           type: string
+        issued_by:
+          description: IssuedBy is the person who minted the token for another actor,
+            whose standing and current role bound what the token may do. Absent on
+            a person's own token and on one the shell holding the database minted.
+          type: string
         last_used_at:
           description: LastUsedAt is when the token last authenticated a request,
             RFC 3339. Absent if never used.
@@ -17460,6 +17465,11 @@ components:
         id:
           description: ID is the token's identifier, used to list and revoke it. It
             is not the secret.
+          type: string
+        issued_by:
+          description: IssuedBy is the person who minted the token for another actor,
+            whose standing and current role bound what the token may do. Absent on
+            a person's own token and on one the shell holding the database minted.
           type: string
         last_used_at:
           description: LastUsedAt is when the token last authenticated a request,
