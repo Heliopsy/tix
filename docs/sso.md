@@ -71,6 +71,11 @@ PKCE is used either way. A GitHub provider always needs one. A SAML provider has
 The same operations are `/api/v1/sso/providers` in the [HTTP API](api.md) and the Single sign-on screen in the
 browser.
 
+A provider hands out its default role and the roles its groups map to, so adding or editing one needs every
+scope of the highest of them. A token holding `sso:admin` without `*` can run a provider that creates members
+and viewers, and is refused (exit 5, field `default_role` or `role_mapping`) one that would create or promote
+an admin. The default role is `member` unless set.
+
 ### The single sign-on screen
 
 Under **Manage**, **Single sign-on** lists the tenant's providers with what each does, names the redirect URL to

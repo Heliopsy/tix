@@ -148,8 +148,9 @@ func StandingWithdrawn(ctx context.Context, tx store.Tx, actorID string) (bool, 
 // stop working. Besides StandingWithdrawn, a person's token needs the person
 // to be a member of the tenant still, and its scopes are narrowed to what the
 // membership's role grants today, so removing or demoting somebody reaches the
-// tokens they minted before. A token acting as an agent holds what it was
-// minted with.
+// tokens they minted before. A token minted for another actor, an agent's
+// above all, is held the same way to the person who issued it. A token with no
+// issuer acting as an agent holds what it was minted with.
 func TokenStanding(ctx context.Context, tx store.Tx, tok *core.APIToken) (*core.APIToken, error) {
 	withdrawn, err := StandingWithdrawn(ctx, tx, tok.ActorID)
 	if err != nil || withdrawn {
@@ -159,19 +160,83 @@ func TokenStanding(ctx context.Context, tx store.Tx, tok *core.APIToken) (*core.
 	if err != nil {
 		return nil, err
 	}
-	if a.UserID == "" {
-		return tok, nil
+	out := *tok
+	if a.UserID != "" {
+		role, err := memberRole(ctx, tx, a.ID)
+		if err != nil || role == "" {
+			return nil, err
+		}
+		out.Scopes = authz.New().TokenScopes(out.Scopes, role)
 	}
-	mem, err := tx.GetMember(ctx, a.ID)
-	if core.IsKind(err, core.KindNotFound) {
-		return nil, nil
+	if tok.IssuedBy == "" || tok.IssuedBy == tok.ActorID {
+		return &out, nil
 	}
-	if err != nil {
+	if withdrawn, err := StandingWithdrawn(ctx, tx, tok.IssuedBy); err != nil || withdrawn {
 		return nil, err
 	}
-	out := *tok
-	out.Scopes = authz.New().TokenScopes(tok.Scopes, mem.Role)
+	role, err := memberRole(ctx, tx, tok.IssuedBy)
+	if err != nil || role == "" {
+		return nil, err
+	}
+	out.Scopes = authz.New().IssuedScopes(out.Scopes, role)
 	return &out, nil
+}
+
+// memberRole is an actor's role in the tenant, empty when it is not a member.
+func memberRole(ctx context.Context, tx store.Tx, actorID string) (core.Role, error) {
+	mem, err := tx.GetMember(ctx, actorID)
+	if core.IsKind(err, core.KindNotFound) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return mem.Role, nil
+}
+
+// tokenIssuer is the person a token minted now for target answers to: the
+// caller when it is a member person minting for somebody else, the issuer of
+// the caller's own token when an agent mints, and otherwise inherited, which
+// is empty on a fresh token. The shell holding the database and a global
+// admin standing in a tenant are not members, so they issue nothing.
+func tokenIssuer(ctx context.Context, tx store.Tx, caller *core.Actor, target, inherited string) (string, error) {
+	if core.DirectStoreFrom(ctx) || globalStanding(ctx) || caller.ID == target {
+		return inherited, nil
+	}
+	a, err := tx.GetActor(ctx, caller.ID)
+	if core.IsKind(err, core.KindNotFound) {
+		return inherited, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if a.UserID == "" {
+		return agentIssuer(ctx, tx, caller, inherited)
+	}
+	role, err := memberRole(ctx, tx, a.ID)
+	if err != nil || role == "" {
+		return inherited, err
+	}
+	return a.ID, nil
+}
+
+// agentIssuer carries the issuer of the token an agent authenticated with on
+// to a token it mints, so a chain of agents still answers to one person.
+func agentIssuer(ctx context.Context, tx store.Tx, caller *core.Actor, inherited string) (string, error) {
+	if caller.TokenID == "" {
+		return inherited, nil
+	}
+	own, err := tx.GetToken(ctx, caller.TokenID)
+	if core.IsKind(err, core.KindNotFound) {
+		return inherited, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if own.IssuedBy != "" {
+		return own.IssuedBy, nil
+	}
+	return inherited, nil
 }
 
 // describeAccount fills in what WhoAmI tells a caller about themselves. Every
