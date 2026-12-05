@@ -123,6 +123,13 @@ app, however many tenants you belong to.
 Enrolling again while a factor is confirmed is refused (exit 4); remove it first with `tix user totp rm`. A
 new enrolment over a confirmed one would leave the account unchallenged until the new one was confirmed.
 
+Removing a confirmed factor asks for its current code or an unused recovery code, on every surface: `tix user
+totp rm` prompts for it, the browser and the terminal interface ask in the confirmation, and the API takes
+`{"code":"..."}` as the body of `DELETE /auth/totp`. A signed-in session or a token on its own is not enough,
+so somebody holding a stolen session cannot strip the factor. An enrolment that was begun and never
+confirmed is dropped without a code. Somebody who has lost both the authenticator and the recovery codes
+asks an administrator to clear it.
+
 Through an API token, enrolling, confirming, proving a code, replacing the recovery codes and removing the
 factor need a token carrying `account:read`. That scope is minted only for its owner's own actor, as
 `tix login --tenant` does, so a narrow automation token, or one an administrator minted for somebody, is

@@ -230,7 +230,7 @@ func TestMethodsIssueExpectedRequest(t *testing.T) {
 			_, err := c.ConfirmTOTPEnrolment(ctx, "123456")
 			return err
 		}, http.MethodPost, wire.RouteTOTPConfirm},
-		{"remove totp", func(c *Client) error { return c.RemoveTOTP(ctx) }, http.MethodDelete, wire.RouteTOTP},
+		{"remove totp", func(c *Client) error { return c.RemoveTOTP(ctx, "123456") }, http.MethodDelete, wire.RouteTOTP},
 		{"regenerate recovery codes", func(c *Client) error {
 			_, err := c.RegenerateRecoveryCodes(ctx)
 			return err

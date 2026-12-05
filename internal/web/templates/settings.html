@@ -551,14 +551,13 @@
     </form>
 
     {{if .Data.TOTP.Removable}}
-    <form class="setrow" method="post" action="/settings/totp/remove" hx-boost="false">
-      {{template "csrf" .CSRF}}
+    <div class="setrow">
       <div class="setrow-text">
         <div class="setname-line"><span class="setname">{{t "Turn off the second factor"}}</span>{{template "field-info" "Drops the enrolment and every recovery code with it. Your password alone signs you in afterwards."}}</div>
         <span class="sethelp" id="totp-remove-help">{{t "Your password alone signs you in afterwards."}}</span>
       </div>
-      <div class="setrow-ctl"><button class="danger" type="submit" aria-describedby="totp-remove-help">{{t "Turn off"}}</button></div>
-    </form>
+      <div class="setrow-ctl">{{template "dlg-open" (opener "totp-remove" (t "Turn off") "" "danger" .Here)}}</div>
+    </div>
     {{else}}
     <div class="setrow">
       <div class="setrow-text">
@@ -594,6 +593,22 @@
   {{end}}
   </div>
 </section>
+{{if and .Data.TOTP.Available .Data.TOTP.Status.Enrolled .Data.TOTP.Removable}}
+{{$td := .Dialog.For "totp-remove"}}
+{{$sh := shell "totp-remove" (t "Turn off the second factor") "confirm" .Dialog .Here}}
+{{template "dlg-start" $sh}}
+<form method="post" action="/settings/totp/remove" hx-boost="false">
+  {{template "csrf" .CSRF}}
+  {{with $td.Errors.On ""}}{{template "field-error" .}}{{end}}
+  <p>{{t "Drops the enrolment and every recovery code with it. Your password alone signs you in afterwards."}}</p>
+  <div class="field-label"><label for="totp-remove-code">{{t "Code"}}</label>{{template "required-mark"}}</div>
+  <input id="totp-remove-code" name="code" inputmode="text" autocomplete="one-time-code" required aria-describedby="totp-remove-code-help"{{$td.Errors.Attrs "code"}}>
+  <span class="sethelp" id="totp-remove-code-help">{{t "Six digits from your authenticator app, or one of your recovery codes if you cannot reach it."}}</span>
+  {{with $td.Errors.On "code"}}{{template "field-error" .}}{{end}}
+  <div class="actiondlg-foot">{{template "dlg-cancel" $sh.Back}}<button class="danger" type="submit">{{t "Turn off"}}</button></div>
+</form>
+{{template "dlg-end"}}
+{{end}}
 
 {{/* The reader's own sign-ins in this tenant. Each live one carries a red
      Revoke that only opens its dialog; the dialog holds the form. Ending the

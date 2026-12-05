@@ -94,8 +94,10 @@ type Confirm struct {
 	ref       core.TaskRef
 	label     string
 	commentID string
-	hard      bool
-	cascade   bool
+	// code is the second factor code a removal of the factor is proved by.
+	code    string
+	hard    bool
+	cascade bool
 	// projectRef and fieldKey address the subjects that are not a task: the
 	// project a removal acts on, and the custom field a deletion names.
 	projectRef string

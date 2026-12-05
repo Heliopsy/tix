@@ -1402,7 +1402,7 @@ paths:
   /api/v1/auth/totp:
     delete:
       description: |-
-        RemoveTOTP drops the caller's own enrolment and every code beside it.
+        RemoveTOTP drops the caller's own enrolment and every code beside it. A confirmed factor is removed only on its current code or an unused recovery code; an enrolment never confirmed needs none.
 
         Command line: `tix user totp rm`.
 
@@ -1420,6 +1420,12 @@ paths:
             minLength: 1
             pattern: ^[ -~]+$
             type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TOTPRemoveRequest'
+        required: false
       responses:
         "204":
           description: No Content
@@ -19522,6 +19528,16 @@ components:
           type:
             - array
             - "null"
+      type: object
+    TOTPRemoveRequest:
+      description: 'TOTPRemoveRequest proves the second factor that DELETE /auth/totp
+        removes. The body is optional: an enrolment never confirmed is dropped without
+        one.'
+      properties:
+        code:
+          description: Code is the current code from the authenticator, or an unused
+            recovery code. Required when the factor is confirmed.
+          type: string
       type: object
     TOTPReport:
       description: TOTPReport is what diagnostics say about the second factor. It

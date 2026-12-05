@@ -456,7 +456,19 @@ func TestRecoveryCodesAreReplacedAndTheFactorRemoved(t *testing.T) {
 		}
 	}
 
-	resp := b.post("/settings/totp/remove", url.Values{})
+	refused := b.post("/settings/totp/remove", url.Values{"code": {"000000"}})
+	refusedPage := body(t, refused)
+	if refused.StatusCode != http.StatusBadRequest {
+		t.Fatalf("a wrong code answered %d, want the refusal", refused.StatusCode)
+	}
+	if !strings.Contains(totpForm(t, refusedPage, "/settings/totp/remove"), "incorrect code") {
+		t.Errorf("the refusal is not drawn in the removal dialog:\n%s", refusedPage)
+	}
+	if strings.Contains(b.page("/settings"), "This account has <strong>no</strong> second factor") {
+		t.Fatal("a wrong code removed the factor")
+	}
+
+	resp := b.post("/settings/totp/remove", url.Values{"code": {replaced[0]}})
 	_ = resp.Body.Close()
 	wantStatus(t, resp, http.StatusSeeOther)
 	wantSettingsReturn(t, resp, "second-factor")

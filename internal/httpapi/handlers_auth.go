@@ -44,6 +44,18 @@ type TOTPCodeRequest struct {
 	Code string `json:"code"`
 }
 
+// TOTPRemoveRequest proves the second factor that DELETE /auth/totp removes.
+// The body is optional: an enrolment never confirmed is dropped without one.
+type TOTPRemoveRequest struct {
+	// Code is the current code from the authenticator, or an unused recovery
+	// code. Required when the factor is confirmed.
+	Code string `json:"code,omitempty"`
+}
+
+// ForceRequestBody marks the type for the OpenAPI generator, which otherwise
+// describes no body on a DELETE.
+func (TOTPRemoveRequest) ForceRequestBody() {}
+
 // AddMemberRequest grants an actor a role in the resolved tenant.
 type AddMemberRequest struct {
 	// ActorID is the actor to grant the role to.
@@ -266,9 +278,13 @@ func (rt *Router) handleVerifySecondFactor(w http.ResponseWriter, r *http.Reques
 	writeNoContent(w)
 }
 
-// handleRemoveTOTP drops the caller's own enrolment.
+// handleRemoveTOTP drops the caller's own enrolment on its current code.
 func (rt *Router) handleRemoveTOTP(w http.ResponseWriter, r *http.Request) {
-	if err := rt.cfg.Service.RemoveTOTP(r.Context()); err != nil {
+	var in TOTPRemoveRequest
+	if !readOptionalJSON(w, r, &in) {
+		return
+	}
+	if err := rt.cfg.Service.RemoveTOTP(r.Context(), in.Code); err != nil {
 		WriteError(w, err)
 		return
 	}

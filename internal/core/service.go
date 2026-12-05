@@ -539,7 +539,9 @@ type AuthService interface {
 	// A recovery code is accepted here as it is on the sign-in path.
 	VerifySecondFactor(ctx context.Context, code string) error
 	// RemoveTOTP drops the caller's own enrolment and every code beside it.
-	RemoveTOTP(ctx context.Context) error
+	// A confirmed factor is removed only on its current code or an unused
+	// recovery code; an enrolment never confirmed needs none.
+	RemoveTOTP(ctx context.Context, code string) error
 	// RegenerateRecoveryCodes replaces the caller's codes, spent or not, and
 	// returns the new set once.
 	RegenerateRecoveryCodes(ctx context.Context) (*TOTPRecoveryCodes, error)
