@@ -2,7 +2,7 @@
 
 ## Why
 
-#410 held a person's token to that person's current role, but a token an admin minted for an agent kept
+PR #410 held a person's token to that person's current role, but a token an admin minted for an agent kept
 the scopes it was minted with. Removing or demoting the admin left every agent token they handed out at
 full strength. Separately, a delegate holding `sso:admin` or `tenant:admin` without `*` could configure a
 provider that creates or promotes admins, map a SCIM group to admin, or mint the SCIM token, all of which
