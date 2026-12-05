@@ -563,7 +563,9 @@ A token acting as a person never holds more than that person's role grants now. 
 stores, is an admin's while its person is an admin and a member's once they are made a member; it stops
 working when they leave the tenant. A token acting as an agent actor keeps the scopes it was minted with.
 
-`--project` on a token pins it to one project, and it cannot create new ones. A project-scoped credential
+`--project` on a token pins it to one project, and it cannot create new ones. Another project, and every task
+in one, answers to it as not found, the same as a reference that names nothing, in a filter too. A task whose
+parent sits in another project reads as having no parent, so `is:root` lists it. A project-scoped credential
 subscribing to the event stream has its subscription narrowed to that project, and naming a different project
 is refused.
 
