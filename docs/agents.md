@@ -561,7 +561,10 @@ carries. Human roles map to scope sets: `viewer` gets the read scopes plus `even
 
 A token acting as a person never holds more than that person's role grants now. A `*` token, which `tix login`
 stores, is an admin's while its person is an admin and a member's once they are made a member; it stops
-working when they leave the tenant. A token acting as an agent actor keeps the scopes it was minted with.
+working when they leave the tenant. A token a person mints for an agent actor answers to that person the
+same way: it holds no more than the person's role grants now, and stops working when they leave the tenant.
+Rotating it as another admin makes that admin its issuer. A token minted by the shell holding the database
+keeps the scopes it was minted with. The token listing shows the issuer as `issued_by`.
 
 `--project` on a token pins it to one project, and it cannot create new ones. Another project, and every task
 in one, answers to it as not found, the same as a reference that names nothing, in a filter too. A task whose

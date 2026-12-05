@@ -253,3 +253,15 @@ func (p Policy) TokenScopes(granted []core.Scope, role core.Role) []core.Scope {
 	}
 	return out
 }
+
+// IssuedScopes narrows a token minted for another actor to what its issuer's
+// role grants now. It is TokenScopes, except that the provisioning scope, held
+// only when named, also needs an issuer who is still a tenant admin.
+func (p Policy) IssuedScopes(granted []core.Scope, issuerRole core.Role) []core.Scope {
+	issuer := &core.Actor{Role: issuerRole}
+	out := p.TokenScopes(granted, issuerRole)
+	if issuer.HasScope(core.ScopeTenantAdmin) {
+		return out
+	}
+	return slices.DeleteFunc(out, func(s core.Scope) bool { return s == core.ScopeSCIMProvision })
+}

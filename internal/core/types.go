@@ -270,6 +270,10 @@ type APIToken struct {
 	// authenticates again. A time still to come is a rotated token's grace
 	// window: it works until then.
 	RevokedAt *time.Time `json:"revoked_at,omitempty" yaml:"revoked_at,omitempty"`
+	// IssuedBy is the person who minted the token for another actor, whose
+	// standing and current role bound what the token may do. Absent on a
+	// person's own token and on one the shell holding the database minted.
+	IssuedBy string `json:"issued_by,omitempty" yaml:"issued_by,omitempty"`
 }
 
 // Active reports whether the token may still authenticate at time now.

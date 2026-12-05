@@ -115,8 +115,15 @@ func scimAgent(ctx context.Context, m *mutation, c *store.SCIMConfig) (*core.Act
 	return a, nil
 }
 
-// mintSCIMToken mints a provisioning token for the agent and records it.
+// mintSCIMToken mints a provisioning token for the agent and records it. The
+// token provisions people into any mapped role and deactivates anybody, so
+// only a caller holding the whole admin role mints it. It names no issuer: it
+// belongs to the tenant and outlives the admin who set it up, who is often
+// among the people it later deprovisions.
 func (l *Local) mintSCIMToken(ctx context.Context, m *mutation, agent *core.Actor) (string, error) {
+	if err := l.roleCeiling(ctx, m.actor, core.RoleAdmin); err != nil {
+		return "", err
+	}
 	withholdReplay(ctx)
 	if err := checkTokenName(ctx, m.tx, core.SCIMTokenName); err != nil {
 		return "", err
@@ -255,6 +262,9 @@ func (l *Local) MapSCIMGroup(ctx context.Context, in core.SCIMGroupRoleInput) (*
 	}
 	if err := in.Validate(); err != nil {
 		return nil, err
+	}
+	if err := l.roleCeiling(ctx, actor, in.Role); err != nil {
+		return nil, core.OnField(err, "role")
 	}
 	out := &core.SCIMGroupRole{Group: strings.TrimSpace(in.Group), Role: in.Role}
 	err = l.write(ctx, actor, func(m *mutation) error {

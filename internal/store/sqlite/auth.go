@@ -470,7 +470,7 @@ func (t *tx) DeleteExpiredSessions(ctx context.Context, now time.Time) (int64, e
 
 var tokenColumns = []string{
 	"id", "tenant_id", "actor_id", "name", "scopes", "project_id",
-	"created_at", "expires_at", "last_used_at", "revoked_at", "require_claim",
+	"created_at", "expires_at", "last_used_at", "revoked_at", "require_claim", "issued_by",
 }
 
 func scanToken(s scanner) (core.APIToken, error) {
@@ -483,13 +483,15 @@ func scanToken(s scanner) (core.APIToken, error) {
 		lastUsed sql.NullString
 		revoked  sql.NullString
 		claim    int64
+		issuer   sql.NullString
 	)
 	if err := s.Scan(&tk.ID, &tk.TenantID, &tk.ActorID, &tk.Name, &scopes, &project,
-		&created, &expires, &lastUsed, &revoked, &claim); err != nil {
+		&created, &expires, &lastUsed, &revoked, &claim, &issuer); err != nil {
 		return core.APIToken{}, mapErr(err, "scanning api token")
 	}
 	tk.RequireClaim = claim != 0
 	tk.ProjectID = sqlb.Text(project)
+	tk.IssuedBy = sqlb.Text(issuer)
 	if err := sqlb.ParseJSON(scopes, &tk.Scopes); err != nil {
 		return core.APIToken{}, core.Internal("decoding scopes of token %q", tk.ID).Wrap(err)
 	}
@@ -533,7 +535,8 @@ func (t *tx) CreateToken(ctx context.Context, tk *core.APIToken, tokenHash strin
 		Set("expires_at", sqlb.NullTimeText(tk.ExpiresAt)).
 		Set("last_used_at", sqlb.NullTimeText(tk.LastUsedAt)).
 		Set("revoked_at", sqlb.NullTimeText(tk.RevokedAt)).
-		Set("require_claim", sqlb.BoolInt(tk.RequireClaim))
+		Set("require_claim", sqlb.BoolInt(tk.RequireClaim)).
+		Set("issued_by", sqlb.NullText(tk.IssuedBy))
 	_, err = t.execInsert(ctx, ins, "creating api token %q", tk.Name)
 	return err
 }
