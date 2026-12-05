@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.71.6](https://github.com/Heliopsy/tix/compare/v0.71.5...v0.71.6) (2026-12-05)
+
+
+### Bug Fixes
+
+* answer a pinned token about another project as if it did not exist ([806c6f6](https://github.com/Heliopsy/tix/commit/806c6f6f7346f3c404cf2e52af855d427faf9cfa))
+* **auth:** ask for the current code or a recovery code to remove a second factor ([ab24d86](https://github.com/Heliopsy/tix/commit/ab24d86bfe96846678c9dd0cbd0efcbdfae41a7b))
+* hold agent tokens to their issuer and cap SSO and SCIM roles ([3795c9b](https://github.com/Heliopsy/tix/commit/3795c9b1f040ec495bf996397972f782a766e072))
+* keep the refusal log for projects a pin hides ([3645131](https://github.com/Heliopsy/tix/commit/3645131660d0dec3950a63776a1b9f787cdc2897))
+* **tui:** draw text from the data with its control characters escaped ([3ca4630](https://github.com/Heliopsy/tix/commit/3ca46302fc63271d21359501a6704595683da8b3))
+* **tui:** offer comment edit and delete only where the service allows them ([082eae9](https://github.com/Heliopsy/tix/commit/082eae9c133b548cf44ce6e85ec05f08295c8c23))
+
 ## [0.71.5](https://github.com/Heliopsy/tix/compare/v0.71.4...v0.71.5) (2026-12-04)
 
 
