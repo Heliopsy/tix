@@ -6,6 +6,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/heliopsy/tix/internal/auth"
 	"github.com/heliopsy/tix/internal/authz"
 	"github.com/heliopsy/tix/internal/core"
 	"github.com/heliopsy/tix/internal/store"
@@ -38,9 +39,10 @@ func lookupProject(ctx context.Context, tx store.Tx, ref string) (*core.Project,
 
 // pinnedSees answers a project outside the caller's pin as the store answers
 // a reference that names no project, so a pinned token learns nothing about
-// the projects beyond its own.
+// the projects beyond its own. The request log still records the refusal.
 func pinnedSees(ctx context.Context, p *core.Project, ref string) (*core.Project, error) {
 	if actor, ok := core.ActorFrom(ctx); ok && actor.ScopedToProject() && actor.ProjectID != p.ID {
+		noteRefused(ctx, actor, auth.RefusedProjectDenied)
 		return nil, core.NotFound("project %q", strings.ToLower(ref))
 	}
 	return p, nil

@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/heliopsy/tix/internal/auth"
 	"github.com/heliopsy/tix/internal/core"
 	"github.com/heliopsy/tix/internal/store"
 )
@@ -282,6 +283,7 @@ func (r *filterRefs) resolveParent(ctx context.Context, f *core.TaskFilter) erro
 		return err
 	}
 	if actor, ok := core.ActorFrom(ctx); ok && actor.ScopedToProject() && actor.ProjectID != parent.ProjectID {
+		noteRefused(ctx, actor, auth.RefusedProjectDenied)
 		parsed, _ := core.ParseTaskRef(ref)
 		return core.NotFound("task %q", parsed.String())
 	}
