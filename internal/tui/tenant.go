@@ -431,7 +431,7 @@ func (m Model) onTenant(msg tenantMsg) (Model, tea.Cmd) {
 	notice := TenantSwitchNotice(msg.key, len(m.leases))
 	closeConn(m.ownConn)
 	m.ownConn = msg.conn
-	m.svc, m.ctx, m.actor, m.tenantKey = msg.conn.Service, msg.conn.Context, msg.actor, msg.key
+	m.svc, m.ctx, m.actor, m.tenantKey = displaySafe(msg.conn.Service), msg.conn.Context, msg.actor, msg.key
 	m.gen++
 	m.projects, m.projectSel, m.projectOff = nil, 0, 0
 	m.project, m.workflow, m.tasks, m.columns = core.Project{}, nil, nil, nil
