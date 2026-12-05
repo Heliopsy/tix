@@ -293,7 +293,7 @@ func TestImportNeedsTheImportScopeAndStaysInAPinnedProject(t *testing.T) {
 		t.Errorf("a token pinned to ops could not import into ops: %v", err)
 	}
 	_, err = f.l.ImportTasks(pctx, strings.NewReader("Title\nx\n"), core.TaskImportInput{ProjectRef: "infra"})
-	if !core.IsKind(err, core.KindForbidden) {
+	if !core.IsKind(err, core.KindNotFound) {
 		t.Errorf("a token pinned to ops imported into infra: %v", err)
 	}
 }

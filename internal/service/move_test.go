@@ -134,7 +134,7 @@ func TestMoveRefusals(t *testing.T) {
 		{"an unknown project", ctx, "nope", core.KindNotFound},
 		{"an archived project", ctx, "old", core.KindPrecondition},
 		{"read only", taskContext(viewer), "ops", core.KindForbidden},
-		{"confined to its project", taskContext(confined), "ops", core.KindForbidden},
+		{"confined to its project", taskContext(confined), "ops", core.KindNotFound},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

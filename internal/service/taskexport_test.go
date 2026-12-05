@@ -248,7 +248,7 @@ func TestExportTasksNeedsTheExportScopeAndStaysInAPinnedProject(t *testing.T) {
 		t.Errorf("a token pinned to infra could not export infra: %v", err)
 	}
 	err = l.ExportTasks(pctx, core.TaskExportInput{ProjectRef: seed2.Key}, &bytes.Buffer{})
-	if !core.IsKind(err, core.KindForbidden) {
+	if !core.IsKind(err, core.KindNotFound) {
 		t.Errorf("a token pinned to infra exported ops: %v", err)
 	}
 }

@@ -385,11 +385,15 @@ func TestMovingNeedsTaskWriteOnTheTarget(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := core.WithActor(context.Background(), tc.actor)
 			in := core.DeleteProjectInput{MoveTasksTo: "ops"}
-			if _, err := f.l.DeleteProject(ctx, "old", in); !core.IsKind(err, core.KindForbidden) {
-				t.Errorf("DeleteProject = %v, want forbidden", err)
+			want := core.KindForbidden
+			if tc.actor.ScopedToProject() {
+				want = core.KindNotFound
 			}
-			if _, err := f.l.PlanProjectDeletion(ctx, "old", in); !core.IsKind(err, core.KindForbidden) {
-				t.Errorf("PlanProjectDeletion = %v, want forbidden", err)
+			if _, err := f.l.DeleteProject(ctx, "old", in); !core.IsKind(err, want) {
+				t.Errorf("DeleteProject = %v, want %s", err, want)
+			}
+			if _, err := f.l.PlanProjectDeletion(ctx, "old", in); !core.IsKind(err, want) {
+				t.Errorf("PlanProjectDeletion = %v, want %s", err, want)
 			}
 		})
 	}

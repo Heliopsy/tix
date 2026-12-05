@@ -7,6 +7,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/heliopsy/tix/internal/auth"
 	"github.com/heliopsy/tix/internal/core"
 )
 
@@ -90,6 +91,16 @@ func TestAPinnedTokenIsToldAnotherProjectIsNotFound(t *testing.T) {
 			wantUnseen(t, "missing", call("nosuch"))
 			wantUnseen(t, "hidden", call("secret"))
 		})
+	}
+	for what, call := range map[string]func(context.Context){
+		"project": func(ctx context.Context) { _, _ = l.GetProject(ctx, "secret") },
+		"parent filter": func(ctx context.Context) {
+			_, _ = l.ListTasks(ctx, core.TaskFilter{ParentID: f.hidden.Ref})
+		},
+	} {
+		if got := noted(pin, call); got.Reason != auth.RefusedProjectDenied {
+			t.Errorf("a hidden %s noted %q, want %q", what, got.Reason, auth.RefusedProjectDenied)
+		}
 	}
 	if _, err := l.GetProject(f.admin, "secret"); err != nil {
 		t.Fatalf("an unpinned caller reading secret: %v", err)

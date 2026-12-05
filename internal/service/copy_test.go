@@ -300,17 +300,24 @@ func TestCopyAuthority(t *testing.T) {
 		actor *core.Actor
 		in    core.CopyTaskInput
 		ok    bool
+		// unseen is a refusal answered as not found, for a project the
+		// caller's pin hides.
+		unseen bool
 	}{
-		{"confined within its project", confined, core.CopyTaskInput{}, true},
-		{"confined into another project", confined, core.CopyTaskInput{ProjectRef: "ops"}, false},
-		{"read only", viewer, core.CopyTaskInput{}, false},
-		{"write without comment", noComment, core.CopyTaskInput{}, true},
-		{"comments need comment write", noComment, core.CopyTaskInput{WithComments: true}, false},
+		{"confined within its project", confined, core.CopyTaskInput{}, true, false},
+		{"confined into another project", confined, core.CopyTaskInput{ProjectRef: "ops"}, false, true},
+		{"read only", viewer, core.CopyTaskInput{}, false, false},
+		{"write without comment", noComment, core.CopyTaskInput{}, true, false},
+		{"comments need comment write", noComment, core.CopyTaskInput{WithComments: true}, false, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := l.CopyTask(taskContext(tc.actor), core.TaskRef{ID: src.ID}, tc.in)
-			if tc.ok && err != nil || !tc.ok && !core.IsKind(err, core.KindForbidden) {
+			refusal := core.KindForbidden
+			if tc.unseen {
+				refusal = core.KindNotFound
+			}
+			if tc.ok && err != nil || !tc.ok && !core.IsKind(err, refusal) {
 				t.Fatalf("err = %v, want ok=%v", err, tc.ok)
 			}
 		})
