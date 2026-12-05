@@ -1196,13 +1196,15 @@ func (m Model) statusBar() string {
 	}
 	switch {
 	case m.activityFilterErr != "":
-		segments = append(segments, m.theme.Error.Render("activity filter error: "+m.activityFilterErr))
+		segments = append(segments, m.theme.Error.Render("activity filter error: "+output.Sanitize(m.activityFilterErr)))
 	case m.filterErr != "":
-		segments = append(segments, m.theme.Error.Render("filter error: "+m.filterErr))
+		segments = append(segments, m.theme.Error.Render("filter error: "+output.Sanitize(m.filterErr)))
 	case m.err != "":
-		segments = append(segments, m.theme.Error.Render("✗ "+m.err))
+		// An error can quote text somebody else wrote, and errors are the one
+		// answer the display service passes on as it came.
+		segments = append(segments, m.theme.Error.Render("✗ "+output.Sanitize(m.err)))
 	case m.status != "":
-		segments = append(segments, m.theme.Status.Render("✓ "+m.status))
+		segments = append(segments, m.theme.Status.Render("✓ "+output.Sanitize(m.status)))
 	}
 	if note := m.holderNote(); note != "" {
 		segments = append(segments, m.theme.Claimed.Render(note))

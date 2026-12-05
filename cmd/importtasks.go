@@ -192,7 +192,7 @@ func (g *globals) renderImport(cmd *cobra.Command, r *core.TaskImportResult) err
 	if len(r.Errors) > 0 {
 		_, _ = fmt.Fprintln(w)
 		for _, e := range r.Errors {
-			_, _ = fmt.Fprintf(w, "line %d: %s\n", e.Line, e.Message)
+			_, _ = fmt.Fprintf(w, "line %d: %s\n", e.Line, output.Sanitize(e.Message))
 		}
 	}
 	return nil

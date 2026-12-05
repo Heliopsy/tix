@@ -163,7 +163,7 @@ func TestSwitchingTenantReplacesTheWholeSession(t *testing.T) {
 	if keys == nil || keys[0] != "acme" {
 		t.Fatalf("dialled %v, want the typed key", keys)
 	}
-	if m.tenantKey != "acme" || m.svc != core.Service(next) {
+	if m.tenantKey != "acme" || m.svc != displaySafe(next) {
 		t.Fatalf("session is on tenant %q with service %T", m.tenantKey, m.svc)
 	}
 	if m.actor == nil || m.actor.Handle != "bob" {

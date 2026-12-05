@@ -76,9 +76,15 @@ const maxScrubDepth = 32
 // Sanitize, for a renderer that writes to a terminal. v itself is not changed,
 // and the copy has the same types, so a renderer switching on them still
 // recognises it.
-func ForDisplay[T any](v T) T {
+func ForDisplay[T any](v T) T { return forDisplay(v, false) }
+
+// ForDisplayText is ForDisplay for a renderer that draws text over several
+// lines, such as the terminal interface: newlines are kept.
+func ForDisplayText[T any](v T) T { return forDisplay(v, true) }
+
+func forDisplay[T any](v T, keepNewlines bool) T {
 	rv := reflect.ValueOf(&v).Elem()
-	out, ok := scrub(rv, 0).Interface().(T)
+	out, ok := scrub(rv, keepNewlines, 0).Interface().(T)
 	if !ok {
 		return v
 	}
@@ -87,7 +93,7 @@ func ForDisplay[T any](v T) T {
 
 // scrub returns a sanitized copy of v. A value it cannot copy, an unexported
 // field among them, is returned as it was.
-func scrub(v reflect.Value, depth int) reflect.Value {
+func scrub(v reflect.Value, keepNewlines bool, depth int) reflect.Value {
 	if depth > maxScrubDepth || !v.IsValid() {
 		return v
 	}
@@ -95,7 +101,7 @@ func scrub(v reflect.Value, depth int) reflect.Value {
 	switch v.Kind() {
 	case reflect.String:
 		s := v.String()
-		if c := Sanitize(s); c != s {
+		if c := sanitize(s, keepNewlines); c != s {
 			return reflect.ValueOf(c).Convert(t)
 		}
 		return v
@@ -104,21 +110,21 @@ func scrub(v reflect.Value, depth int) reflect.Value {
 			return v
 		}
 		n := reflect.New(t.Elem())
-		n.Elem().Set(scrub(v.Elem(), depth+1))
+		n.Elem().Set(scrub(v.Elem(), keepNewlines, depth+1))
 		return n
 	case reflect.Interface:
 		if v.IsNil() {
 			return v
 		}
 		n := reflect.New(t).Elem()
-		n.Set(scrub(v.Elem(), depth+1))
+		n.Set(scrub(v.Elem(), keepNewlines, depth+1))
 		return n
 	case reflect.Struct:
 		n := reflect.New(t).Elem()
 		n.Set(v)
 		for i := 0; i < t.NumField(); i++ {
 			if f := n.Field(i); f.CanSet() {
-				f.Set(scrub(v.Field(i), depth+1))
+				f.Set(scrub(v.Field(i), keepNewlines, depth+1))
 			}
 		}
 		return n
@@ -128,13 +134,13 @@ func scrub(v reflect.Value, depth int) reflect.Value {
 		}
 		n := reflect.MakeSlice(t, v.Len(), v.Len())
 		for i := 0; i < v.Len(); i++ {
-			n.Index(i).Set(scrub(v.Index(i), depth+1))
+			n.Index(i).Set(scrub(v.Index(i), keepNewlines, depth+1))
 		}
 		return n
 	case reflect.Array:
 		n := reflect.New(t).Elem()
 		for i := 0; i < v.Len(); i++ {
-			n.Index(i).Set(scrub(v.Index(i), depth+1))
+			n.Index(i).Set(scrub(v.Index(i), keepNewlines, depth+1))
 		}
 		return n
 	case reflect.Map:
@@ -144,7 +150,7 @@ func scrub(v reflect.Value, depth int) reflect.Value {
 		n := reflect.MakeMapWithSize(t, v.Len())
 		iter := v.MapRange()
 		for iter.Next() {
-			n.SetMapIndex(scrub(iter.Key(), depth+1), scrub(iter.Value(), depth+1))
+			n.SetMapIndex(scrub(iter.Key(), keepNewlines, depth+1), scrub(iter.Value(), keepNewlines, depth+1))
 		}
 		return n
 	default:

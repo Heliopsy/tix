@@ -363,7 +363,7 @@ func New(cfg Config) Model {
 		prefs.Keymap = cfg.Scheme
 	}
 	m := Model{
-		svc: cfg.Service, ctx: ctx, actor: cfg.Actor, access: cfg.Access,
+		svc: displaySafe(cfg.Service), ctx: ctx, actor: cfg.Actor, access: cfg.Access,
 		keys: DefaultKeyMap(), theme: NewTheme(cfg.Profile, auto, cfg.Brand), now: now,
 		timeStyle: cfg.TimeStyle,
 		view:      viewProjects, input: in, area: area, leases: map[string]string{},
@@ -2440,7 +2440,7 @@ func (m Model) submitForm() (Model, tea.Cmd) {
 		return m.closeForm().applyPeopleEdit(form)
 	case formInviteReissue:
 		return m.closeForm().applyReissue(form)
-	case formAccountAdd, formToken, formSSHKey, formTOTPCode, formRotateToken:
+	case formAccountAdd, formToken, formSSHKey, formTOTPCode, formTOTPRemove, formRotateToken:
 		return m.closeForm().submitAccountForm(form)
 	case formTransfer:
 		return m.closeForm().applyTransferForm(form)
