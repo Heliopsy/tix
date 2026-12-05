@@ -7,6 +7,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -85,5 +86,54 @@ func TestAnErrorQuotingSomebodysTextIsDrawnSafely(t *testing.T) {
 	m.err = "cannot move " + hostileTitle
 	if bar := m.statusBar(); strings.ContainsAny(bar, "\x1b\x07") {
 		t.Fatalf("the status bar carries the error's control sequences: %q", bar)
+	}
+}
+
+// emptyService answers no method: a call that reaches it panics, which is how
+// TestEveryDisplayMethodForwards tells a forwarded call from one answered by
+// the wrapper itself.
+type emptyService struct{ core.Service }
+
+// TestEveryDisplayMethodForwards calls every method of the wrapper and
+// requires each to reach the wrapped service.
+func TestEveryDisplayMethodForwards(t *testing.T) {
+	svc := reflect.ValueOf(displaySafe(emptyService{}))
+	if svc.NumMethod() == 0 {
+		t.Fatal("the display service has no methods")
+	}
+	for i := range svc.NumMethod() {
+		name := svc.Type().Method(i).Name
+		method := svc.Method(i)
+		args := make([]reflect.Value, method.Type().NumIn())
+		for j := range args {
+			args[j] = reflect.Zero(method.Type().In(j))
+		}
+		if len(args) > 0 && method.Type().In(0) == reflect.TypeFor[context.Context]() {
+			args[0] = reflect.ValueOf(context.Background())
+		}
+		reached := func() (reached bool) {
+			defer func() { reached = recover() != nil }()
+			if method.Type().IsVariadic() {
+				method.CallSlice(args)
+			} else {
+				method.Call(args)
+			}
+			return false
+		}()
+		if !reached {
+			t.Errorf("%s answered without asking the wrapped service", name)
+		}
+	}
+}
+
+// TestDisplaySafeKeepsNilAndWrapsOnce: a session without a service still has
+// none, and wrapping twice copies every result twice for nothing.
+func TestDisplaySafeKeepsNilAndWrapsOnce(t *testing.T) {
+	if displaySafe(nil) != nil {
+		t.Error("a nil service was wrapped")
+	}
+	once := displaySafe(newFakeService())
+	if twice := displaySafe(once); twice != once {
+		t.Error("a wrapped service was wrapped again")
 	}
 }
