@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.71.7](https://github.com/Heliopsy/tix/compare/v0.71.6...v0.71.7) (2026-12-09)
+
+
+### Bug Fixes
+
+* **web:** show why a first admin was refused when creating a tenant ([14b56f4](https://github.com/Heliopsy/tix/commit/14b56f4ffa3f6c8b987d494aae61d1b898060538))
+
 ## [0.71.6](https://github.com/Heliopsy/tix/compare/v0.71.5...v0.71.6) (2026-12-05)
 
 
