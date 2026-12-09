@@ -543,6 +543,58 @@ An admin email of a tenant being created that already has an account SHALL make 
 - **WHEN** a global admin creates a tenant naming as admin an address that has an account in another tenant
 - **THEN** the account becomes an admin of the new tenant, keeps its other memberships, and no initial credential is returned for it
 
+### Requirement: A first admin may be named by handle
+
+An admin entry of a tenant being created that holds no `@` SHALL name an existing account by its handle,
+read case-insensitively. When exactly one account holds that handle in any live tenant, that account SHALL
+be the admin as if its address had been given, and SHALL keep that handle in the new tenant unless another
+handle is given with it.
+
+#### Scenario: A handle one account holds
+
+- **GIVEN** `pax@example.com` is a member of tenant `ho` with the handle `pax`, and no other account has that handle
+- **WHEN** a global admin creates tenant `test` naming `pax` as an admin
+- **THEN** `pax@example.com` becomes an admin of `test` with the handle `pax`, and no initial credential is returned for it
+
+### Requirement: A handle that names no account is refused
+
+An admin handle that no account holds in any live tenant SHALL be refused as invalid, saying no account
+has the handle and that an email address creates one. The refusal SHALL name the `admins` field and the
+entry's position from zero as `index`, and nothing SHALL be created.
+
+#### Scenario: Nobody has the handle
+
+- **WHEN** a global admin creates a tenant naming `nobody` as an admin
+- **THEN** it is refused with "no account has the handle nobody; give an email address to create one" and no tenant is created
+
+### Requirement: A handle that names several accounts is refused
+
+An admin handle held by more than one account SHALL be refused as invalid, naming each match by email and
+tenant key, at most five of them, so the reader can give the address of the one meant. The refusal SHALL
+name the `admins` field and the entry's position as `index`, and nothing SHALL be created.
+
+#### Scenario: Two people share a handle
+
+- **GIVEN** `pax@a.test` has the handle `pax` in tenant `a` and `pax@b.test` has it in tenant `b`
+- **WHEN** a global admin creates a tenant naming `pax` as an admin
+- **THEN** it is refused naming `pax@a.test (a)` and `pax@b.test (b)`, and no tenant is created
+
+### Requirement: A global admin lists accounts across tenants
+
+A global admin SHALL list the accounts of every live tenant, one row per membership carrying the account's
+email, display name, handle and the tenant's key and name, ordered by handle and keyset paginated, and
+optionally narrowed to one handle. Anybody else SHALL be refused as forbidden.
+
+#### Scenario: Listing every tenant's people
+
+- **WHEN** a global admin lists accounts
+- **THEN** a person who is a member of two tenants appears once for each, with that tenant's handle
+
+#### Scenario: A tenant admin lists accounts
+
+- **WHEN** a tenant admin who is not a global admin lists accounts
+- **THEN** it is refused as forbidden
+
 ### Requirement: Removing a person from a tenant leaves their other tenants alone
 
 Removing or disabling a person in a tenant SHALL affect only that tenant's actor, membership and credentials, unless the person holds no membership elsewhere, in which case the account is removed or disabled as before. The answer SHALL NOT say which case applied.
