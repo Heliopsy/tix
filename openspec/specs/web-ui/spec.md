@@ -5154,6 +5154,39 @@ a screen managing its users.
 - **WHEN** a tenant admin who is not a global admin opens any screen
 - **THEN** the sidebar has no Global admin entry and `/admin/global` answers 403
 
+### Requirement: The create tenant dialog takes one admin per row
+
+The Create a tenant dialog SHALL hold one input per first admin, each accepting an email address or a
+handle. With scripting on, an Add another button SHALL add a row, up to the most a tenant can be created
+with; without scripting the dialog SHALL draw three rows.
+
+#### Scenario: Two admins in two rows
+
+- **WHEN** a global admin fills two First admins rows with two addresses and creates the tenant
+- **THEN** both are admins of the new tenant
+
+### Requirement: The create tenant dialog suggests existing accounts
+
+Each First admins input SHALL suggest existing accounts from one list whose options carry the account's
+email as the value and its handle and tenant as the label. The list SHALL hold at most 200 rows and the
+dialog SHALL say when there are more.
+
+#### Scenario: Picking somebody who already exists
+
+- **WHEN** a global admin opens the Create a tenant dialog
+- **THEN** every First admins input names the list of accounts, and the list offers each account's email labelled with its handle and tenant
+
+### Requirement: A refused admin row is drawn again
+
+A refused tenant creation SHALL draw the dialog again with every First admins row as it was typed, and the
+refusal beneath the row it is about, that row marked invalid. A refusal about no one row SHALL be shown
+beneath the rows.
+
+#### Scenario: A handle two people share
+
+- **WHEN** a global admin types an address in the first row and a handle two accounts share in the second, and creates the tenant
+- **THEN** the dialog comes back with both rows as typed and, beneath the second, the accounts that hold the handle
+
 ### Requirement: Generated passwords are shown once
 
 After a tenant is created from the browser, the next load of the global admin screen SHALL show each
