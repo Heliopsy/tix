@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.72.0](https://github.com/Heliopsy/tix/compare/v0.71.7...v0.72.0) (2026-12-09)
+
+
+### Features
+
+* **web:** pick a new tenant's first admins row by row, by address or handle ([6000096](https://github.com/Heliopsy/tix/commit/60000964327e1b908104ddd234e861b8566676ea))
+
 ## [0.71.7](https://github.com/Heliopsy/tix/compare/v0.71.6...v0.71.7) (2026-12-09)
 
 
