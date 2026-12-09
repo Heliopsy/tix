@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.72.1](https://github.com/Heliopsy/tix/compare/v0.72.0...v0.72.1) (2026-12-09)
+
+
+### Dependencies
+
+* **deps:** bump playwright in /scripts/screenshots in the npm group ([3a3ab4f](https://github.com/Heliopsy/tix/commit/3a3ab4fcca6aa04c5348da52619310e74853e1ba))
+* **deps:** bump the go-modules group with 5 updates ([8aa6e83](https://github.com/Heliopsy/tix/commit/8aa6e83aff1138066da1851193df77256f15e7bb))
+
 ## [0.72.0](https://github.com/Heliopsy/tix/compare/v0.71.7...v0.72.0) (2026-12-09)
 
 
