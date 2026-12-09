@@ -46,7 +46,7 @@ func (in CreateTenantInput) Validate() error {
 	handles := map[string]bool{}
 	for _, a := range in.Admins {
 		if err := a.Validate(); err != nil {
-			return err
+			return OnField(err, "admins")
 		}
 		email := NormalEmail(a.Email)
 		if emails[email] {

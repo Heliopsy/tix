@@ -426,6 +426,8 @@ Revoking the last enabled global admin SHALL be refused with `precondition_faile
 Tenant creation SHALL accept first admins, each created as a user with the admin role in the new tenant
 only. A password left out SHALL be generated from a secure source, at least 20 characters, and returned
 once. If setting up the tenant fails, the tenant SHALL be removed again.
+A refused admin SHALL be reported against the `admins` field, so a form shows why beside the control that
+holds them.
 
 #### Scenario: Two admins with generated passwords
 
@@ -436,6 +438,11 @@ once. If setting up the tenant fails, the tenant SHALL be removed again.
 
 - **WHEN** writing the new tenant's admins fails
 - **THEN** no tenant with that key remains and a retry succeeds
+
+#### Scenario: An admin that is not an address
+
+- **WHEN** a global admin creates a tenant in the web interface with `Villy <villy@z09.test>` as a first admin
+- **THEN** no tenant is created and the dialog says the line is not an email address beside the First admins field
 
 ### Requirement: Generated passwords are not recorded
 
