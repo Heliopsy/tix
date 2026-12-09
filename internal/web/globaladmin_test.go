@@ -84,6 +84,31 @@ func TestCreatingATenantShowsItsGeneratedPasswordsOnce(t *testing.T) {
 	}
 }
 
+// An admin line that is not an address is refused beside the field it was
+// typed in. It used to be refused under a field the dialog has no control for,
+// so the dialog came back unchanged and said nothing.
+func TestATenantAdminThatIsNotAnAddressIsRefusedBesideTheField(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	f.makeGlobalAdmin()
+	b := f.as("alice")
+	b.page("/admin/global")
+
+	for _, admins := range []string{"villy", "Villy <villy@z09.test>"} {
+		resp := b.post("/admin/global/tenants", url.Values{
+			"key": {"test"}, "name": {"Test"}, "admins": {admins},
+		})
+		wantStatus(t, resp, http.StatusBadRequest)
+		page := body(t, resp)
+		if !strings.Contains(page, `id="admins-error"`) || !strings.Contains(page, "is not an email address") {
+			t.Errorf("admins %q: the refusal is not shown beside the First admins field", admins)
+		}
+		if !strings.Contains(page, `id="tenant-admins" name="admins" rows="3" autocapitalize="none" spellcheck="false" aria-invalid="true"`) {
+			t.Errorf("admins %q: the First admins field is not marked invalid", admins)
+		}
+	}
+}
+
 func TestATenantAdminCannotUseTheGlobalAdminArea(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
