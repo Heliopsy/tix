@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -84,9 +85,132 @@ func TestCreatingATenantShowsItsGeneratedPasswordsOnce(t *testing.T) {
 	}
 }
 
-// An admin line that is not an address is refused beside the field it was
-// typed in. It used to be refused under a field the dialog has no control for,
-// so the dialog came back unchanged and said nothing.
+// seedMember writes an account with an actor and a membership in a tenant,
+// as user administration does, so the account holds a handle there.
+func (f *fixture) seedMember(tenantID, handle, email string) {
+	f.t.Helper()
+	ctx := context.Background()
+	if err := f.store.Update(ctx, core.TenantScope{TenantID: tenantID}, func(tx store.Tx) error {
+		user := core.User{Email: email}
+		if err := tx.CreateUser(ctx, &user, ""); err != nil {
+			return err
+		}
+		actor := core.Actor{Kind: core.ActorUser, Handle: handle, UserID: user.ID}
+		if err := tx.CreateActor(ctx, &actor); err != nil {
+			return err
+		}
+		return tx.AddMember(ctx, &core.Membership{ActorID: actor.ID, Role: core.RoleMember})
+	}); err != nil {
+		f.t.Fatalf("seeding %s: %v", email, err)
+	}
+}
+
+// adminRow is the list item of one First admins row of the create tenant
+// dialog: its input and the refusal drawn beneath it.
+func adminRow(t *testing.T, page string, row int) string {
+	t.Helper()
+	form := formAt(t, page, "/admin/global/tenants")
+	return between(t, form, `<input id="tenant-admins-`+strconv.Itoa(row)+`"`, "</li>")
+}
+
+// The First admins are one input per admin, each suggesting accounts, with
+// Add another left for the script to reveal, and every filled row becomes an
+// admin.
+func TestTheCreateTenantDialogTakesOneAdminPerRow(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	f.makeGlobalAdmin()
+	b := f.as("alice")
+	page := b.page("/admin/global?dialog=tenant-new")
+	form := formAt(t, page, "/admin/global/tenants")
+	if strings.Contains(form, "<textarea") {
+		t.Error("the First admins are still one text area")
+	}
+	if n := strings.Count(form, `name="admins"`); n != 3 {
+		t.Errorf("the dialog draws %d First admins rows, want 3", n)
+	}
+	for row := range 3 {
+		if input := adminRow(t, page, row); !strings.Contains(input, `list="tenant-accounts"`) {
+			t.Errorf("row %d does not suggest accounts: %s", row, input)
+		}
+	}
+	adder := between(t, form, `<button type="button"`, "</button>")
+	if !strings.Contains(adder, `data-addrow="tenant-admins"`) || !strings.Contains(adder, " hidden") ||
+		!strings.Contains(adder, "Add another") {
+		t.Errorf("Add another is missing, or shown before the script can honour it: %s", adder)
+	}
+
+	resp := b.post("/admin/global/tenants", url.Values{
+		"key": {"test"}, "name": {"Test"}, "admins": {"villy@z09.test", "", "icek@z09.test"},
+	})
+	wantStatus(t, resp, http.StatusSeeOther)
+	_ = resp.Body.Close()
+	users := b.page("/admin/global/tenants/test")
+	for _, email := range []string{"villy@z09.test", "icek@z09.test"} {
+		if !strings.Contains(users, email) {
+			t.Errorf("%s typed in its own row is not a user of the new tenant", email)
+		}
+	}
+}
+
+// The suggestions are every tenant's people: the address is what is sent, and
+// the label says whose handle in which tenant it is.
+func TestTheCreateTenantDialogSuggestsExistingAccounts(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	f.makeGlobalAdmin()
+	f.seedMember(f.tenantB.ID, "pax", "pax@other.test")
+	page := f.as("alice").page("/admin/global")
+	list := between(t, formAt(t, page, "/admin/global/tenants"), `<datalist id="tenant-accounts">`, "</datalist>")
+	if !strings.Contains(list, `<option value="pax@other.test" label="pax · Other Ltd (other)">`) {
+		t.Errorf("the suggestions do not offer pax of Other Ltd by address: %s", list)
+	}
+	if strings.Contains(page, "Suggestions list the first") {
+		t.Error("the dialog says the suggestions are cut short when they are not")
+	}
+}
+
+// A refused row comes back as it was typed with the refusal beneath it, and
+// the rows around it come back too, unmarked.
+func TestARefusedAdminRowIsDrawnAgainWithItsMessage(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	f.makeGlobalAdmin()
+	f.seedMember(f.tenantA.ID, "pax", "pax@acme.test")
+	f.seedMember(f.tenantB.ID, "pax", "pax@other.test")
+	b := f.as("alice")
+	b.page("/admin/global")
+
+	resp := b.post("/admin/global/tenants", url.Values{
+		"key": {"test"}, "name": {"Test"}, "admins": {"villy@z09.test", "pax", ""},
+	})
+	wantStatus(t, resp, http.StatusBadRequest)
+	page := body(t, resp)
+
+	first := adminRow(t, page, 0)
+	if !strings.Contains(first, `value="villy@z09.test"`) || strings.Contains(first, "aria-invalid") ||
+		strings.Contains(first, "field-error") {
+		t.Errorf("the first row is not drawn as typed and unrefused: %s", first)
+	}
+	refused := adminRow(t, page, 1)
+	if !strings.Contains(refused, `value="pax"`) || !strings.Contains(refused, `aria-invalid="true"`) ||
+		!strings.Contains(refused, `aria-describedby="admins-1-error"`) {
+		t.Errorf("the refused row is not drawn as typed and marked invalid: %s", refused)
+	}
+	note := between(t, refused, `<p class="field-error" id="admins-1-error"`, "</p>")
+	for _, match := range []string{"pax@acme.test (acme)", "pax@other.test (other)"} {
+		if !strings.Contains(note, match) {
+			t.Errorf("the refusal beneath the row does not name %s: %s", match, note)
+		}
+	}
+	if third := adminRow(t, page, 2); !strings.Contains(third, `value=""`) {
+		t.Errorf("the empty third row is not drawn again: %s", third)
+	}
+}
+
+// An admin row that is not an address, or a handle nobody holds, is refused
+// beneath that row. A refusal of the admins once landed under a field the
+// dialog has no control for, so it came back unchanged and said nothing.
 func TestATenantAdminThatIsNotAnAddressIsRefusedBesideTheField(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
@@ -94,17 +218,20 @@ func TestATenantAdminThatIsNotAnAddressIsRefusedBesideTheField(t *testing.T) {
 	b := f.as("alice")
 	b.page("/admin/global")
 
-	for _, admins := range []string{"villy", "Villy <villy@z09.test>"} {
+	for admins, want := range map[string]string{
+		"villy":                  "no account has the handle villy; give an email address to create one",
+		"Villy <villy@z09.test>": "is not an email address",
+	} {
 		resp := b.post("/admin/global/tenants", url.Values{
 			"key": {"test"}, "name": {"Test"}, "admins": {admins},
 		})
 		wantStatus(t, resp, http.StatusBadRequest)
-		page := body(t, resp)
-		if !strings.Contains(page, `id="admins-error"`) || !strings.Contains(page, "is not an email address") {
-			t.Errorf("admins %q: the refusal is not shown beside the First admins field", admins)
+		row := adminRow(t, body(t, resp), 0)
+		if !strings.Contains(row, `id="admins-0-error"`) || !strings.Contains(row, want) {
+			t.Errorf("admins %q: the refusal %q is not shown beneath its row: %s", admins, want, row)
 		}
-		if !strings.Contains(page, `id="tenant-admins" name="admins" rows="3" autocapitalize="none" spellcheck="false" aria-invalid="true"`) {
-			t.Errorf("admins %q: the First admins field is not marked invalid", admins)
+		if !strings.Contains(row, `aria-invalid="true"`) {
+			t.Errorf("admins %q: the row is not marked invalid: %s", admins, row)
 		}
 	}
 }

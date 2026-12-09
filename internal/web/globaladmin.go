@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/heliopsy/tix/internal/core"
@@ -20,7 +21,7 @@ const initialCredentialsCookie = "tix_initial_credentials" // #nosec G101 -- a c
 // and the users of any tenant.
 func (h *handler) globalRoutes() []route {
 	return []route{
-		get(RouteGlobal, "globaladmin.html", h.showGlobal, "ListTenants", "ListGlobalAdmins"),
+		get(RouteGlobal, "globaladmin.html", h.showGlobal, "ListTenants", "ListGlobalAdmins", "ListAccounts"),
 		post(RouteGlobalTenants, h.createTenant, "CreateTenant"),
 		post(RouteGlobalTenantRename, h.renameTenant, "UpdateTenant"),
 		post(RouteGlobalTenantDelete, h.deleteTenant, "DeleteTenant"),
@@ -47,6 +48,53 @@ type globalView struct {
 	// Own is the reader's own tenant, which is marked and cannot be deleted
 	// from here: doing that would end the reader's own access mid-click.
 	Own string
+	// AdminRows are the First admins inputs of the create tenant dialog.
+	AdminRows []adminRow
+	// MaxAdmins is how many rows Add another may grow the dialog to.
+	MaxAdmins int
+	// Accounts are the people the First admins inputs suggest, at most
+	// accountSuggestions of them; AccountsCapped says there are more.
+	Accounts       []core.TenantAccount
+	AccountsCapped bool
+}
+
+// AccountLimit is the most accounts the create tenant dialog suggests.
+func (globalView) AccountLimit() int { return accountSuggestions }
+
+// accountSuggestions bounds the accounts the create tenant dialog suggests.
+// Past it the reader types the address or handle, which the service resolves.
+const accountSuggestions = 200
+
+// adminRowsDrawn is how many First admins rows a fresh dialog draws, which is
+// as many as a reader without scripting can fill.
+const adminRowsDrawn = 3
+
+// adminRow is one First admins input: what was typed in it, and the field
+// name a refusal about it is recorded under.
+type adminRow struct {
+	Index int
+	Value string
+}
+
+// Field is the name a refusal about this row is recorded under.
+func (a adminRow) Field() string { return adminRowField(a.Index) }
+
+// adminRowField names the refusal of one First admins row.
+func adminRowField(row int) string { return "admins-" + strconv.Itoa(row) }
+
+// adminRowsOf is the dialog's rows: as typed after a refusal, empty ones
+// included so each refusal stays beside its row, and never fewer than
+// adminRowsDrawn.
+func adminRowsOf(d dialogState) []adminRow {
+	values := d.Values["admins"]
+	out := make([]adminRow, 0, max(len(values), adminRowsDrawn))
+	for i, v := range values {
+		out = append(out, adminRow{Index: i, Value: v})
+	}
+	for i := len(out); i < adminRowsDrawn; i++ {
+		out = append(out, adminRow{Index: i})
+	}
+	return out
 }
 
 // globalTenantRow is one tenant of the listing.
@@ -74,9 +122,15 @@ func (h *handler) showGlobal(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	accounts, more, err := h.svc.ListAccounts(r.Context(), core.AccountFilter{Page: core.Page{Limit: accountSuggestions}})
+	if err != nil {
+		return err
+	}
 	actor, _ := core.ActorFrom(r.Context())
 	data := globalView{Admins: admins, Pager: newPager(r, RouteGlobal, next, len(tenants), "tenants", SizeParam).counted(pos, size),
-		Credentials: credentialSecrets(readOneTimeCookie(w, r, initialCredentialsCookie, RouteGlobal))}
+		Credentials: credentialSecrets(readOneTimeCookie(w, r, initialCredentialsCookie, RouteGlobal)),
+		AdminRows:   adminRowsOf(dialogOf(r).For("tenant-new")), MaxAdmins: core.MaxTenantAdmins,
+		Accounts: accounts, AccountsCapped: more != ""}
 	for _, t := range tenants {
 		row := globalTenantRow{Tenant: t, Own: actor != nil && t.ID == actor.TenantID}
 		data.Tenants = append(data.Tenants, row)
@@ -121,28 +175,44 @@ func credentialRows(creds []core.InitialCredential) [][3]string {
 	return out
 }
 
-// adminEmailsOf reads the first admins from the form: one address per line,
-// or separated by commas.
-func adminEmailsOf(r *http.Request) []core.TenantAdminInput {
-	raw := strings.NewReplacer(",", "\n", ";", "\n").Replace(r.PostFormValue("admins"))
+// adminsOf reads the first admins from the form's rows, each an address or a
+// handle, and which row each came from. A row holding a pasted list, split by
+// lines, commas or semicolons, gives one admin per entry.
+func adminsOf(r *http.Request) ([]core.TenantAdminInput, []int) {
+	split := strings.NewReplacer(",", "\n", ";", "\n")
 	var out []core.TenantAdminInput
-	for _, line := range strings.Split(raw, "\n") {
-		if email := strings.TrimSpace(line); email != "" {
-			out = append(out, core.TenantAdminInput{Email: email})
+	var rows []int
+	for row, value := range r.PostForm["admins"] {
+		for _, entry := range strings.Split(split.Replace(value), "\n") {
+			if entry = strings.TrimSpace(entry); entry != "" {
+				out = append(out, core.TenantAdminInput{Email: entry})
+				rows = append(rows, row)
+			}
 		}
 	}
-	return out
+	return out, rows
+}
+
+// onAdminRow moves a refusal about one admin to the row it was typed in, so
+// the dialog draws it there.
+func onAdminRow(err error, rows []int) error {
+	index, ok := core.IndexOf(err)
+	if !ok || core.FieldOf(err) != "admins" || index < 0 || index >= len(rows) {
+		return err
+	}
+	return core.OnField(err, adminRowField(rows[index]))
 }
 
 // createTenant creates a tenant with its first admins and hands the generated
 // passwords to the next load of the screen, in a cookie that only that
 // screen reads and that it clears as it reads it.
 func (h *handler) createTenant(w http.ResponseWriter, r *http.Request) error {
+	admins, rows := adminsOf(r)
 	created, err := h.svc.CreateTenant(r.Context(), core.CreateTenantInput{
-		Key: field(r, "key"), Name: field(r, "name"), Admins: adminEmailsOf(r),
+		Key: field(r, "key"), Name: field(r, "name"), Admins: admins,
 	})
 	if err != nil {
-		return h.refuseIn(w, r, "tenant-new", RouteGlobal, err, h.showGlobal)
+		return h.refuseIn(w, r, "tenant-new", RouteGlobal, onAdminRow(err, rows), h.showGlobal)
 	}
 	if len(created.InitialCredentials) > 0 {
 		body, err := json.Marshal(credentialRows(created.InitialCredentials))

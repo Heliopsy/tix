@@ -153,6 +153,15 @@ func (c *Client) GetAccountLogFor(ctx context.Context, email string, page core.P
 	return list[core.AccountLogEntry](ctx, c, routePath(wire.RouteAccountLogFor, "email", email), pageQuery(page))
 }
 
+// ListAccounts returns one page of every tenant's people.
+func (c *Client) ListAccounts(ctx context.Context, f core.AccountFilter) ([]core.TenantAccount, string, error) {
+	q := pageQuery(f.Page)
+	if f.Handle != "" {
+		q.Set("handle", f.Handle)
+	}
+	return list[core.TenantAccount](ctx, c, wire.RouteAccounts, q)
+}
+
 // AddTenantMember adds an existing account to a tenant.
 func (c *Client) AddTenantMember(ctx context.Context, tenant string, in core.AddTenantMemberInput) (*core.User, error) {
 	return call[core.User](ctx, c, http.MethodPost, routePath(wire.RouteTenantMembers, "ref", tenantRef(tenant)), nil, in)

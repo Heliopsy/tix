@@ -1,0 +1,15 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* The First admins rows of the create tenant dialog (templates/globaladmin.html):
+   one input per admin, stacked, with Add another beneath them. The button is
+   hidden until assets/forms.js is there to honour it. */
+.adminrows-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.adminrows-list input { width: 100%; }
+.adminrows [data-addrow] { margin-top: var(--space-2); }
+.adminrows [data-addrow][hidden] { display: none; }

@@ -21,6 +21,7 @@ func (rt *Router) registerGlobalAdminRoutes() {
 
 	rt.mux.HandleFunc("GET "+wire.RouteAccountLog, rt.handleAccountLog)
 	rt.mux.HandleFunc("GET "+wire.RouteAccountLogFor, rt.handleAccountLogFor)
+	rt.mux.HandleFunc("GET "+wire.RouteAccounts, rt.handleListAccounts)
 	rt.mux.HandleFunc("PATCH "+wire.RouteTenantUser, rt.handleUpdateTenantUser)
 	rt.mux.HandleFunc("DELETE "+wire.RouteTenantUser, rt.handleDeleteTenantUser)
 }
@@ -88,6 +89,22 @@ func (rt *Router) handleAccountLogFor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeList(w, r, entries, next)
+}
+
+// handleListAccounts returns a page of every tenant's people.
+func (rt *Router) handleListAccounts(w http.ResponseWriter, r *http.Request) {
+	page, err := pageFrom(r)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	accounts, next, err := rt.cfg.Service.ListAccounts(r.Context(),
+		core.AccountFilter{Handle: r.URL.Query().Get("handle"), Page: page})
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	writeList(w, r, accounts, next)
 }
 
 // handleAddTenantMember adds an existing account to a tenant.

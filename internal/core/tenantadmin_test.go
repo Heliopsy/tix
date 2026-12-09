@@ -54,7 +54,15 @@ func TestCreateTenantInputValidatesItsAdmins(t *testing.T) {
 		{"bad key", CreateTenantInput{Key: "9", Name: "Acme"}, false},
 		{"no name", CreateTenantInput{Key: "acme"}, false},
 		{"too many", CreateTenantInput{Key: "acme", Name: "Acme", Admins: many}, false},
-		{"bad email", CreateTenantInput{Key: "acme", Name: "Acme", Admins: []TenantAdminInput{{Email: "nope"}}}, false},
+		{"bad email", CreateTenantInput{Key: "acme", Name: "Acme", Admins: []TenantAdminInput{{Email: "no pe@x.test"}}}, false},
+		{"a handle, resolved by the service", CreateTenantInput{Key: "acme", Name: "Acme", Admins: []TenantAdminInput{
+			{Email: " pax "}}}, true},
+		{"a handle with a space inside", CreateTenantInput{Key: "acme", Name: "Acme", Admins: []TenantAdminInput{
+			{Email: "pax ton"}}}, false},
+		{"a handle beside an address with its local part", CreateTenantInput{Key: "acme", Name: "Acme",
+			Admins: []TenantAdminInput{{Email: "pax@x.test"}, {Email: "pax"}}}, true},
+		{"a handle twice", CreateTenantInput{Key: "acme", Name: "Acme", Admins: []TenantAdminInput{
+			{Email: "pax"}, {Email: "PAX"}}}, false},
 		{"twice", CreateTenantInput{Key: "acme", Name: "Acme", Admins: []TenantAdminInput{
 			{Email: "a@x.test"}, {Email: "A@X.test"}}}, false},
 		{"same handle", CreateTenantInput{Key: "acme", Name: "Acme", Admins: []TenantAdminInput{
@@ -67,5 +75,19 @@ func TestCreateTenantInputValidatesItsAdmins(t *testing.T) {
 		if err := tc.in.Validate(); (err == nil) != tc.ok {
 			t.Errorf("%s: Validate = %v, want ok=%v", tc.name, err, tc.ok)
 		}
+	}
+}
+
+// A refusal of one admin names the admins field and which admin, so a form
+// can draw it beside the row it was typed in.
+func TestARefusedAdminNamesItsPosition(t *testing.T) {
+	err := CreateTenantInput{Key: "acme", Name: "Acme", Admins: []TenantAdminInput{
+		{Email: "a@x.test"}, {Email: "Villy <villy@z09.test>"}}}.Validate()
+	index, ok := IndexOf(err)
+	if FieldOf(err) != "admins" || !ok || index != 1 {
+		t.Errorf("Validate = %v naming field %q, index %d (%v), want admins, 1", err, FieldOf(err), index, ok)
+	}
+	if _, ok := IndexOf(Invalid("no index")); ok {
+		t.Error("an error with no index reports one")
 	}
 }

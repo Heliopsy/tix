@@ -3,6 +3,7 @@
 package cmd
 
 import (
+	"github.com/heliopsy/tix/internal/config"
 	"github.com/heliopsy/tix/internal/core"
 	"github.com/spf13/cobra"
 )
@@ -19,7 +20,8 @@ func newGlobalAdminCmd(g *globals) *cobra.Command {
 		Args:    noArgs,
 		RunE:    helpRunner,
 	}
-	cmd.AddCommand(globalAdminGrantCmd(g), globalAdminRevokeCmd(g), globalAdminLsCmd(g), globalAdminAccountLogCmd(g))
+	cmd.AddCommand(globalAdminGrantCmd(g), globalAdminRevokeCmd(g), globalAdminLsCmd(g), globalAdminAccountLogCmd(g),
+		globalAdminAccountsCmd(g))
 	return cmd
 }
 
@@ -104,4 +106,43 @@ func globalAdminLsCmd(g *globals) *cobra.Command {
 			return g.render(cmd, users)
 		},
 	}
+}
+
+func globalAdminAccountsCmd(g *globals) *cobra.Command {
+	var limit int
+	var cursor, handle string
+	cmd := &cobra.Command{
+		Use:   "accounts",
+		Short: "List the people of every tenant",
+		Long: "List the people of every live tenant, one row per membership with the account's email and the " +
+			"handle it holds there, ordered by handle. --handle lists only the people holding that handle, " +
+			"which is how to tell who a handle given to `tix tenant create --admin` would name.\n\n" +
+			"Exit codes: 2 invalid input, 5 not a global admin.",
+		Example: "  tix global-admin accounts\n  tix global-admin accounts --handle pax",
+		Args:    noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			size, err := g.pageSize(cmd, limit)
+			if err != nil {
+				return err
+			}
+			conn, ctx, err := g.dial(cmd)
+			if err != nil {
+				return err
+			}
+			accounts, next, err := conn.Service.ListAccounts(ctx, core.AccountFilter{
+				Handle: handle, Page: core.Page{Limit: size, Cursor: cursor},
+			})
+			if err != nil {
+				return err
+			}
+			if next != "" {
+				g.diag(cmd, "more results available; next cursor %s", next)
+			}
+			return g.render(cmd, accounts)
+		},
+	}
+	cmd.Flags().StringVar(&handle, "handle", "", "list only the people holding this handle")
+	cmd.Flags().IntVar(&limit, "limit", config.DefaultPageSize, "maximum records to return")
+	cmd.Flags().StringVar(&cursor, "cursor", "", "continue from a previous page")
+	return cmd
 }

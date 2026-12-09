@@ -109,6 +109,8 @@ const (
 	RouteAccountSessions = APIPrefix + "/account/sessions"
 	// RouteAccountSession ends one of the caller's own sessions.
 	RouteAccountSession = APIPrefix + "/account/sessions/{id}"
+	// RouteAccounts lists the people of every tenant, for a global admin.
+	RouteAccounts = APIPrefix + "/accounts"
 	// RouteAccountLogFor is any account's log, for a global admin.
 	RouteAccountLogFor = APIPrefix + "/accounts/{email}/log"
 	// RouteTenantMembers adds an existing account to a tenant.

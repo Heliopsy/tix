@@ -1306,6 +1306,16 @@ var registry = []Operation{
 		TUI:   "globaladmin",
 	},
 	{
+		Name: "account.list.any", Method: "ListAccounts", Contract: Contract{Query: httpapi.AccountListQuery{}},
+		Scope: core.ScopeGlobalAdmin,
+		CLI:   "tix global-admin accounts",
+		HTTP:  apiGet(wire.RouteAccounts),
+		Web:   webGet(web.RouteGlobal, tplGlobal),
+		Exempt: []Exemption{
+			off(SurfaceTUI, "the listing exists to offer suggestions under the browser's First admins inputs; the global admin view's create tenant form takes a handle as well as an address, which the service resolves, and a tenant's people are already listed there"),
+		},
+	},
+	{
 		Name: "tenant.member.add", Method: "AddTenantMember", Contract: Contract{Status: http.StatusCreated},
 		Scope: core.ScopeGlobalAdmin,
 		CLI:   "tix tenant user add",

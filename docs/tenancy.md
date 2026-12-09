@@ -63,6 +63,15 @@ before anything is written. An address that already has an account becomes an ad
 password and second factor it has: nothing is generated for it, and supplying a password for it is refused.
 See [One person in several tenants](#one-person-in-several-tenants).
 
+An entry with no `@` names an existing account by its handle instead, in `--admin`, in the `email` of an `admins`
+entry and in the browser alike. Handles are unique only within a tenant, so the handle is looked up across every
+live tenant: when exactly one account holds it, that account is the admin as if its address had been given, and
+it keeps the handle in the new tenant. When none does the creation is refused with
+`no account has the handle pax; give an email address to create one`, and when several do it is refused naming
+each of them by address and tenant key, up to five, so you can give the address of the one you mean. Either
+refusal carries `field: admins` and `index`, the entry's position from zero. `tix global-admin accounts --handle
+pax` (`GET /api/v1/accounts?handle=pax`) shows who holds a handle before you try.
+
 The tenant and the record of its creation are written in the caller's tenant; the builtin workflow and the admins
 in one transaction in the new tenant. If that second transaction fails, the tenant is removed again, with a
 `tenant.delete` audit entry carrying `reason: setup_failed` beside the creation, so a retry with the same key
@@ -115,6 +124,11 @@ first one from the server's shell before relying on tenant creation over the API
 
 In the browser, a global admin gets a Global admin entry under Admin: every tenant with create, rename and delete,
 the passwords a creation generated shown once with a copy button each, the global admins, and each tenant's users.
+The Create a tenant dialog takes one first admin per row, an address or a handle, and Add another adds a row up
+to the limit of 10 (without scripting it draws three). Each row suggests the people of every tenant, offering the
+address labelled with the handle and tenant, from the first 200 accounts by handle; the dialog says so when there
+are more, and anybody else is typed by address or handle. A refused creation comes back with every row as typed
+and the refusal beneath the row it is about.
 Over MCP the global admin tools are offered only to a token naming `global:admin` whose actor is one; see
 [mcp.md](mcp.md).
 

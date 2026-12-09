@@ -480,6 +480,16 @@ type UserFilter struct {
 	Page        Page `json:"page,omitempty" yaml:"page,omitempty"`
 }
 
+// AccountFilter selects the rows of a listing of every tenant's accounts.
+type AccountFilter struct {
+	// Handle keeps only the memberships holding this handle, read
+	// case-insensitively.
+	Handle string `json:"handle,omitempty" yaml:"handle,omitempty"`
+	// Page bounds the listing, which is ordered by handle and then by actor
+	// and cannot be sorted otherwise.
+	Page Page `json:"page,omitempty" yaml:"page,omitempty"`
+}
+
 // DeliveryFilter selects webhook deliveries.
 type DeliveryFilter struct {
 	EndpointID string           `json:"endpoint_id,omitempty" yaml:"endpoint_id,omitempty"`

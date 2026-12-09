@@ -5,9 +5,11 @@ package core
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Input types for Service methods.
@@ -22,7 +24,10 @@ type CreateTenantInput struct {
 	// Admins are the first administrators of the new tenant, each given the
 	// admin role there in the same operation as the tenant. A new address
 	// becomes a user; an address that already has an account keeps it, with
-	// its password and second factor. Omitted creates a tenant with no members.
+	// its password and second factor. An entry whose email holds no "@" names
+	// an existing account by its handle instead, and is refused when no
+	// account or more than one holds it. Omitted creates a tenant with no
+	// members.
 	Admins []TenantAdminInput `json:"admins,omitempty" yaml:"admins,omitempty"`
 }
 
@@ -44,28 +49,43 @@ func (in CreateTenantInput) Validate() error {
 	}
 	emails := map[string]bool{}
 	handles := map[string]bool{}
-	for _, a := range in.Admins {
+	for i, a := range in.Admins {
 		if err := a.Validate(); err != nil {
-			return OnField(err, "admins")
+			return OnAdmin(err, i)
 		}
 		email := NormalEmail(a.Email)
 		if emails[email] {
-			return Invalid("admin %q is named twice", email).WithDetail(DetailField, "admins")
+			return OnAdmin(Invalid("admin %q is named twice", email), i)
 		}
 		emails[email] = true
+		if a.ByHandle() {
+			continue
+		}
 		handle := a.HandleOrDefault()
 		if handles[handle] {
-			return Invalid("two admins would share the handle %q; give one a handle", handle).
-				WithDetail(DetailField, "admins")
+			return OnAdmin(Invalid("two admins would share the handle %q; give one a handle", handle), i)
 		}
 		handles[handle] = true
 	}
 	return nil
 }
 
+// OnAdmin names the admins field and the position of the admin, from zero, a
+// refusal of a tenant creation is about.
+func OnAdmin(err error, index int) error {
+	var domain *Error
+	if !errors.As(OnField(err, "admins"), &domain) {
+		return err
+	}
+	_ = domain.WithDetail(DetailIndex, index)
+	return err
+}
+
 // TenantAdminInput names one first administrator of a new tenant.
 type TenantAdminInput struct {
-	// Email is the administrator's sign-in address, lowercased. Required.
+	// Email is the administrator's sign-in address, lowercased. Required. A
+	// value with no "@" is the handle of an existing account in any tenant,
+	// which must be held by exactly one account.
 	Email string `json:"email" yaml:"email"`
 	// Handle is the administrator's short name in the new tenant, lowercased;
 	// empty uses the part of the email before the "@".
@@ -79,6 +99,13 @@ type TenantAdminInput struct {
 
 // Validate checks one administrator.
 func (in TenantAdminInput) Validate() error {
+	if in.ByHandle() {
+		handle := strings.TrimSpace(in.Email)
+		if strings.ContainsFunc(handle, unicode.IsSpace) || strings.ContainsFunc(handle, unicode.IsControl) {
+			return Invalid("%q is neither an email address nor a handle", handle)
+		}
+		return nil
+	}
 	if err := ValidateEmail(in.Email); err != nil {
 		return err
 	}
@@ -89,6 +116,13 @@ func (in TenantAdminInput) Validate() error {
 		return Invalid("password for admin %q must be at least %d characters", NormalEmail(in.Email), MinPasswordLength)
 	}
 	return nil
+}
+
+// ByHandle reports whether the administrator is named by the handle of an
+// existing account rather than by an address.
+func (in TenantAdminInput) ByHandle() bool {
+	e := strings.TrimSpace(in.Email)
+	return e != "" && !strings.Contains(e, "@")
 }
 
 // HandleOrDefault is the handle the administrator will get: the one given, or

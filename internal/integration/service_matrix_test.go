@@ -3030,6 +3030,25 @@ var serviceScenarios = []svcScenario{
 		},
 	},
 	{
+		name:   "listing every tenant's people by handle",
+		covers: []string{"ListAccounts"},
+		run: func(t *testing.T, tg target, h *matrixHarness) (sig, error) {
+			handle := "acct" + randSuffix()
+			email := handle + "@accounts.test"
+			if _, err := tg.svc.CreateUser(tg.ctx, core.CreateUserInput{Email: email, Handle: handle,
+				Role: core.RoleMember}); err != nil {
+				return nil, err
+			}
+			found, next, err := tg.svc.ListAccounts(tg.ctx, core.AccountFilter{Handle: strings.ToUpper(handle)})
+			if err != nil {
+				return nil, err
+			}
+			same := len(found) == 1 && found[0].Email == email && found[0].Handle == handle
+			_, _, sorted := tg.svc.ListAccounts(tg.ctx, core.AccountFilter{Page: core.Page{Sort: "email"}})
+			return sig{"found": len(found), "same": same, "next": next, "sorted_by_email": core.KindOf(sorted)}, nil
+		},
+	},
+	{
 		name:   "deleting the caller's own tenant",
 		covers: []string{"DeleteTenant", "GetTenant"},
 		run: func(t *testing.T, tg target, h *matrixHarness) (sig, error) {

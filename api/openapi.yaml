@@ -294,6 +294,103 @@ paths:
         so it stops signing anybody in
       tags:
         - session
+  /api/v1/accounts:
+    get:
+      description: |-
+        ListAccounts lists the people of every live tenant, one row per membership with the account's email and the handle it holds in that tenant, ordered by handle and keyset paginated. A handle narrows it to the people holding that handle anywhere. Global admin only; it is what a first admin of a new tenant is picked from.
+
+        Command line: `tix global-admin accounts`.
+      operationId: account.list.any
+      parameters:
+        - description: 'Limit is the most items one page holds: default 50, at most
+            500.'
+          in: query
+          name: limit
+          schema:
+            type: integer
+        - description: Cursor is the next_cursor of the previous page, to read the
+            page after it. Leave it out for the first page.
+          in: query
+          name: cursor
+          schema:
+            type: string
+        - description: Sort names the field the listing is ordered by. Each listing
+            has its own default and refuses a field it cannot sort by.
+          in: query
+          name: sort
+          schema:
+            type: string
+        - description: Direction is asc or desc, default asc.
+          in: query
+          name: direction
+          schema:
+            enum:
+              - asc
+              - desc
+            type: string
+        - description: Handle lists only the people holding this handle, in any tenant.
+          in: query
+          name: handle
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  items:
+                    items:
+                      $ref: '#/components/schemas/TenantAccount'
+                    type:
+                      - array
+                      - "null"
+                  next_cursor:
+                    type: string
+                  page:
+                    type: integer
+                  tally:
+                    $ref: '#/components/schemas/TaskTally'
+                  total:
+                    type:
+                      - "null"
+                      - integer
+                  total_capped:
+                    type: boolean
+                type: object
+            application/x-ndjson:
+              schema:
+                $ref: '#/components/schemas/TenantAccount'
+              x-tix-stream: one item per line, no envelope and no cursor
+          description: OK
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - global:admin
+        - session:
+            - global:admin
+      summary: ListAccounts lists the people of every live tenant, one row per membership
+        with the account's email and the handle it holds in that tenant, ordered by
+        handle and keyset paginated
+      tags:
+        - account
   /api/v1/accounts/{email}/log:
     get:
       description: |-
@@ -15901,8 +15998,9 @@ components:
           description: Admins are the first administrators of the new tenant, each
             given the admin role there in the same operation as the tenant. A new
             address becomes a user; an address that already has an account keeps it,
-            with its password and second factor. Omitted creates a tenant with no
-            members.
+            with its password and second factor. An entry whose email holds no "@"
+            names an existing account by its handle instead, and is refused when no
+            account or more than one holds it. Omitted creates a tenant with no members.
           items:
             $ref: '#/components/schemas/TenantAdminInput'
           type: array
@@ -20386,6 +20484,32 @@ components:
           format: date-time
           type: string
       type: object
+    TenantAccount:
+      description: TenantAccount is one account's membership in one tenant, as a global
+        admin's listing of every tenant's people shows it.
+      properties:
+        actor_id:
+          description: ActorID is the account's actor in the tenant.
+          type: string
+        display_name:
+          description: DisplayName is the name shown for the account in that tenant.
+          type: string
+        email:
+          description: Email is the account's sign-in address.
+          type: string
+        handle:
+          description: Handle is that actor's handle, unique within the tenant only.
+          type: string
+        tenant_key:
+          description: TenantKey is the tenant's key.
+          type: string
+        tenant_name:
+          description: TenantName is the tenant's name.
+          type: string
+        user_id:
+          description: UserID is the account.
+          type: string
+      type: object
     TenantAdminInput:
       description: TenantAdminInput names one first administrator of a new tenant.
       properties:
@@ -20394,6 +20518,8 @@ components:
           type: string
         email:
           description: Email is the administrator's sign-in address, lowercased. Required.
+            A value with no "@" is the handle of an existing account in any tenant,
+            which must be held by exactly one account.
           type: string
         handle:
           description: Handle is the administrator's short name in the new tenant,

@@ -109,6 +109,11 @@ type UnscopedTx interface {
 	// the caller's tenant needs all of them; it reads the account's actors
 	// and memberships and nothing they own.
 	ListMemberships(ctx context.Context, userID string) ([]core.AccountMembership, error)
+	// ListAccounts lists the people of every live tenant, one row per
+	// membership, ordered by handle and actor, through the same door as
+	// ListMemberships. A global admin picks a new tenant's first admins from
+	// it, and a handle names one of them only when it is held once.
+	ListAccounts(ctx context.Context, q AccountQuery) ([]core.TenantAccount, error)
 	// FindSSHKeysByFingerprint returns every live enrolment of a fingerprint,
 	// across tenants. An SSH client proves a key before any tenant is known, so
 	// this is the one lookup that cannot be scoped; the caller narrows to a
@@ -144,6 +149,16 @@ type UnscopedTx interface {
 
 	Commit() error
 	Rollback() error
+}
+
+// AccountQuery selects a page of ListAccounts: the rows after the (handle,
+// actor) position, at most Limit of them, narrowed to one lowercased handle
+// when Handle is set.
+type AccountQuery struct {
+	Handle      string
+	AfterHandle string
+	AfterActor  string
+	Limit       int
 }
 
 // TenantTx covers domains and membership within one tenant.

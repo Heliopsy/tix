@@ -49,7 +49,8 @@ const (
 
 // accountLookupSetting is the per-transaction flag that admits listing an
 // account's memberships across tenants: an account is global, and whether a
-// change to it reaches past the caller's tenant depends on all of them.
+// change to it reaches past the caller's tenant depends on all of them. The
+// global admin's listing of every tenant's people goes through it too.
 // accountLookupPolicy grants it on actors and tenant_members alone, for SELECT
 // alone, on the same terms as the SSH and domain ones.
 const (
