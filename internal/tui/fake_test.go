@@ -826,6 +826,9 @@ func (f *fakeService) GrantGlobalAdmin(context.Context, core.GlobalAdminInput) (
 }
 func (f *fakeService) RevokeGlobalAdmin(context.Context, string) error       { return nil }
 func (f *fakeService) ListGlobalAdmins(context.Context) ([]core.User, error) { return nil, nil }
+func (f *fakeService) ListAccounts(context.Context, core.AccountFilter) ([]core.TenantAccount, string, error) {
+	return nil, "", nil
+}
 func (f *fakeService) ListTenantUsers(context.Context, string, core.UserFilter) ([]core.TenantUser, string, error) {
 	return nil, "", nil
 }

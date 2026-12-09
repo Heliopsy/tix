@@ -429,3 +429,85 @@ test("a click anywhere else is not a column move", () => {
   target.closest = () => null;
   assert.equal(forms.onColumnMove({ target, preventDefault() { throw new Error("prevented"); } }), false);
 });
+
+// adminList is a stub ol of First admins rows, each an li holding one input
+// and, when refused, its message.
+function adminList(values, refused = -1) {
+  const list = { id: "tenant-admins", children: [] };
+  Object.defineProperty(list, "lastElementChild", { get() { return this.children[this.children.length - 1] || null; } });
+  list.appendChild = (row) => { list.children.push(row); };
+  const row = (value, error) => {
+    const input = node({ value: value, ...(error ? { "aria-invalid": "true", "aria-describedby": "e" } : {}) });
+    input.value = value;
+    input.id = "tenant-admins-x";
+    input.focused = false;
+    input.focus = () => { input.focused = true; };
+    const notes = error ? [{ removed: false, remove() { this.removed = true; notes.splice(notes.indexOf(this), 1); } }] : [];
+    const li = {
+      input, notes,
+      querySelector(sel) { return sel === "input" ? input : null; },
+      querySelectorAll(sel) { return sel === ".field-error" ? [...notes] : []; },
+      cloneNode() {
+        const copy = row(input.value, notes.length > 0);
+        return copy;
+      },
+    };
+    return li;
+  };
+  values.forEach((v, i) => list.children.push(row(v, i === refused)));
+  return list;
+}
+
+function loadWith(list) {
+  const document = { getElementById: (id) => (id === list.id ? list : null) };
+  const ctx = bareContext({ document, navigator: { platform: "Linux" } });
+  run(ctx, "forms.js");
+  return ctx.tixForms;
+}
+
+function addButton(max) {
+  const btn = node({ "data-addrow": "tenant-admins", "data-addrow-max": String(max) });
+  btn.hidden = true;
+  btn.closest = (sel) => (sel === "button[data-addrow]" ? btn : null);
+  return btn;
+}
+
+test("Add another appends an empty, unrefused row and focuses it", () => {
+  const list = adminList(["ada@example.com", "pax"], 1);
+  const forms = loadWith(list);
+  const btn = addButton(10);
+  let prevented = false;
+  assert.equal(forms.onAddRow({ target: btn, preventDefault() { prevented = true; } }), true);
+  assert.equal(prevented, true);
+  assert.equal(list.children.length, 3);
+  const added = list.children[2].input;
+  assert.equal(added.value, "");
+  assert.equal(added.getAttribute("value"), null);
+  assert.equal(added.getAttribute("aria-invalid"), null);
+  assert.equal(added.getAttribute("aria-describedby"), null);
+  assert.equal(list.children[2].notes.length, 0);
+  assert.equal(added.id, "tenant-admins-2");
+  assert.equal(added.focused, true);
+  assert.equal(list.children[1].input.value, "pax");
+  assert.equal(btn.hidden, false);
+});
+
+test("Add another stops at the most rows the list may hold", () => {
+  const list = adminList(["", ""]);
+  const forms = loadWith(list);
+  const btn = addButton(3);
+  forms.onAddRow({ target: btn, preventDefault() {} });
+  assert.equal(list.children.length, 3);
+  assert.equal(btn.hidden, true);
+  forms.onAddRow({ target: btn, preventDefault() {} });
+  assert.equal(list.children.length, 3);
+});
+
+test("a click anywhere else adds no row", () => {
+  const list = adminList([""]);
+  const forms = loadWith(list);
+  const target = node({}, {});
+  target.closest = () => null;
+  assert.equal(forms.onAddRow({ target, preventDefault() { throw new Error("prevented"); } }), false);
+  assert.equal(list.children.length, 1);
+});

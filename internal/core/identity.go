@@ -409,6 +409,25 @@ func SourceFrom(ctx context.Context) Source {
 	return SourceSystem
 }
 
+// TenantAccount is one account's membership in one tenant, as a global
+// admin's listing of every tenant's people shows it.
+type TenantAccount struct {
+	// UserID is the account.
+	UserID string `json:"user_id" yaml:"user_id"`
+	// Email is the account's sign-in address.
+	Email string `json:"email" yaml:"email"`
+	// DisplayName is the name shown for the account in that tenant.
+	DisplayName string `json:"display_name,omitempty" yaml:"display_name,omitempty"`
+	// ActorID is the account's actor in the tenant.
+	ActorID string `json:"actor_id" yaml:"actor_id"`
+	// Handle is that actor's handle, unique within the tenant only.
+	Handle string `json:"handle" yaml:"handle"`
+	// TenantKey is the tenant's key.
+	TenantKey string `json:"tenant_key" yaml:"tenant_key"`
+	// TenantName is the tenant's name.
+	TenantName string `json:"tenant_name" yaml:"tenant_name"`
+}
+
 // AccountMembership is one tenant an account belongs to: its actor there and
 // the role its membership grants.
 type AccountMembership struct {

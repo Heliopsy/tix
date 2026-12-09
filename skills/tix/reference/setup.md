@@ -144,7 +144,10 @@ tix tenant create acme --name "Acme" --admin ada@example.com -o json
 A tenant admin is refused with exit `5`. A key already in use is exit `4`, and
 nothing is created. An admin email that already has an account becomes an admin
 of the new tenant with its own password and second factor, so no password is
-printed for it.
+printed for it. An `--admin` with no `@` is the handle of an existing account;
+it is refused (exit `2`) when no account or more than one holds it, and the
+refusal names the matches. `tix global-admin accounts --handle NAME` shows who
+holds a handle.
 
 For an agent, mint one token per agent with `--require-claim`, and if you
 want history to name the agent, `--actor` an agent actor of its own:

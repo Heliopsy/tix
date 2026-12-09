@@ -515,6 +515,12 @@ func (s displayService) ImportTasks(a0 context.Context, a1 io.Reader, a2 core.Ta
 	return output.ForDisplayText(r0), r1
 }
 
+// ListAccounts returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) ListAccounts(a0 context.Context, a1 core.AccountFilter) ([]core.TenantAccount, string, error) {
+	r0, r1, r2 := s.Service.ListAccounts(a0, a1)
+	return output.ForDisplayText(r0), output.ForDisplayText(r1), r2
+}
+
 // ListActors returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) ListActors(a0 context.Context, a1 core.Page) ([]core.Actor, string, error) {
 	r0, r1, r2 := s.Service.ListActors(a0, a1)

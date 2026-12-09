@@ -27,3 +27,29 @@ func tenantAddressColumn(tenantID string) string {
 		" WHERE d.tenant_id = " + tenantID + " AND d.shared = ?" +
 		" ORDER BY (d.verified_at IS NULL), d.hostname LIMIT 1), '')"
 }
+
+// AccountsQuery lists the people of every live tenant, one row per
+// membership, ordered by handle and then actor, after the (handle, actor)
+// position given and at most limit rows. A handle, already lowercased,
+// narrows it to the memberships holding that handle. It reads accounts,
+// actors and memberships and nothing they own.
+func AccountsQuery(d Dialect, handle, afterHandle, afterActor string, limit int) (string, []any) {
+	b := &Builder{dialect: d}
+	q := "SELECT u.id, u.email, COALESCE(NULLIF(a.display_name, ''), u.display_name), a.id, a.handle, t.key, t.name" +
+		" FROM actors a" +
+		" JOIN tenant_members m ON m.tenant_id = a.tenant_id AND m.actor_id = a.id" +
+		" JOIN tenants t ON t.id = a.tenant_id" +
+		" JOIN users u ON u.id = a.user_id" +
+		" WHERE t.deleted_at IS NULL"
+	var args []any
+	if handle != "" {
+		q += " AND LOWER(a.handle) = ?"
+		args = append(args, handle)
+	}
+	if afterActor != "" {
+		q += " AND (a.handle > ? OR (a.handle = ? AND a.id > ?))"
+		args = append(args, afterHandle, afterHandle, afterActor)
+	}
+	q += " ORDER BY a.handle, a.id LIMIT ?"
+	return b.rebind(q), append(args, limit)
+}

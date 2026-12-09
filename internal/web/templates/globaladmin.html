@@ -127,10 +127,23 @@
     <div><label for="tenant-key">{{t "Key"}}</label><input id="tenant-key" name="key" value="{{$d.Value "key"}}" required autocapitalize="none" spellcheck="false"{{$d.Errors.Attrs "key"}}>{{with $d.Errors.On "key"}}{{template "field-error" .}}{{end}}</div>
     <div><label for="tenant-name">{{t "Name"}}</label><input id="tenant-name" name="name" value="{{$d.Value "name"}}" required{{$d.Errors.Attrs "name"}}>{{with $d.Errors.On "name"}}{{template "field-error" .}}{{end}}</div>
   </div>
-  <label for="tenant-admins">{{t "First admins"}}</label>
-  <textarea id="tenant-admins" name="admins" rows="3" autocapitalize="none" spellcheck="false"{{$d.Errors.Attrs "admins"}}>{{$d.Value "admins"}}</textarea>
-  {{with $d.Errors.On "admins"}}{{template "field-error" .}}{{end}}
-  <p class="muted">{{t "One email per line. Each becomes an admin of the new tenant. A new address gets a password generated and shown to you once; an address that already has an account keeps its own password and second factor."}}</p>
+  {{/* One input per admin, each suggesting the accounts in tenant-accounts.
+       Add another clones the last row (assets/forms.js); without scripting
+       the rows drawn here are all there are. A refusal about one admin sits
+       beneath its row, one about none of them beneath the list. */}}
+  <fieldset class="adminrows">
+    <legend>{{t "First admins"}}</legend>
+    <ol id="tenant-admins" class="adminrows-list">
+    {{range $v.AdminRows}}
+      <li><input id="tenant-admins-{{.Index}}" name="admins" value="{{.Value}}" list="tenant-accounts" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="{{t "Email address or handle"}}"{{$d.Errors.Attrs .Field}}>{{with $d.Errors.On .Field}}{{template "field-error" .}}{{end}}</li>
+    {{end}}
+    </ol>
+    <button type="button" class="secondary small" data-addrow="tenant-admins" data-addrow-max="{{$v.MaxAdmins}}" hidden>{{template "icon" "plus"}}<span class="btn-label">{{t "Add another"}}</span></button>
+    {{with $d.Errors.On "admins"}}{{template "field-error" .}}{{end}}
+    <datalist id="tenant-accounts">{{range $v.Accounts}}<option value="{{.Email}}" label="{{.Handle}} · {{.TenantName}} ({{.TenantKey}})"></option>{{end}}</datalist>
+    <p class="muted">{{t "One email address or handle per row. Each becomes an admin of the new tenant. A handle names somebody who already has an account. A new address gets a password generated and shown to you once; an existing account keeps its own password and second factor."}}</p>
+    {{if $v.AccountsCapped}}<p class="muted">{{t "Suggestions list the first %d accounts; type the address or handle of anybody else." $v.AccountLimit}}</p>{{end}}
+  </fieldset>
   <div class="actiondlg-foot">{{template "dlg-cancel" $sh.Back}}<button type="submit">{{t "Create tenant"}}</button></div>
 </form>
 {{template "dlg-end"}}

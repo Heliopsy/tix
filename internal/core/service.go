@@ -471,6 +471,12 @@ type AuthService interface {
 	RevokeGlobalAdmin(ctx context.Context, email string) error
 	// ListGlobalAdmins lists every global admin of the installation.
 	ListGlobalAdmins(ctx context.Context) ([]User, error)
+	// ListAccounts lists the people of every live tenant, one row per
+	// membership with the account's email and the handle it holds in that
+	// tenant, ordered by handle and keyset paginated. A handle narrows it to
+	// the people holding that handle anywhere. Global admin only; it is what
+	// a first admin of a new tenant is picked from.
+	ListAccounts(ctx context.Context, f AccountFilter) ([]TenantAccount, string, error)
 
 	// Login is one step of an interactive sign-in. It answers with a session
 	// when nothing further is needed, and with a challenge when the tenant

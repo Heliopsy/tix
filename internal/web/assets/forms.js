@@ -30,6 +30,12 @@
 // click moves the row, so the order the form posts its checkboxes in is the
 // order the reader arranged. Focus stays on the button that was pressed.
 //
+// A list of like inputs, such as the First admins of a new tenant, has an
+// Add another button, button[data-addrow], naming the list. A click copies
+// the list's last row, empty and without its refusal, and focuses it; the
+// button hides once the list holds data-addrow-max rows. It is hidden until
+// this script is here, and without it the rows the server drew are all.
+//
 // A housekeeping rule's number of days, label.hkdays, is shown only while its
 // select[data-hk-mode] says "days"; choosing that option moves focus into it.
 //
@@ -179,6 +185,8 @@
       var mod = lines[i].querySelector("[data-form-mod]");
       if (mod && mac) mod.textContent = "⌘";
     }
+    var adders = scope.querySelectorAll("button[data-addrow]");
+    for (var a = 0; a < adders.length; a++) adders[a].hidden = rowsFull(adders[a]);
     var forms = scope.querySelectorAll("form[data-form]");
     for (var j = 0; j < forms.length; j++) {
       var target = forms[j].querySelector("[data-key-target]");
@@ -305,11 +313,51 @@
     return true;
   }
 
+  // rowsList is the list an Add another button grows.
+  function rowsList(btn) {
+    var id = btn.getAttribute("data-addrow");
+    return id ? document.getElementById(id) : null;
+  }
+
+  // rowsFull reports whether the button's list holds as many rows as it may.
+  function rowsFull(btn) {
+    var list = rowsList(btn);
+    var most = parseInt(btn.getAttribute("data-addrow-max"), 10);
+    return !list || (most > 0 && list.children.length >= most);
+  }
+
+  // onAddRow appends an empty copy of a list's last row.
+  function onAddRow(event) {
+    var target = event.target;
+    if (!target || typeof target.closest !== "function") return false;
+    var btn = target.closest("button[data-addrow]");
+    if (!btn) return false;
+    event.preventDefault();
+    var list = rowsList(btn);
+    var last = list ? list.lastElementChild : null;
+    if (!last || rowsFull(btn)) return true;
+    var row = last.cloneNode(true);
+    var notes = row.querySelectorAll(".field-error");
+    for (var i = 0; i < notes.length; i++) notes[i].remove();
+    var input = row.querySelector("input");
+    if (input) {
+      input.value = "";
+      input.removeAttribute("value");
+      input.removeAttribute("aria-invalid");
+      input.removeAttribute("aria-describedby");
+      input.id = list.id + "-" + list.children.length;
+    }
+    list.appendChild(row);
+    btn.hidden = rowsFull(btn);
+    if (input && typeof input.focus === "function") input.focus();
+    return true;
+  }
+
   window.tixForms = {
     suggestKey: suggestKey, onKeydown: onKeydown, onInput: onInput, reveal: reveal, shortLabels: shortLabels,
     showDialog: showDialog, onDialogClick: onDialogClick, promote: promote, onHousekeepingMode: onHousekeepingMode,
     forgetDialog: forgetDialog,
-    onColumnMove: onColumnMove,
+    onColumnMove: onColumnMove, onAddRow: onAddRow,
   };
 
   if (typeof document === "undefined" || !document.addEventListener) return;
@@ -318,6 +366,7 @@
   document.addEventListener("change", onHousekeepingMode);
   document.addEventListener("click", onDialogClick, true);
   document.addEventListener("click", onColumnMove);
+  document.addEventListener("click", onAddRow);
   document.addEventListener("close", onDialogClose, true);
   reveal(document);
   promote(document);

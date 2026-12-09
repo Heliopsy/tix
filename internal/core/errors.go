@@ -107,6 +107,26 @@ func Errorf(kind Kind, format string, args ...any) *Error { return newf(kind, fo
 // page that loses everything else the reader typed.
 const DetailField = "field"
 
+// DetailIndex is the detail key naming which entry of a list field, from
+// zero, a refusal is about.
+const DetailIndex = "index"
+
+// IndexOf reports which entry of a list field a refusal names, and false when
+// it names none.
+func IndexOf(err error) (int, bool) {
+	var domain *Error
+	if !errors.As(err, &domain) {
+		return 0, false
+	}
+	switch index := domain.Details[DetailIndex].(type) {
+	case int:
+		return index, true
+	case float64:
+		return int(index), index == float64(int(index))
+	}
+	return 0, false
+}
+
 // FieldOf reports which field a refusal names, empty when it names none.
 func FieldOf(err error) string {
 	var domain *Error

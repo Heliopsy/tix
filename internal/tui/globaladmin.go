@@ -423,8 +423,8 @@ func GlobalLogForm() Form {
 	}
 }
 
-// AdminInputs reads the first admins from one line: addresses separated by
-// commas, semicolons or spaces, the way the web form takes them.
+// AdminInputs reads the first admins from one line: addresses, or handles of
+// existing accounts, separated by commas, semicolons or spaces.
 func AdminInputs(raw string) []core.TenantAdminInput {
 	fields := strings.FieldsFunc(raw, func(r rune) bool {
 		return r == ',' || r == ';' || r == ' ' || r == '\n' || r == '\t'

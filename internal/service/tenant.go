@@ -115,6 +115,12 @@ func (l *Local) CreateTenant(ctx context.Context, in core.CreateTenantInput) (*c
 	if err := in.Validate(); err != nil {
 		return nil, err
 	}
+	if in.Admins, err = l.resolveAdminHandles(ctx, in.Admins); err != nil {
+		return nil, err
+	}
+	if err := in.Validate(); err != nil {
+		return nil, err
+	}
 	key := strings.ToLower(strings.TrimSpace(in.Key))
 	accounts, err := l.existingAccounts(ctx, in.Admins)
 	if err != nil {
@@ -190,7 +196,7 @@ func (l *Local) existingAccounts(ctx context.Context, in []core.TenantAdminInput
 // password, so supplying one for it is refused rather than ignored.
 func (l *Local) prepareAdmins(ctx context.Context, in []core.TenantAdminInput, accounts map[string]*core.User) ([]pendingAdmin, error) {
 	out := make([]pendingAdmin, 0, len(in))
-	for _, a := range in {
+	for i, a := range in {
 		p := pendingAdmin{
 			email:       core.NormalEmail(a.Email),
 			handle:      a.HandleOrDefault(),
@@ -198,8 +204,8 @@ func (l *Local) prepareAdmins(ctx context.Context, in []core.TenantAdminInput, a
 		}
 		if acct := accounts[p.email]; acct != nil {
 			if a.Password != "" {
-				return nil, core.Invalid("%s already has an account, which keeps its own password; leave the "+
-					"password out", p.email).WithDetail(core.DetailField, "admins")
+				return nil, core.OnAdmin(core.Invalid("%s already has an account, which keeps its own password; "+
+					"leave the password out", p.email), i)
 			}
 			p.account = acct
 			out = append(out, p)

@@ -6,6 +6,7 @@ import (
 	"context"
 
 	"github.com/heliopsy/tix/internal/core"
+	"github.com/heliopsy/tix/internal/store"
 	sqlb "github.com/heliopsy/tix/internal/store/sql"
 )
 
@@ -31,6 +32,30 @@ func (t *tx) ListMemberships(ctx context.Context, userID string) ([]core.Account
 		out = append(out, m)
 	}
 	return out, mapRowsErr(rows, "listing memberships")
+}
+
+// ListAccounts lists the people of every live tenant, one row per membership.
+func (t *tx) ListAccounts(ctx context.Context, in store.AccountQuery) ([]core.TenantAccount, error) {
+	if err := t.accountLookup(ctx, true); err != nil {
+		return nil, err
+	}
+	defer func() { _ = t.accountLookup(ctx, false) }()
+
+	q, args := sqlb.AccountsQuery(dialect, in.Handle, in.AfterHandle, in.AfterActor, in.Limit)
+	rows, err := t.ex.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, mapErr(err, "listing accounts")
+	}
+	defer func() { _ = rows.Close() }()
+	out := []core.TenantAccount{}
+	for rows.Next() {
+		var a core.TenantAccount
+		if err := rows.Scan(&a.UserID, &a.Email, &a.DisplayName, &a.ActorID, &a.Handle, &a.TenantKey, &a.TenantName); err != nil {
+			return nil, mapErr(err, "scanning an account")
+		}
+		out = append(out, a)
+	}
+	return out, mapRowsErr(rows, "listing accounts")
 }
 
 // accountLookup raises or lowers the flag accountLookupPolicy reads. It is

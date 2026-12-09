@@ -84,7 +84,9 @@ admins with Grant and Revoke; and a Users button per tenant that opens that tena
 Manage dialog as Users. Below the accounts, a Domains section lists the tenant's hostnames, each marked shared
 or this tenant only, with Share this host or Stop sharing beside it (see
 [tenancy.md](tenancy.md#shared-domains)); a tenant's own Domains screen shows the same mark in its Shared
-column and cannot change it. A tenant created with first admins brings the screen back with their generated
+column and cannot change it. Create a tenant takes its first admins one per row, an address or the handle of
+an existing account, with Add another for more rows and suggestions drawn from every tenant's people. A tenant
+created with first admins brings the screen back with their generated
 passwords at the top, each with a Copy button, once; a reload shows none. See
 [tenancy.md](tenancy.md#global-admins).
 

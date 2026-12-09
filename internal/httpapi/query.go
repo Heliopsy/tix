@@ -255,6 +255,13 @@ type UserListQuery struct {
 	WithoutTOTP bool `query:"without_totp"`
 }
 
+// AccountListQuery is the filter the listing of every tenant's people reads.
+type AccountListQuery struct {
+	PageQuery
+	// Handle lists only the people holding this handle, in any tenant.
+	Handle string `query:"handle"`
+}
+
 // ProjectDeleteQuery is how a project deletion is asked for.
 type ProjectDeleteQuery struct {
 	// Archive is true to archive the project instead of deleting it, which
