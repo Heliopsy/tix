@@ -26,7 +26,7 @@ tix comment add default-3 "Skipped the Windows path: no Windows runner in CI to 
 `--name` labels it on the task. `--payload -` / `--file -` read stdin.
 
 **`artifact put` needs `--lease-token` while you hold the task; `comment add`
-never does**; see "What the lease covers" above. Drop `--lease-token` only
+never does**; see "What the lease covers" in SKILL.md. Drop `--lease-token` only
 when the task is genuinely unclaimed; on a claimed one it is exit `4`.
 `claim release --comment "..."` and `--result key=value` (repeatable) are the
 fast path when you're closing the task anyway, and need no token of their own.

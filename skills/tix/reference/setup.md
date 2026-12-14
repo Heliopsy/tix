@@ -444,14 +444,19 @@ tix mcp --server https://tix.example.com --token "$TIX_TOKEN"
 
 `tix mcp` serves the HTTP API to an MCP client over stdio, one tool per JSON
 operation, named after the operation with dots as underscores (`task_create`,
-`claim_next`). It needs a server and a token: it never opens a database.
+`claim_next`). It needs a server and a token to do anything, and never opens a
+database. Without them it still starts and lists its tools, so a registry can
+read them, and every call fails naming what is missing; a token the server
+refuses stops it with exit `5`.
 Tools the token has no scope for are not listed, and destructive ones
 (deletes, prune, bulk, reclaim) only appear with `--allow-destructive`.
 `tix mcp --list` prints every operation and what became of it. The CLI stays
 the complete interface; the project's `docs/mcp.md` owns the details.
 
 Registering it in Claude Code, Codex, OpenCode, Gemini CLI, Claude Desktop,
-Cursor, VS Code or Zed: see "Wiring it into a client" in `docs/mcp.md`. A person
+Cursor, VS Code, Zed, Goose, Cline, Kilo Code or OpenHands: see "Wiring it into
+a client" in `docs/mcp.md`. The Claude Code and Codex plugin and the Gemini CLI
+extension install it together with this skill. A person
 can open `/connect` on the server in a browser instead: it shows each snippet
 filled in with the server's address and a token it issues on the spot.
 
