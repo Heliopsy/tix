@@ -56,29 +56,91 @@ const (
 	MethodManaged
 )
 
-// managedRoots are directories a package manager owns. Matched as prefixes,
-// not as substrings: "/bin/" appears in ~/.local/bin/tix, which is where
-// install.sh puts the binary for a user who cannot write /usr/local/bin, and
-// treating that as managed refuses the most common install this command
-// exists to serve.
+// PackageManager is a tool that owns an installed binary, and how to upgrade
+// tix with it.
+type PackageManager struct {
+	// Name is how the user knows the tool.
+	Name string
+	// Upgrade is the command, or the advice, that upgrades tix through it.
+	Upgrade string
+}
+
+// managedPath is one place a package manager keeps what it installs.
+//
+// A root is matched as a prefix, not as a substring: "/bin/" appears in
+// ~/.local/bin/tix, which is where install.sh puts the binary for a user who
+// cannot write /usr/local/bin, and treating that as managed refuses the most
+// common install this command exists to serve. A fragment can sit under any
+// prefix, so it matches anywhere, ignoring case because Windows paths do.
+// An env root is a directory the user moved the manager's data to.
+type managedPath struct {
+	root, fragment, env, envSub string
+	manager                     PackageManager
+}
+
+var (
+	homebrew = PackageManager{"Homebrew", "brew upgrade tix"}
+	scoop    = PackageManager{"Scoop", "scoop update tix"}
+	winget   = PackageManager{"WinGet", "winget upgrade tix"}
+	mise     = PackageManager{"mise", "mise upgrade tix"}
+	aqua     = PackageManager{"aqua", "aqua update tix, then aqua install"}
+	asdf     = PackageManager{"asdf", "asdf install tix latest, then asdf set tix latest"}
+	system   = PackageManager{"the system package manager", "apt, dnf, pacman or whichever tool installed the package"}
+)
+
+// managedPaths are checked in order, so the specific entries come before the
+// system roots.
 //
 // Deliberately absent: /usr/local/bin. That is install.sh's own destination.
 // Homebrew reaches it through a symlink into Cellar, which the resolved path
 // exposes, so the overlap costs nothing.
-var managedRoots = []string{
-	"/nix/store/",
-	"/snap/",
-	"/var/lib/flatpak/",
-	"/usr/lib/",
-	"/usr/bin/",
-	"/bin/",
+var managedPaths = []managedPath{
+	{fragment: "/Cellar/", manager: homebrew},
+	{fragment: "/Caskroom/", manager: homebrew},
+	{root: "/home/linuxbrew/.linuxbrew/", manager: homebrew},
+	{fragment: "/scoop/apps/", manager: scoop},
+	{fragment: "/WinGet/Packages/", manager: winget},
+	{fragment: "/WinGet/Links/", manager: winget},
+	{env: "MISE_DATA_DIR", envSub: "installs/", manager: mise},
+	{fragment: "/mise/installs/", manager: mise},
+	{env: "AQUA_ROOT_DIR", manager: aqua},
+	{fragment: "/aquaproj-aqua/", manager: aqua},
+	{env: "ASDF_DATA_DIR", envSub: "installs/", manager: asdf},
+	{fragment: "/.asdf/installs/", manager: asdf},
+	{root: "/nix/store/", manager: PackageManager{"nix", "nix profile upgrade, or rebuild the configuration that installed it"}},
+	{root: "/snap/", manager: PackageManager{"snap", "snap refresh tix"}},
+	{root: "/var/lib/flatpak/", manager: PackageManager{"flatpak", "flatpak update"}},
+	{root: "/usr/lib/", manager: system},
+	{root: "/usr/bin/", manager: system},
+	{root: "/bin/", manager: system},
 }
 
-// managedFragments appear anywhere in the path of a managed install.
-// Homebrew's Cellar can sit under any prefix, so it cannot be anchored.
-var managedFragments = []string{"/Cellar/"}
+// match reports whether slashed, a path with forward slashes only, lies under p.
+func (p managedPath) match(slashed string, getenv func(string) string) bool {
+	switch {
+	case p.root != "":
+		return strings.HasPrefix(slashed, p.root)
+	case p.fragment != "":
+		return strings.Contains(strings.ToLower(slashed), strings.ToLower(p.fragment))
+	}
+	dir := getenv(p.env)
+	if dir == "" {
+		return false
+	}
+	dir = strings.TrimSuffix(slashes(dir), "/") + "/" + p.envSub
+	return strings.HasPrefix(slashed, dir)
+}
 
-// Detect reports how the binary at path was installed.
+// slashes turns either separator into a forward slash. filepath.ToSlash only
+// converts the host's own, and a Windows path has to be recognised wherever
+// the table is tested.
+func slashes(path string) string {
+	return strings.ReplaceAll(path, `\`, "/")
+}
+
+// Detect reports how the binary at path was installed and, for a managed
+// install, which package manager owns it. getenv reads the variables a
+// package manager uses to move its data directory.
 //
 // vcsRevision is the commit the toolchain recorded, and it is the
 // discriminator that matters: `go install pkg@version` has no checkout to
@@ -89,9 +151,9 @@ var managedFragments = []string{"/Cellar/"}
 // version that is indistinguishable from an installed one, so a locally built
 // binary was being refused as "installed with the Go toolchain" and told to
 // run `go install` to upgrade itself.
-func Detect(path, moduleVersion, vcsRevision string) Method {
+func Detect(path, moduleVersion, vcsRevision string, getenv func(string) string) (Method, PackageManager) {
 	if vcsRevision == "" && isModuleVersion(moduleVersion) {
-		return MethodGoInstall
+		return MethodGoInstall, PackageManager{}
 	}
 	// The resolved path, because a package manager is usually reached through
 	// a symlink: /opt/homebrew/bin/tix pointing into Cellar looks unmanaged
@@ -100,18 +162,13 @@ func Detect(path, moduleVersion, vcsRevision string) Method {
 	if r, err := filepath.EvalSymlinks(path); err == nil {
 		resolved = r
 	}
-	slashed := filepath.ToSlash(resolved)
-	for _, root := range managedRoots {
-		if strings.HasPrefix(slashed, root) {
-			return MethodManaged
+	slashed := slashes(resolved)
+	for _, p := range managedPaths {
+		if p.match(slashed, getenv) {
+			return MethodManaged, p.manager
 		}
 	}
-	for _, frag := range managedFragments {
-		if strings.Contains(slashed, frag) {
-			return MethodManaged
-		}
-	}
-	return MethodRelease
+	return MethodRelease, PackageManager{}
 }
 
 // pseudoVersion matches the version the module system invents for a commit no

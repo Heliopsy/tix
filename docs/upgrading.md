@@ -58,8 +58,24 @@ explains each part of that identity, including why the ref is a branch and not t
 | --- | --- |
 | Installed with `install.sh`, or unpacked by hand | Replaced in place |
 | Installed with `go install` | Refused; it names the `go install` command to re-run |
-| Under a package manager's prefix (nix, Homebrew Cellar, snap, flatpak, `/usr/bin`) | Refused; upgrade it the way you installed it |
+| Under a package manager's prefix | Refused; it names the package manager and its upgrade command |
 | The directory cannot be written | Refused **before** downloading anything |
+
+The package managers it recognises, by where the resolved binary lives. Either path separator matches, so a
+Windows path is recognised as one.
+
+| Package manager | Path | Upgrade with |
+| --- | --- | --- |
+| Homebrew | `/Cellar/`, `/Caskroom/`, `/home/linuxbrew/.linuxbrew/` | `brew upgrade tix` |
+| Scoop | `\scoop\apps\` | `scoop update tix` |
+| WinGet | `\WinGet\Packages\`, `\WinGet\Links\` | `winget upgrade tix` |
+| mise | `~/.local/share/mise/installs/`, or `installs/` under `MISE_DATA_DIR` | `mise upgrade tix` |
+| aqua | `~/.local/share/aquaproj-aqua/`, or `AQUA_ROOT_DIR` | `aqua update tix`, then `aqua install` |
+| asdf | `~/.asdf/installs/`, or `installs/` under `ASDF_DATA_DIR` | `asdf install tix latest`, then `asdf set tix latest` |
+| nix | `/nix/store/` | `nix profile upgrade`, or the configuration that installed it |
+| snap | `/snap/` | `snap refresh tix` |
+| flatpak | `/var/lib/flatpak/` | `flatpak update` |
+| the system package manager | `/usr/bin/`, `/usr/lib/`, `/bin/` | `apt`, `dnf`, `pacman` or whichever installed it |
 
 Overwriting a file another tool owns leaves that tool's database describing something that is no longer
 there, and the next upgrade from that tool silently reverts you.

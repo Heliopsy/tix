@@ -126,14 +126,20 @@ func refuseUnlessOurs(target string) error {
 			}
 		}
 	}
-	switch selfupdate.Detect(target, moduleVersion, revision) {
+	method, owner := selfupdate.Detect(target, moduleVersion, revision, os.Getenv)
+	return refusal(target, method, owner)
+}
+
+// refusal is the error for a binary this command may not replace, or nil.
+func refusal(target string, method selfupdate.Method, owner selfupdate.PackageManager) error {
+	switch method {
 	case selfupdate.MethodGoInstall:
 		return core.Invalid(
 			"this tix was installed with the Go toolchain, which owns it; upgrade with: go install github.com/%s@latest",
 			selfupdate.Repo)
 	case selfupdate.MethodManaged:
 		return core.Invalid(
-			"this tix at %s is managed by a package manager; upgrade it the way you installed it", target)
+			"this tix at %s is managed by %s, which owns it; upgrade with: %s", target, owner.Name, owner.Upgrade)
 	}
 	return nil
 }
