@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.73.0](https://github.com/Heliopsy/tix/compare/v0.72.0...v0.73.0) (2026-12-14)
+
+
+### Features
+
+* list tix in MCP registries and agent plugin marketplaces ([#427](https://github.com/Heliopsy/tix/issues/427)) ([185852f](https://github.com/Heliopsy/tix/commit/185852f93d404ee4ad7393a98ae085e5d5729186))
+
+
+### Bug Fixes
+
+* go 1.27.5, more package managers refused by tix update, current image in docs ([#425](https://github.com/Heliopsy/tix/issues/425)) ([c8744a3](https://github.com/Heliopsy/tix/commit/c8744a3c088fea9c47336f488e6226a0df35abe1))
+* **import:** read Taskwarrior exports and todo.txt files ([#426](https://github.com/Heliopsy/tix/issues/426)) ([99139ce](https://github.com/Heliopsy/tix/commit/99139ce41031525b5f2d744238dc84cbb1101ec7))
+
+
+### Dependencies
+
+* **deps:** bump playwright in /scripts/screenshots in the npm group ([3a3ab4f](https://github.com/Heliopsy/tix/commit/3a3ab4fcca6aa04c5348da52619310e74853e1ba))
+* **deps:** bump the go-modules group with 5 updates ([8aa6e83](https://github.com/Heliopsy/tix/commit/8aa6e83aff1138066da1851193df77256f15e7bb))
+
 ## [0.72.0](https://github.com/Heliopsy/tix/compare/v0.71.7...v0.72.0) (2026-12-09)
 
 

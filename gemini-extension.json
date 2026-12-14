@@ -1,12 +1,14 @@
 {
   "name": "tix",
-  "version": "0.72.0",
+  "version": "0.73.0",
   "description": "Work a tix task queue: claim the next task under a lease, renew it, report results and recover after a crash. Needs the tix binary on PATH.",
   "contextFileName": "gemini-context.md",
   "mcpServers": {
     "tix": {
       "command": "tix",
-      "args": ["mcp"]
+      "args": [
+        "mcp"
+      ]
     }
   },
   "settings": [
