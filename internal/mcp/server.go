@@ -25,6 +25,17 @@ type Caller interface {
 	Raw(ctx context.Context, method, path string, q url.Values, body []byte) ([]byte, error)
 }
 
+// Unavailable is the caller of a server started without a usable connection:
+// every call fails with err, which names what is missing, so a client can
+// still list the tools without any of them reaching a server.
+func Unavailable(err error) Caller { return unavailable{err} }
+
+type unavailable struct{ err error }
+
+func (u unavailable) Raw(context.Context, string, string, url.Values, []byte) ([]byte, error) {
+	return nil, u.err
+}
+
 // instructions is what the server tells a client about itself.
 const instructions = "Tools for tix, a task tracker built for agents and people. " +
 	"Each tool is one call to the tix HTTP API. Tasks are named by their ref, such as infra-42. " +

@@ -1,0 +1,16 @@
+{
+  "name": "heliopsy",
+  "owner": {
+    "name": "Heliopsy",
+    "url": "https://github.com/Heliopsy"
+  },
+  "description": "tix, the task tracker shared by people and AI agents",
+  "plugins": [
+    {
+      "name": "tix",
+      "source": "./integrations/claude-code/tix",
+      "description": "Skills for working a tix task queue under a lease, and the tix MCP server",
+      "category": "productivity"
+    }
+  ]
+}

@@ -44,7 +44,7 @@ type Snippet struct {
 	// Note is one sentence about where it goes or what it does.
 	Note string
 	// Lang is the fence language docs/mcp.md writes it under: sh, json,
-	// toml or powershell.
+	// toml, yaml or powershell.
 	Lang string
 	// Text is the snippet itself.
 	Text string
@@ -74,7 +74,7 @@ const SkillURL = "https://tix.red/skill.md"
 
 // SkillReferences are the reference files beside SKILL.md, published under
 // https://tix.red/reference/. A test checks them against skills/tix/reference.
-var SkillReferences = []string{"queries", "recovery", "setup", "ssh"}
+var SkillReferences = []string{"claim-exec", "comments", "leases", "output", "queries", "recovery", "setup", "ssh", "tasks"}
 
 // Presets are the scope bundles the token form offers besides a custom set.
 var Presets = []Preset{
@@ -230,6 +230,25 @@ func MCPClients(t Target) []Client {
 			{Path: "settings.json", Lang: "json", Text: serversJSON("context_servers", t, nil),
 				Note: "Zed's settings file, opened with zed: open settings file."},
 		}},
+		{ID: "goose", Name: "Goose", Snippets: []Snippet{
+			{Path: "~/.config/goose/config.yaml", Lang: "yaml", Text: gooseYAML(t),
+				Note: "Goose's configuration file. The variables go under envs."},
+		}},
+		{ID: "cline", Name: "Cline", Snippets: []Snippet{
+			{Path: "~/.cline/data/settings/cline_mcp_settings.json", Lang: "json", Text: serversJSON("mcpServers", t, nil),
+				Note: "The Cline CLI reads this file. In the VS Code extension, open MCP Servers, then Configure MCP Servers, and add the same entry."},
+		}},
+		{ID: "kilo", Name: "Kilo Code", Snippets: []Snippet{
+			{Path: "kilo.json", Lang: "json", Text: localJSON(t, ""),
+				Note: "In a project, or ~/.config/kilo/kilo.json for every project. The command and its arguments are one array, and the variables go under environment."},
+		}},
+		{ID: "openhands", Name: "OpenHands", Snippets: []Snippet{
+			{Title: "Command line", Lang: "sh",
+				Text: "openhands mcp add tix --transport stdio --env TIX_SERVER_URL=" + shellWord(t.URL) +
+					" --env TIX_TOKEN=" + t.Token + " tix -- mcp"},
+			{Path: "~/.openhands/mcp.json", Lang: "json", Text: serversJSON("mcpServers", t, nil),
+				Note: "The file the command writes, read by the OpenHands CLI, which upstream no longer maintains."},
+		}},
 	}
 	for _, c := range clients {
 		for i := range c.Snippets {
@@ -255,11 +274,27 @@ func serversJSON(top string, t Target, lead []string) string {
 }
 
 // openCodeJSON is OpenCode's shape, which differs in every key.
-func openCodeJSON(t Target) string {
-	return "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"tix\": {\n" +
+func openCodeJSON(t Target) string { return localJSON(t, "https://opencode.ai/config.json") }
+
+// localJSON is the shape OpenCode and Kilo Code share: one command array and
+// an environment, under mcp, with the schema named when there is one.
+func localJSON(t Target, schema string) string {
+	head := "{\n"
+	if schema != "" {
+		head += "  \"$schema\": " + quote(schema) + ",\n"
+	}
+	return head + "  \"mcp\": {\n    \"tix\": {\n" +
 		"      \"type\": \"local\",\n      \"command\": [\"tix\", \"mcp\"],\n      \"enabled\": true,\n" +
 		"      \"environment\": {\n        \"TIX_SERVER_URL\": " + quote(t.URL) + ",\n" +
 		"        \"TIX_TOKEN\": " + quote(t.Token) + "\n      }\n    }\n  }\n}"
+}
+
+// gooseYAML is Goose's extension entry. The values are JSON strings, which
+// YAML reads as double-quoted scalars.
+func gooseYAML(t Target) string {
+	return "extensions:\n  tix:\n    name: tix\n    type: stdio\n    cmd: tix\n    args: [mcp]\n" +
+		"    enabled: true\n    timeout: 300\n    envs:\n" +
+		"      TIX_SERVER_URL: " + quote(t.URL) + "\n      TIX_TOKEN: " + quote(t.Token)
 }
 
 // Skill installs the agent skill.

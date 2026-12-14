@@ -3,12 +3,15 @@
 package cmd
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v4"
 )
 
 // gettingStartedDir is the skill for a person new to tix. It is published
@@ -23,18 +26,47 @@ const (
 // frontMatter matches the block between the opening and closing --- lines.
 var frontMatter = regexp.MustCompile(`(?s)\A---\n(.*?)\n---\n`)
 
-// frontMatterField reads one top-level key out of a front matter block.
-func frontMatterField(block, key string) string {
-	for _, line := range strings.Split(block, "\n") {
-		if v, ok := strings.CutPrefix(line, key+":"); ok {
-			return strings.TrimSpace(v)
+// specFields are the front matter keys the Agent Skills specification
+// allows. Anything else goes under metadata, a map of strings: the reference
+// validator and claude.ai refuse a skill with another top-level key.
+var specFields = map[string]bool{
+	"name": true, "description": true, "license": true, "compatibility": true, "metadata": true, "allowed-tools": true,
+}
+
+// skillFrontMatter is the part of a front matter block the guards read.
+type skillFrontMatter struct {
+	Name        string            `yaml:"name"`
+	Description string            `yaml:"description"`
+	Metadata    map[string]string `yaml:"metadata"`
+}
+
+// parseFrontMatter decodes a front matter block, failing on a top-level key
+// the specification does not allow or a metadata value that is not a string.
+func parseFrontMatter(block string) (skillFrontMatter, error) {
+	var keys map[string]any
+	if err := yaml.Unmarshal([]byte(block), &keys); err != nil {
+		return skillFrontMatter{}, err
+	}
+	for key := range keys {
+		if !specFields[key] {
+			return skillFrontMatter{}, fmt.Errorf("top-level key %q is not in the Agent Skills specification; put it under metadata", key)
 		}
 	}
-	return ""
+	if meta, ok := keys["metadata"].(map[string]any); ok {
+		for key, v := range meta {
+			if _, isString := v.(string); !isString {
+				return skillFrontMatter{}, fmt.Errorf("metadata %q is %T, want a string", key, v)
+			}
+		}
+	}
+	var fm skillFrontMatter
+	err := yaml.Unmarshal([]byte(block), &fm)
+	return fm, err
 }
 
 // TestEverySkillHasFrontMatter fails when a skill under skills/ is missing the
-// fields an agent picks it by, or the version the site's mirror reads.
+// fields an agent picks it by or the version the site's mirror reads, or
+// carries a key the Agent Skills specification does not allow.
 func TestEverySkillHasFrontMatter(t *testing.T) {
 	entries, err := os.ReadDir(skillsRoot)
 	if err != nil {
@@ -57,14 +89,20 @@ func TestEverySkillHasFrontMatter(t *testing.T) {
 			t.Errorf("%s does not open with a --- front matter block", path)
 			continue
 		}
-		if name := frontMatterField(m[1], "name"); name != e.Name() {
-			t.Errorf("%s names itself %q, want its directory name %q", path, name, e.Name())
+		fm, err := parseFrontMatter(m[1])
+		if err != nil {
+			t.Errorf("%s: %v", path, err)
+			continue
 		}
-		if frontMatterField(m[1], "description") == "" {
-			t.Errorf("%s has no description, which is what an agent chooses a skill by", path)
+		if fm.Name != e.Name() {
+			t.Errorf("%s names itself %q, want its directory name %q", path, fm.Name, e.Name())
 		}
-		if v, err := strconv.Atoi(frontMatterField(m[1], "version")); err != nil || v < 1 {
-			t.Errorf("%s has version %q, want a positive integer", path, frontMatterField(m[1], "version"))
+		if fm.Description == "" || len(fm.Description) > 1024 {
+			t.Errorf("%s has a description of %d characters, want 1 to 1024: it is what an agent chooses a skill by",
+				path, len(fm.Description))
+		}
+		if v, err := strconv.Atoi(fm.Metadata["version"]); err != nil || v < 1 {
+			t.Errorf("%s has metadata version %q, want a positive integer", path, fm.Metadata["version"])
 		}
 		if !verifiedAgainst.MatchString(m[1]) {
 			t.Errorf("%s carries no verified-against marker in its front matter", path)

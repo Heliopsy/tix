@@ -729,6 +729,26 @@ spec:
 # the views table against the view list (internal/tui/docs_test.go), the gap
 # figure against the registry (internal/capability/docs_test.go), and README's
 # command block against the Cobra tree (cmd/docs_readme_test.go).
+# The Claude Code and Codex plugin carries its own copy of skills/, so that
+# installing it copies a few files rather than the whole repository.
+# listing_test.go fails while the copy differs from skills/.
+plugin-sync:
+    rm -rf integrations/claude-code/tix/skills
+    cp -R skills integrations/claude-code/tix/skills
+
+# server.json and glama.json against the schemas they name. The MCP Registry
+# refuses a server.json its schema rejects, and only at publish time, after the
+# release is out; this finds it on the pull request. The schema is read from
+# the file's own $schema, so moving to a new one is a one-line change.
+listing-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    spec="check-jsonschema==0.40.0"
+    if command -v uvx >/dev/null; then run=(uvx --from "$spec" check-jsonschema); else run=(pipx run --spec "$spec" check-jsonschema); fi
+    for f in server.json glama.json; do
+      "${run[@]}" --schemafile "$(jq -r '."$schema"' "$f")" "$f"
+    done
+
 docs-check:
     #!/usr/bin/env bash
     set -euo pipefail

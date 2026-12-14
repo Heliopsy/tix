@@ -343,3 +343,98 @@ jobs:
               "$REPO@$child" >/dev/null
             echo "sbom attestation verified for $arch at $child"
           done
+
+  # The MCP Registry entry, server.json, names the image this release pushed,
+  # so it is published only once that image is up, signed and verified. The
+  # registry reads the image's io.modelcontextprotocol.server.name label to
+  # check the image belongs to the server, and a version it holds can never be
+  # replaced, so a run for a version already there (a dispatch with image_only,
+  # say) reports it and stops. Pre-releases are not published: the registry has
+  # no channel for them and treats every version as the latest.
+  mcp-registry:
+    name: MCP Registry
+    needs: image
+    if: >-
+      ${{ always() && needs.image.result == 'success' &&
+      !contains(inputs.ref || github.ref_name, '-') }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      # mcp-publisher logs in with the runner's OIDC token, which the registry
+      # maps to the io.github.Heliopsy namespace. There is no stored secret.
+      id-token: write
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.30
+      # sha256 of mcp-publisher_linux_amd64.tar.gz, from that release's
+      # registry_1.8.30_checksums.txt.
+      MCP_PUBLISHER_SHA256: a0d546ee7d174b8c47465be5053df11992faf805cc13fb76720cb5c7b446247f
+      SERVER_NAME: io.github.Heliopsy/tix
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      # The download helper from this workflow's own commit, as in the image
+      # job: an older tag may predate it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: .ci-actions
+          sparse-checkout: .github/actions
+          persist-credentials: false
+
+      - name: Skip a version the registry already holds
+        id: existing
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          tag="${REF:-${GITHUB_REF_NAME}}"
+          version="${tag#v}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          url="https://registry.modelcontextprotocol.io/v0.1/servers/${SERVER_NAME/\//%2F}/versions/$version"
+          for i in 1 2 3; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' "$url" || echo 000)
+            case "$code" in
+              200)
+                echo "::notice::$SERVER_NAME $version is already in the MCP Registry; nothing to publish"
+                echo "publish=false" >> "$GITHUB_OUTPUT"
+                exit 0 ;;
+              404)
+                echo "publish=true" >> "$GITHUB_OUTPUT"
+                exit 0 ;;
+            esac
+            echo "attempt $i of 3: the registry answered $code for $url" >&2
+            sleep $((i * 15))
+          done
+          echo "could not tell whether $SERVER_NAME $version is published" >&2
+          exit 1
+
+      - name: Install mcp-publisher
+        if: steps.existing.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          .ci-actions/.github/actions/fetch-release-asset.sh modelcontextprotocol/registry \
+            "$MCP_PUBLISHER_VERSION" mcp-publisher_linux_amd64.tar.gz \
+            "$MCP_PUBLISHER_SHA256" mcp-publisher.tar.gz
+          tar -xzf mcp-publisher.tar.gz mcp-publisher
+
+      # server.json carries the version release-please gave it; the image tag
+      # inside the package identifier is pinned here, from the same tag, since
+      # release-please can bump a field but not part of one.
+      - name: Publish to the MCP Registry
+        if: steps.existing.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.existing.outputs.version }}
+        run: |
+          set -euo pipefail
+          jq --arg v "$VERSION" \
+            '.version = $v | .packages[0].identifier = (.packages[0].identifier | sub(":[^:]*$"; ":" + $v))' \
+            server.json > server.publish.json
+          jq -e --arg v "$VERSION" --arg n "$SERVER_NAME" \
+            '.name == $n and .version == $v and (.packages[0].identifier | endswith(":" + $v))' \
+            server.publish.json >/dev/null
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish --skip-existing server.publish.json

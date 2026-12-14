@@ -95,6 +95,10 @@ var Clients = []Client{
 	{ID: "cursor", Name: "Cursor", Launch: []string{"agent"}, Doc: "https://cursor.com/docs/cli/overview"},
 	{ID: "vscode", Name: "VS Code", Launch: []string{"code", "chat"}, Doc: "https://code.visualstudio.com/docs/configure/command-line"},
 	{ID: "zed", Name: "Zed", MCP: true},
+	{ID: "goose", Name: "Goose", Launch: []string{"goose", "run", "-s", "-t"}, Doc: "https://goose-docs.ai/docs/guides/goose-cli-commands"},
+	{ID: "cline", Name: "Cline", MCP: true},
+	{ID: "kilo", Name: "Kilo Code", MCP: true},
+	{ID: "openhands", Name: "OpenHands", Launch: []string{"openhands", "-t"}, Doc: "https://docs.openhands.dev/openhands/usage/cli/command-reference"},
 }
 
 // Snippet is one client's hand-off: the command to run, or empty when the

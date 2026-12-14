@@ -3,6 +3,10 @@
 package cmd
 
 import (
+	"errors"
+	neturl "net/url"
+	"strings"
+
 	"github.com/heliopsy/tix/api"
 	"github.com/heliopsy/tix/internal/client"
 	"github.com/heliopsy/tix/internal/connect"
@@ -30,8 +34,9 @@ func newMCPCmd(g *globals) *cobra.Command {
 			"binary carries, and each call is one request to the configured server with the configured token.\n\n" +
 			"Destructive tools are left out unless --allow-destructive is given or an overlay enables them, " +
 			"and tools whose scope the token lacks are not listed. --list prints every operation and what " +
-			"became of it without contacting a server. See docs/mcp.md.\n\n" +
-			"Exit codes: 2 no server is configured or the overlay is invalid, 5 the server refused the token.",
+			"became of it without contacting a server. With no server, no token, or a server it cannot reach, " +
+			"it still lists those tools and every call fails naming what is missing. See docs/mcp.md.\n\n" +
+			"Exit codes: 2 the overlay is invalid, 5 the server refused the token.",
 		Example: "  tix mcp --server https://tix.example.com --token \"$TIX_TOKEN\"\n" +
 			"  tix mcp --list\n" +
 			"  tix mcp --allow-destructive --overlay ~/.config/tix/mcp.yaml",
@@ -77,11 +82,16 @@ func runMCP(cmd *cobra.Command, g *globals, o mcpOptions) error {
 		return err
 	}
 	if target.Mode != connect.ModeRemote {
-		return usagef(cmd, "tix mcp talks to a tix server: pass --server, or select a context that names one")
+		return serveUnconnected(cmd, g, doc, ov, opts, core.Precondition("tix mcp is not connected to a tix server: "+
+			"set TIX_SERVER_URL and TIX_TOKEN, pass --server and --token, or select a context that names a server, "+
+			"then restart it"))
 	}
 	g.clientHint = core.ClientHintMCP
 	conn, ctx, err := g.dial(cmd)
 	if err != nil {
+		if cause := unconnected(err, g.credential(), target.URL); cause != nil {
+			return serveUnconnected(cmd, g, doc, ov, opts, cause)
+		}
 		return err
 	}
 	remote, ok := conn.Service.(*client.Client)
@@ -95,6 +105,39 @@ func runMCP(cmd *cobra.Command, g *globals, o mcpOptions) error {
 	}
 	g.diag(cmd, "tix mcp: %d tools for %s on %s", len(mcp.Exposed(tools)), conn.Actor.Handle, target.URL)
 	return mcp.Serve(ctx, mcp.NewServer(tools, remote, version.Version), cmd.InOrStdin(), cmd.OutOrStdout())
+}
+
+// unconnected returns why tix mcp serves without a connection, or nil when
+// the dial error should stop it: no token was given, or the server could not
+// be reached. A token the server refuses stops it, since that is a credential
+// somebody has to replace, not one still to be supplied.
+func unconnected(err error, token, url string) error {
+	var reach *neturl.Error
+	switch {
+	case strings.TrimSpace(token) == "" && core.IsKind(err, core.KindUnauthenticated):
+		return err
+	case errors.As(err, &reach):
+		return core.Upstream("tix mcp could not reach the tix server at %s when it started: %v; "+
+			"check the address, then restart it", url, reach.Err)
+	}
+	return nil
+}
+
+// serveUnconnected serves the tools a listing exposes, planned without a
+// token's scopes, each call failing with cause. The tool definitions are the
+// OpenAPI document every server hands out without a credential, so listing
+// them discloses nothing, and no call reaches a server.
+func serveUnconnected(cmd *cobra.Command, g *globals, doc *mcp.Document, ov mcp.Overlay, opts mcp.Options,
+	cause error,
+) error {
+	tools, err := mcp.Plan(doc, ov, opts)
+	if err != nil {
+		return core.Invalid("%v", err)
+	}
+	g.diag(cmd, "tix mcp: %d tools listed, every call fails until it is restarted connected: %v",
+		len(mcp.Exposed(tools)), cause)
+	return mcp.Serve(cmd.Context(), mcp.NewServer(tools, mcp.Unavailable(cause), version.Version),
+		cmd.InOrStdin(), cmd.OutOrStdout())
 }
 
 // mcpHasScope decides whether a tool needing scope is offered. A global admin

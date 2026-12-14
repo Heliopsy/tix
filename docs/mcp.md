@@ -32,9 +32,12 @@ in its environment. Below, URL stands for your server's address, such as `https:
 for the token you just minted. Any client not listed here that launches a stdio server takes the same command
 and environment.
 
-Startup asks the server who the token belongs to, so a wrong URL or a refused token ends the process with a
-message on standard error before the client sees any tools. A client started from a desktop launcher may not
-see your shell's `PATH`; give it the absolute path to `tix` as the command if it cannot start the server.
+Startup asks the server who the token belongs to, so a token the server refuses ends the process with a
+message on standard error before the client sees any tools. A missing server, a missing token or an address
+nothing answers at does not: the tools are still listed and every call fails saying what is missing (see
+[Without a server](#without-a-server)), and the same message goes to standard error at startup. A client
+started from a desktop launcher may not see your shell's `PATH`; give it the absolute path to `tix` as the
+command if it cannot start the server.
 
 Only stdio is served. An HTTP transport would hand your token's authority to whoever reaches the port, and
 `tix serve` is already the network surface, with its own authentication.
@@ -216,6 +219,162 @@ In Zed's `settings.json`, opened with `zed: open settings file` ([docs](https://
 }
 ```
 
+### Goose
+
+In `~/.config/goose/config.yaml`, which is `%APPDATA%\Block\goose\config\config.yaml` on Windows
+([docs](https://goose-docs.ai/docs/getting-started/using-extensions)). The variables go under `envs`:
+
+```yaml
+extensions:
+  tix:
+    name: tix
+    type: stdio
+    cmd: tix
+    args: [mcp]
+    enabled: true
+    timeout: 300
+    envs:
+      TIX_SERVER_URL: "URL"
+      TIX_TOKEN: "TOKEN"
+```
+
+### Cline
+
+In `~/.cline/data/settings/cline_mcp_settings.json`, which the Cline CLI reads
+([docs](https://docs.cline.bot/mcp/adding-and-configuring-servers)). In the VS Code extension, open MCP Servers,
+then Configure MCP Servers, and add the same entry:
+
+```json
+{
+  "mcpServers": {
+    "tix": {
+      "command": "tix",
+      "args": ["mcp"],
+      "env": {
+        "TIX_SERVER_URL": "URL",
+        "TIX_TOKEN": "TOKEN"
+      }
+    }
+  }
+}
+```
+
+### Kilo Code
+
+In `kilo.json` in a project, or `~/.config/kilo/kilo.json` for every project
+([docs](https://kilo.ai/docs/automate/mcp/using-in-cli)). As in OpenCode, the command and its arguments are one
+array and the variables go under `environment`:
+
+```json
+{
+  "mcp": {
+    "tix": {
+      "type": "local",
+      "command": ["tix", "mcp"],
+      "enabled": true,
+      "environment": {
+        "TIX_SERVER_URL": "URL",
+        "TIX_TOKEN": "TOKEN"
+      }
+    }
+  }
+}
+```
+
+### OpenHands
+
+From the command line of the OpenHands CLI ([docs](https://docs.openhands.dev/openhands/usage/cli/mcp-servers)).
+Upstream no longer maintains that CLI. The server's command goes before `--` and its arguments after it:
+
+```sh
+openhands mcp add tix --transport stdio --env TIX_SERVER_URL=URL --env TIX_TOKEN=TOKEN tix -- mcp
+```
+
+That writes `~/.openhands/mcp.json`, which you can also edit by hand:
+
+```json
+{
+  "mcpServers": {
+    "tix": {
+      "command": "tix",
+      "args": ["mcp"],
+      "env": {
+        "TIX_SERVER_URL": "URL",
+        "TIX_TOKEN": "TOKEN"
+      }
+    }
+  }
+}
+```
+
+## Without a server
+
+Registries and client setup screens start a server before anybody has configured it, to read its tools. So
+`tix mcp` serves when it cannot connect, in three cases, and every tool call fails with a tool error instead
+of reaching anything:
+
+| Case | Each call answers |
+| --- | --- |
+| No server is configured, or the target is a local database | `precondition_failed`, naming `TIX_SERVER_URL` and `TIX_TOKEN` |
+| A server is configured and no token is given | `unauthenticated`, naming the `tix ctx add` command that stores one |
+| Nothing answers at the server's address at startup | `upstream`, naming the address |
+
+The tools listed are the ones `tix mcp --list` reports as `exposed`: the overlay and `--allow-destructive`
+apply, and scopes do not, because there is no token to read them from. That list is no secret. Every tool is
+generated from the OpenAPI document, which any server hands out at `/api/v1/openapi.json` without a
+credential, so it tells an unauthenticated client nothing it could not already read. Nothing about
+authentication changes: no call is sent, and once the server and token are set every call carries the token
+and the server checks it as it always does.
+
+`tix mcp` does not reconnect. Set the server and token, then restart it, which most clients do when you
+toggle the server off and on. A token the server refuses still stops `tix mcp` at startup with exit 5: that
+is a credential somebody has to replace, and a list of tools would hide it.
+
+In a container, `localhost` is the container, not your machine: point `TIX_SERVER_URL` at an address the
+container can reach.
+
+## Plugins, extensions and registries
+
+The repository carries the files these clients and registries read, so each installs tix from
+`Heliopsy/tix` with no copy kept anywhere else. None of them installs the `tix` binary: put it on `PATH` first
+(`curl -fsSL https://tix.red/install.sh | sh`).
+
+None of them carries a server address or a token either. The MCP server they start is `tix mcp` with no
+settings of its own, so it uses your current context (`tix ctx add NAME --server URL --token TOKEN --use`,
+[configuration.md](configuration.md)), or `TIX_SERVER_URL` and `TIX_TOKEN` where the client passes them
+through. With neither it still starts, and every call says what is missing ([Without a server](#without-a-server)).
+
+| Client or registry | Install | What it gets |
+| --- | --- | --- |
+| Claude Code | `/plugin install tix --marketplace Heliopsy/tix` | both skills and the MCP server |
+| Codex | `codex plugin marketplace add Heliopsy/tix`, then `codex plugin add tix@heliopsy` | both skills and the MCP server |
+| Gemini CLI | `gemini extensions install https://github.com/Heliopsy/tix` | both skills, the MCP server and a context file |
+| Any skills installer | `npx skills add Heliopsy/tix` | both skills |
+| MCP Registry | `io.github.Heliopsy/tix` | the container image run as `tix mcp` |
+
+On older Claude Code, `claude plugin marketplace add Heliopsy/tix` and then `claude plugin install tix@heliopsy`
+do the same. The plugin lives in `integrations/claude-code/tix`, which holds a copy of `skills/`, so an install
+copies a few files rather than the repository; Codex reads the same marketplace file,
+`.claude-plugin/marketplace.json`. Codex hands an MCP server only a short list of environment variables, and
+`TIX_TOKEN` is not on it, so under Codex the plugin's server reads your context.
+
+Gemini CLI asks for the server address and the token when it installs the extension, and passes them to the
+server as `TIX_SERVER_URL` and `TIX_TOKEN`, so enter both: an empty value set in the environment overrides the
+one your context holds. It does not pass on a variable from your shell whose name contains `TOKEN`, so
+`TIX_TOKEN` reaches the server only through that setting. The extension's manifest is
+`gemini-extension.json` at the root of the repository.
+
+The MCP Registry entry, `server.json`, runs the published image with your two variables:
+
+```sh
+podman run -i --rm -e TIX_SERVER_URL -e TIX_TOKEN ghcr.io/heliopsy/tix:VERSION mcp
+```
+
+Every release publishes it from the release workflow. `glama.json` lets the maintainers claim the Glama
+listing.
+
+<!-- TODO(owner): add the Glama score badge here and in the README once the listing is claimed. -->
+
 ## What becomes a tool
 
 | Rule | Effect |
@@ -311,5 +470,5 @@ anything.
 | Code | Meaning |
 | --- | --- |
 | 0 | the client closed the session |
-| 2 | no server is configured, or the overlay is invalid |
+| 2 | the overlay is invalid |
 | 5 | the server refused the token |

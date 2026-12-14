@@ -51,7 +51,7 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 
 # Binary and fixture files that cannot hold a comment.
 [[annotations]]
-path = ["screenshots/**", "tix.svg", "internal/web/assets/**.png"]
+path = ["screenshots/**", "tix.svg", "tix.png", "internal/web/assets/**.png"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "tix contributors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
@@ -60,6 +60,14 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 # a comment.
 [[annotations]]
 path = ["scripts/screenshots/*.json"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "tix contributors"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# The files that describe tix to MCP registries and agent clients, which are
+# JSON and cannot hold a comment.
+[[annotations]]
+path = ["server.json", "glama.json", "gemini-extension.json", ".claude-plugin/*.json", "integrations/claude-code/tix/.claude-plugin/*.json", "integrations/claude-code/tix/.mcp.json"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "tix contributors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"

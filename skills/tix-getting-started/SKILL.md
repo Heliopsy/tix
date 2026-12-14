@@ -1,8 +1,10 @@
 ---
 name: tix-getting-started
 description: Get a person started with tix, the task tracker shared by humans and AI agents. Use this when somebody is new to tix, asks "how do I start", "how do I install tix", "what is a tenant", "what is an instance", "which app should I use", or wants to connect a desktop app, the web browser, the Android app, the CLI, the terminal UI, SSH or an AI agent (MCP or CLI) for the first time. Covers asking how they want to use tix, the concepts (instance, tenant, project, task, workflow, people, agents and credentials, roles) with one running example, setup per interface, a first task walked through its workflow, and where to go next. For day-to-day work once tix is set up, use the main `tix` skill instead.
-version: 1
-verified-against: tix e3f99f9e (2026-11-09)
+license: AGPL-3.0-or-later
+metadata:
+  version: "1"
+  verified-against: tix e3f99f9e (2026-11-09)
 ---
 
 # Getting started with tix

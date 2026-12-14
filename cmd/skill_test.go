@@ -40,7 +40,8 @@ const (
 )
 
 // verifiedAgainst matches the one version marker the skill is allowed to carry.
-var verifiedAgainst = regexp.MustCompile(`(?m)^verified-against: tix ([0-9a-f]{7,40}) \([0-9]{4}-[0-9]{2}-[0-9]{2}\)$`)
+// It sits under metadata in the front matter, indented by two spaces.
+var verifiedAgainst = regexp.MustCompile(`(?m)^  verified-against: tix ([0-9a-f]{7,40}) \([0-9]{4}-[0-9]{2}-[0-9]{2}\)$`)
 
 // terminators end a command inside a line: what follows belongs to another
 // process or to the shell.
@@ -147,6 +148,28 @@ func TestSkillReferencesEveryFileItShips(t *testing.T) {
 		}
 		t.Errorf("the skill ships %s but SKILL.md links to no such file, so no agent ever opens it; "+
 			"link it from SKILL.md or delete it", name)
+	}
+}
+
+// skillLineLimit is the length the Agent Skills spec recommends SKILL.md stay
+// under. Detail past it belongs in a reference file one level deep.
+const skillLineLimit = 500
+
+// TestSkillLoadedFileStaysUnderTheRecommendedLength fails when SKILL.md grows
+// to the length the Agent Skills spec says to split at.
+//
+// SKILL.md is loaded whole every time the skill triggers, so every line in it
+// is paid for on every task. The hot path stays there; the rest moves to a
+// reference file an agent opens when it needs it.
+func TestSkillLoadedFileStaysUnderTheRecommendedLength(t *testing.T) {
+	body := readSkillFile(t, "SKILL.md")
+	n := strings.Count(body, "\n")
+	if !strings.HasSuffix(body, "\n") {
+		n++
+	}
+	if n >= skillLineLimit {
+		t.Errorf("%s is %d lines, want under %d; move detail into a file under reference/ and link it",
+			skillFile, n, skillLineLimit)
 	}
 }
 

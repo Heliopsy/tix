@@ -503,6 +503,11 @@ jobs:
       - name: Docs index is complete
         run: just docs-check
 
+      # server.json is only checked by the MCP Registry when a release
+      # publishes it, which is too late to fix it in the same release.
+      - name: Registry manifests match their schemas
+        run: just listing-check
+
   sast:
     name: SAST (gosec)
     if: ${{ !startsWith(github.head_ref, 'release-please--') }}

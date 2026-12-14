@@ -38,7 +38,10 @@ ARG DATE=unknown
 # org.opencontainers.image.source is what links a GHCR package back to the
 # repository that produced it, and what cosign and SBOM consumers read to find
 # the source. Without it the published package page points nowhere.
-LABEL org.opencontainers.image.title="tix" \
+# io.modelcontextprotocol.server.name is how the MCP Registry checks that this
+# image belongs to the server server.json names; it compares the two exactly.
+LABEL io.modelcontextprotocol.server.name="io.github.Heliopsy/tix" \
+      org.opencontainers.image.title="tix" \
       org.opencontainers.image.description="Task management for humans and AI agents" \
       org.opencontainers.image.source="https://github.com/heliopsy/tix" \
       org.opencontainers.image.documentation="https://github.com/heliopsy/tix/blob/main/README.md" \

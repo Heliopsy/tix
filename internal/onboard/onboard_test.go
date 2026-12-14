@@ -4,8 +4,11 @@ package onboard
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v4"
 
 	"github.com/heliopsy/tix/internal/docsmd"
 )
@@ -138,5 +141,31 @@ func TestShellWordQuotesOnlyWhatNeedsIt(t *testing.T) {
 		if got := shellWord(in); got != want {
 			t.Errorf("shellWord(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// TestYAMLSnippetsParse fails on a YAML snippet a client would refuse, and on
+// one that loses the address or token on the way.
+func TestYAMLSnippetsParse(t *testing.T) {
+	target := Target{URL: `https://a"b: #c`, Tenant: "t", Token: `x\y'z`}
+	var n int
+	for _, c := range MCPClients(target) {
+		for _, s := range c.Snippets {
+			if s.Lang != "yaml" {
+				continue
+			}
+			n++
+			var v map[string]any
+			if err := yaml.Unmarshal([]byte(s.Text), &v); err != nil {
+				t.Errorf("%s: the YAML snippet does not parse: %v\n%s", c.Name, err, s.Text)
+				continue
+			}
+			if !strings.Contains(fmt.Sprint(v), target.URL) || !strings.Contains(fmt.Sprint(v), target.Token) {
+				t.Errorf("%s: the YAML snippet lost the address or the token: %v", c.Name, v)
+			}
+		}
+	}
+	if n == 0 {
+		t.Fatal("no YAML snippet was checked; the reader stopped working")
 	}
 }

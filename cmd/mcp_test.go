@@ -5,12 +5,16 @@ package cmd
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/heliopsy/tix/internal/core"
 )
@@ -51,12 +55,6 @@ func TestMCPListDescribesThePlanWithoutAServer(t *testing.T) {
 
 func TestMCPRefusesWhatItCannotServe(t *testing.T) {
 	c := newCLI(t)
-	if got := c.run("mcp"); got.code != core.ExitUsage || !strings.Contains(got.err, "talks to a tix server") {
-		t.Errorf("tix mcp with no server exited %d: %s", got.code, got.err)
-	}
-	if _, err := os.Stat(c.dbPath()); !os.IsNotExist(err) {
-		t.Errorf("tix mcp with no server opened the zero-config store: %v", err)
-	}
 	bad := filepath.Join(c.home, "overlay.yaml")
 	if err := os.WriteFile(bad, []byte("operations:\n  task.nope: {hide: true, reason: x}\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -175,5 +173,129 @@ func TestMCPOffersGlobalAdminToolsOnlyToAGlobalAdmin(t *testing.T) {
 	}
 	if !mcpHasScope(&core.Actor{Scopes: []core.Scope{core.ScopeAll}}, core.ScopeTenantAdmin) {
 		t.Error("an ordinary scope stopped being offered")
+	}
+}
+
+// mcpClient starts tix mcp in environ and connects the SDK's MCP client to
+// its standard input and output, as an editor does. stop closes the session
+// and returns the exit code and standard error.
+func (c *cli) mcpClient(t *testing.T, environ []string, args ...string) (*sdk.ClientSession, func() (int, string)) {
+	t.Helper()
+	stdin, feed := io.Pipe()
+	replies, writer := io.Pipe()
+	done := make(chan int, 1)
+	var errb bytes.Buffer
+	go func() {
+		done <- Run(append([]string{"mcp"}, args...), stdin, writer, &errb, environ, c.home)
+		_ = writer.Close()
+		_ = stdin.Close()
+	}()
+	cs, err := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "1"}, nil).
+		Connect(context.Background(), &sdk.IOTransport{Reader: replies, Writer: feed}, nil)
+	if err != nil {
+		_ = feed.Close()
+		t.Fatalf("initializing tix mcp: %v (exit %d: %s)", err, <-done, errb.String())
+	}
+	return cs, func() (int, string) {
+		_ = cs.Close()
+		return <-done, errb.String()
+	}
+}
+
+// mcpToolsAndFirstCall lists the session's tools and calls task_list once.
+func mcpToolsAndFirstCall(t *testing.T, cs *sdk.ClientSession) ([]string, *sdk.CallToolResult) {
+	t.Helper()
+	var names []string
+	for tool, err := range cs.Tools(context.Background(), nil) {
+		if err != nil {
+			t.Fatalf("tools/list: %v", err)
+		}
+		names = append(names, tool.Name)
+	}
+	res, err := cs.CallTool(context.Background(), &sdk.CallToolParams{Name: "task_list", Arguments: map[string]any{}})
+	if err != nil {
+		t.Fatalf("tools/call task_list: %v", err)
+	}
+	return names, res
+}
+
+// TestMCPListsItsToolsWithoutAConnection is what a registry does to a server
+// it has never been configured for: initialize and list the tools. The list
+// is the one --list calls exposed, and every call fails naming what is
+// missing, without a request to anything or a store opened.
+func TestMCPListsItsToolsWithoutAConnection(t *testing.T) {
+	missing := freePort(t)
+	tests := []struct {
+		name    string
+		environ func(c *cli) []string
+		args    []string
+		code    core.Kind
+		says    string
+	}{
+		{"nothing configured", func(c *cli) []string { return c.bare() }, nil,
+			core.KindPrecondition, "TIX_SERVER_URL"},
+		{"a local database selected", func(c *cli) []string { return c.environ() }, nil,
+			core.KindPrecondition, "TIX_SERVER_URL"},
+		{"a server nobody answers at", func(c *cli) []string { return c.bare() }, []string{"--server", "http://" + missing, "--token", "tix_synthetic"},
+			core.KindUpstream, missing},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			c := newCLI(t)
+			want := mcpStates(t, c.mustRun("mcp", "--list", "-o", "json").out)
+			cs, stop := c.mcpClient(t, tc.environ(c), tc.args...)
+			names, res := mcpToolsAndFirstCall(t, cs)
+			if code, stderr := stop(); code != core.ExitOK {
+				t.Fatalf("tix mcp exited %d: %s", code, stderr)
+			}
+			var exposed []string
+			for tool, state := range want {
+				if state == "exposed" {
+					exposed = append(exposed, tool)
+				}
+			}
+			slices.Sort(exposed)
+			slices.Sort(names)
+			if !slices.Equal(names, exposed) || !slices.Contains(names, "task_create") || slices.Contains(names, "task_delete") {
+				t.Errorf("listed %d tools, want the %d --list exposes, task_create without task_delete", len(names), len(exposed))
+			}
+			text := res.Content[0].(*sdk.TextContent).Text
+			if !res.IsError || !strings.Contains(text, `"code":"`+string(tc.code)+`"`) || !strings.Contains(text, tc.says) {
+				t.Errorf("task_list answered %s, want a %s tool error naming %s", text, tc.code, tc.says)
+			}
+			if _, err := os.Stat(c.dbPath()); !os.IsNotExist(err) {
+				t.Errorf("tix mcp opened the zero-config store: %v", err)
+			}
+		})
+	}
+}
+
+// TestMCPWithoutATokenListsAndAsksForOne starts tix mcp against a running
+// server with no token: it lists its tools, and each call is refused naming
+// the command that stores a token, while a token the server refuses still
+// stops it at startup.
+func TestMCPWithoutATokenListsAndAsksForOne(t *testing.T) {
+	c := newCLI(t)
+	c.mustRun("task", "add", "a task nobody may read")
+	addr := freePort(t)
+	done := make(chan result, 1)
+	go func() { done <- c.run("serve", "--listen", addr) }()
+	waitFor(t, "http://"+addr+"/healthz")
+	defer stopServe(t, done)
+
+	cs, stop := c.mcpClient(t, c.bare(), "--server", "http://"+addr)
+	names, res := mcpToolsAndFirstCall(t, cs)
+	if code, stderr := stop(); code != core.ExitOK {
+		t.Fatalf("tix mcp without a token exited %d: %s", code, stderr)
+	}
+	text := res.Content[0].(*sdk.TextContent).Text
+	if !slices.Contains(names, "task_list") || !res.IsError ||
+		!strings.Contains(text, `"code":"unauthenticated"`) || !strings.Contains(text, "tix ctx add") ||
+		strings.Contains(text, "a task nobody may read") {
+		t.Errorf("without a token task_list answered %s from %d tools", text, len(names))
+	}
+
+	if got := c.run("mcp", "--server", "http://"+addr, "--token", "tix_synthetic_refused"); got.code != core.ExitPermission {
+		t.Errorf("tix mcp with a refused token exited %d, want %d: %s", got.code, core.ExitPermission, got.err)
 	}
 }

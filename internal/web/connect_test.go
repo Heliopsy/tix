@@ -73,7 +73,8 @@ func TestConnectScreenNamesThisServerAndTenant(t *testing.T) {
 	if strings.Contains(mcp, "TIX_SERVER_URL=URL") || strings.Contains(mcp, `&#34;URL&#34;`) {
 		t.Errorf("the MCP step still carries the docs' URL placeholder:\n%s", mcp)
 	}
-	for _, client := range []string{"Claude Code", "Codex", "OpenCode", "Gemini CLI", "Claude Desktop", "Cursor", "VS Code", "Zed"} {
+	for _, client := range []string{"Claude Code", "Codex", "OpenCode", "Gemini CLI", "Claude Desktop", "Cursor", "VS Code", "Zed",
+		"Goose", "Cline", "Kilo Code", "OpenHands"} {
 		if !strings.Contains(mcp, `role="tab"`) || !strings.Contains(mcp, ">"+client+"</a>") {
 			t.Errorf("the MCP step has no tab for %s", client)
 		}
