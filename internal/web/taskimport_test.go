@@ -139,6 +139,17 @@ func TestImportRunsFromAPastedListStraightToThePreview(t *testing.T) {
 	}
 }
 
+func TestImportReadsAnUploadedTodoTxtStraightToThePreview(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	b := f.as("alice")
+	preview := followTo(t, b.uploadImport(map[string]string{"go": "next"}, "todo.txt", "(A) Call the vet @phone\n"), "preview")
+	followTo(t, b.post(preview, url.Values{"go": {"import"}}), "result")
+	if !strings.Contains(b.page("/tasks?q=tag:phone"), "Call the vet") {
+		t.Errorf("the todo.txt context did not arrive as a tag")
+	}
+}
+
 func TestImportOffersSkipToPreviewWhenEveryColumnIsKnown(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)

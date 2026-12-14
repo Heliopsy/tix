@@ -630,8 +630,8 @@ type TransferService interface {
 	// spreadsheet would read as a formula starts with a quote.
 	ExportTasks(ctx context.Context, in TaskExportInput, w io.Writer) error
 	// ImportTasks reads a file of tasks into one project: CSV, JSON or NDJSON,
-	// including files Jira, GitHub, Trello and Linear write, or a list of
-	// quick-add lines. Columns and values are mapped by the mapping file the
+	// including files Jira, GitHub, Trello, Linear and Taskwarrior write, a
+	// todo.txt file, or a list of quick-add lines. Columns and values are mapped by the mapping file the
 	// input carries, or by tix's own suggestion, which reads a tix export and
 	// the common headers as they are. A row matched by external id or
 	// reference is updated, skipped or created again as the mode says. A dry

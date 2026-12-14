@@ -26,10 +26,13 @@ func newImportTasksCmd(g *globals) *cobra.Command {
 		Short: "Read a file of tasks into one project",
 		Long: "Read a CSV, JSON or NDJSON file of tasks into one project, all or nothing. FILE is a path, " +
 			"or - or nothing for standard input.\n\n" +
+			"--format todotxt reads a todo.txt file, and a file named todo.txt or done.txt is read as one: " +
+			"x marks a task done, (A) is the highest priority, @context and +project become tags, " +
+			"and due: and rec: set the due date and the repeat rule.\n\n" +
 			"For a handful of tasks, tix task add once per task is simpler, and --lines reads a plain list: " +
 			"one task per line in quick-add syntax, such as 'Fix login due:fri #bug !high', with no mapping.\n\n" +
-			"No mapping file is needed for a tix export or for the usual headers of Jira, GitHub, Trello and " +
-			"Linear: tix suggests which column fills which field and how values such as statuses translate. " +
+			"No mapping file is needed for a tix export, a Taskwarrior task export or the usual headers of Jira, " +
+			"GitHub, Trello and Linear: tix suggests which column fills which field and how values such as statuses translate. " +
 			"Run with --dry-run first to see the suggestion, the first rows as they would be written and every " +
 			"row in error; --save-mapping writes the mapping in force to a file to edit and pass back with " +
 			"--mapping.\n\n" +
@@ -44,6 +47,8 @@ func newImportTasksCmd(g *globals) *cobra.Command {
 			"  tix import tasks -p infra jira.csv --dry-run --save-mapping jira.yaml\n" +
 			"  tix import tasks -p infra jira.csv --mapping jira.yaml\n" +
 			"  tix export tasks -p infra | tix import tasks -p ops\n" +
+			"  task export | tix import tasks -p home\n" +
+			"  tix import tasks -p home todo.txt\n" +
 			"  printf 'Fix login due:fri #bug\\nWrite release notes !high\\n' | tix import tasks -p infra --lines -",
 		Args: rangeArgs(0, 1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -113,14 +118,14 @@ func newImportTasksCmd(g *globals) *cobra.Command {
 	}
 	f := cmd.Flags()
 	f.StringVarP(&in.ProjectRef, "project", "p", "", "project to import into; the configured default project otherwise")
-	f.StringVar(&format, "format", "", "file format: csv|json|ndjson; detected when empty")
+	f.StringVar(&format, "format", "", "file format: csv|json|ndjson|todotxt; detected when empty")
 	f.StringVar(&mappingPath, "mapping", "", "mapping file, YAML or JSON; the suggestion when empty")
 	f.StringVar(&mode, "mode", "", "a row imported before: upsert (default) updates it, skip leaves it, create adds it again")
 	f.BoolVar(&in.DryRun, "dry-run", false, "report what would happen and write nothing")
 	f.IntVar(&in.Preview, "preview", 0, "rows a dry run shows, 20 by default, at most 200")
 	f.StringVar(&linesPath, "lines", "", "read a list instead, one task per line in quick-add syntax; - for standard input")
 	f.StringVar(&saveMappingPath, "save-mapping", "", "write the mapping in force to this file")
-	_ = cmd.RegisterFlagCompletionFunc("format", fixedCompletion([]string{"csv", "json", "ndjson"}))
+	_ = cmd.RegisterFlagCompletionFunc("format", fixedCompletion([]string{"csv", "json", "ndjson", "todotxt"}))
 	_ = cmd.RegisterFlagCompletionFunc("mode", fixedCompletion(flagValues(core.TaskImportModes)))
 	registerCompletions(g, cmd, "project")
 	return cmd

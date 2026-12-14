@@ -20,7 +20,8 @@ var statusWords = foldKeys(map[string]core.StateCategory{
 	"todo": core.CategoryTodo, "to do": core.CategoryTodo, "open": core.CategoryTodo,
 	"new": core.CategoryTodo, "backlog": core.CategoryTodo, "selected for development": core.CategoryTodo,
 	"triage": core.CategoryTodo, "reopened": core.CategoryTodo, "unstarted": core.CategoryTodo,
-	"Нова": core.CategoryTodo, "Нови": core.CategoryTodo, "За правене": core.CategoryTodo,
+	"pending": core.CategoryTodo,
+	"Нова":    core.CategoryTodo, "Нови": core.CategoryTodo, "За правене": core.CategoryTodo,
 	"Отворена":    core.CategoryTodo,
 	"in progress": core.CategoryInProgress, "doing": core.CategoryInProgress,
 	"started": core.CategoryInProgress, "active": core.CategoryInProgress,
@@ -38,7 +39,7 @@ var statusWords = foldKeys(map[string]core.StateCategory{
 	"cancelled": core.CategoryCancelled, "canceled": core.CategoryCancelled,
 	"won't do": core.CategoryCancelled, "wontfix": core.CategoryCancelled,
 	"won't fix": core.CategoryCancelled, "duplicate": core.CategoryCancelled,
-	"declined": core.CategoryCancelled, "rejected": core.CategoryCancelled,
+	"declined": core.CategoryCancelled, "rejected": core.CategoryCancelled, "deleted": core.CategoryCancelled,
 	"Отказана": core.CategoryCancelled, "Отменена": core.CategoryCancelled,
 })
 

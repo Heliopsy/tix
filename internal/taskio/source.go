@@ -24,6 +24,8 @@ func DetectSource(headers []string) string {
 		return SourceLinear
 	case has["idshort"] && has["idlist"]:
 		return SourceTrello
+	case has["uuid"] && has["description"] && has["status"] && has["entry"]:
+		return SourceTaskwarrior
 	}
 	return ""
 }

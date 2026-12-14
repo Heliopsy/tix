@@ -319,3 +319,82 @@ func TestImportRefusesWhatItCannotRead(t *testing.T) {
 		})
 	}
 }
+
+func TestImportReadsATaskwarriorExportAndAgainWithoutDuplicates(t *testing.T) {
+	f := newImportFixture(t)
+	raw, err := os.ReadFile(filepath.Join("..", "taskio", "testdata", "taskwarrior.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := f.importTasks(t, string(raw), core.TaskImportInput{Filename: "tasks.json"})
+	if res.Source != "taskwarrior" || !res.Committed || res.Created != 7 || res.Skipped != 1 || res.Failed != 0 {
+		t.Fatalf("import = source %q created %d skipped %d failed %d errors %v",
+			res.Source, res.Created, res.Skipped, res.Failed, res.Errors)
+	}
+	got := map[string]string{}
+	for _, row := range res.Preview {
+		if row.Action != core.ImportRowSkip {
+			got[row.Title] = row.Status
+		}
+	}
+	for title, status := range map[string]string{
+		"Renew the passport": "todo", "Draft the budget": "doing", "Water the plants": "done",
+		"Old idea": "cancelled", "Plan the trip": "todo", "Take out the bins": "todo",
+	} {
+		if got[title] != status {
+			t.Errorf("%q became %q, want %q", title, got[title], status)
+		}
+	}
+	trip := findTask(t, f, "Plan the trip")
+	if len(trip.DependsOn) != 2 {
+		t.Errorf("Plan the trip depends on %v, want both of its Taskwarrior dependencies", trip.DependsOn)
+	}
+	if bins := findTask(t, f, "Take out the bins"); bins.Recurrence == "" {
+		t.Error("the recurring instance lost its repeat rule")
+	}
+	again := f.importTasks(t, string(raw), core.TaskImportInput{Filename: "tasks.json"})
+	if !again.Committed || again.Created != 0 || again.Failed != 0 {
+		t.Errorf("importing the same export again = created %d failed %d errors %v", again.Created, again.Failed, again.Errors)
+	}
+	if n := f.count(t, "ops"); n != 7 {
+		t.Errorf("ops holds %d tasks after two imports, want 7", n)
+	}
+}
+
+func TestImportReadsATodoTxtFile(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "taskio", "testdata", "todo.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, in := range []core.TaskImportInput{{Format: core.TaskFormatTodoTxt}, {Filename: "todo.txt"}} {
+		f := newImportFixture(t)
+		res := f.importTasks(t, string(raw), in)
+		if res.Format != core.TaskFormatTodoTxt || !res.Committed || res.Created != 6 || res.Failed != 0 {
+			t.Fatalf("%+v: import = format %q created %d failed %d errors %v", in, res.Format, res.Created, res.Failed, res.Errors)
+		}
+		first := res.Preview[0]
+		if first.Title != "Thank Mom for the meatballs" || first.Priority != core.PriorityHighest ||
+			strings.Join(first.Tags, ",") != "phone" || first.Assignee != "" {
+			t.Errorf("first line = %+v, want @phone as a tag and (A) as highest", first)
+		}
+		if done := res.Preview[3]; done.Status != "done" {
+			t.Errorf("a line starting with x became %q, want done", done.Status)
+		}
+	}
+}
+
+func findTask(t *testing.T, f importFixture, title string) core.Task {
+	t.Helper()
+	page, err := f.l.ListTasks(f.ctx, core.TaskFilter{ProjectKeys: []string{"ops"}, IncludeSnoozed: true,
+		Page: core.Page{Limit: core.MaxPageLimit}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, task := range page.Tasks {
+		if task.Title == title {
+			return task
+		}
+	}
+	t.Fatalf("no task %q in ops", title)
+	return core.Task{}
+}

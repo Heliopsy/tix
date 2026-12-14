@@ -82,6 +82,16 @@ var sourceSynonyms = map[string]map[string]candidate{
 		syn(TargetExternalID, 0, "ID"),
 		syn(TargetIgnore, 0, "Project ID", "Cycle Number"),
 	),
+	SourceTaskwarrior: merge(
+		syn(TargetTitle, 0, "description"),
+		syn(TargetBody, 0, "annotations"),
+		syn(TargetExternalID, 0, "uuid"),
+		syn(TargetTags, 0, "project", "tags"),
+		syn(TargetDependsOn, 0, "depends"),
+		syn(TargetRecurrence, 0, "recur"),
+		syn(TargetAppendBody, 0, "scheduled", "wait", "until"),
+		syn(TargetIgnore, 0, "id", "parent", "urgency", "entry", "modified", "end", "start", "mask", "imask"),
+	),
 	SourceTix: merge(
 		syn(TargetExternalID, 0, "id"),
 		syn(TargetIgnore, 0, "project", "starred", "project_id", "tenant_id", "seq"),

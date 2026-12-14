@@ -195,9 +195,27 @@ func joinFormats() string {
 // quick-add lines, one task per line, which needs no mapping at all.
 const TaskFormatLines TaskFormat = "lines"
 
+// TaskFormatTodoTxt is a todo.txt file: one task per line, where @ names a
+// context, read as a tag, rather than an assignee as in quick-add syntax.
+const TaskFormatTodoTxt TaskFormat = "todotxt"
+
 // TaskImportFormats lists the formats an import reads. Empty detects CSV, JSON
-// or NDJSON from the file itself.
-var TaskImportFormats = []TaskFormat{TaskFormatCSV, TaskFormatJSON, TaskFormatNDJSON, TaskFormatLines}
+// or NDJSON from the file itself, or todo.txt from a file named todo.txt or
+// done.txt.
+var TaskImportFormats = []TaskFormat{TaskFormatCSV, TaskFormatJSON, TaskFormatNDJSON, TaskFormatLines, TaskFormatTodoTxt}
+
+// TaskImportFormatOf is the format a file's name alone settles: todo.txt for
+// todo.txt and done.txt, whatever the case, and empty for any other name.
+func TaskImportFormatOf(filename string) TaskFormat {
+	base := strings.ToLower(filename)
+	if i := strings.LastIndexAny(base, `/\`); i >= 0 {
+		base = base[i+1:]
+	}
+	if base == "todo.txt" || base == "done.txt" {
+		return TaskFormatTodoTxt
+	}
+	return ""
+}
 
 // TaskImportMode says what an import does with a row that matches a task the
 // project already has, by external id or reference.
@@ -227,9 +245,10 @@ type TaskImportInput struct {
 	// ProjectRef is the key or identifier of the project to import into.
 	// Required.
 	ProjectRef string `json:"project_ref" yaml:"project_ref"`
-	// Format is csv, json, ndjson or lines; empty detects it from the file.
-	// lines reads one task per line in quick-add syntax, such as
-	// "Fix login due:fri #bug !high", and needs no mapping.
+	// Format is csv, json, ndjson, lines or todotxt; empty detects it from
+	// the file. lines reads one task per line in quick-add syntax, such as
+	// "Fix login due:fri #bug !high", and needs no mapping. todotxt reads a
+	// todo.txt file, where @ names a context and becomes a tag.
 	Format TaskFormat `json:"format,omitempty" yaml:"format,omitempty"`
 	// Filename is the uploaded file's name, which helps tell its format.
 	Filename string `json:"filename,omitempty" yaml:"filename,omitempty"`
@@ -238,8 +257,9 @@ type TaskImportInput struct {
 	Content string `json:"content,omitempty" yaml:"content,omitempty"`
 	// Mapping is a mapping file, YAML or JSON: which column fills which
 	// field, how values translate, and what to do with unknown ones. Empty
-	// uses the suggested mapping, which reads a tix export and the common
-	// headers of Jira, GitHub, Trello and Linear as they are.
+	// uses the suggested mapping, which reads a tix export, a Taskwarrior
+	// export and the common headers of Jira, GitHub, Trello and Linear as
+	// they are.
 	Mapping string `json:"mapping,omitempty" yaml:"mapping,omitempty"`
 	// Mode overrides the mapping's mode: upsert (the default), create or
 	// skip.
@@ -258,7 +278,7 @@ func (in TaskImportInput) Validate() error {
 		return Invalid("a project to import into is required").WithDetail(DetailField, "project_ref")
 	}
 	if in.Format != "" && !slices.Contains(TaskImportFormats, in.Format) {
-		return Invalid("import format %q is not one of csv, json, ndjson, lines", in.Format).
+		return Invalid("import format %q is not one of csv, json, ndjson, lines, todotxt", in.Format).
 			WithDetail(DetailField, "format")
 	}
 	if in.Mode != "" && !in.Mode.Valid() {

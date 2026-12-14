@@ -27,6 +27,8 @@ type Row struct {
 	Line    int
 	Values  map[string]string
 	Headers []string
+	// Skip is why the reader already knows the row is not a task, empty otherwise.
+	Skip string
 }
 
 // Reader yields the rows of an import file in source order.

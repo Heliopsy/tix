@@ -96,10 +96,24 @@ func importMapping(in core.TaskImportInput) (*taskio.Mapping, error) {
 	if in.Mode != "" {
 		m.Mode = taskio.Mode(in.Mode)
 	}
-	if in.Format != "" && in.Format != core.TaskFormatLines {
+	if in.Format != "" && !isListFormat(in.Format) {
 		m.Format = string(in.Format)
 	}
 	return m, nil
+}
+
+// importFormat is the format asked for, or the one the file's name settles.
+func importFormat(in core.TaskImportInput) core.TaskFormat {
+	if in.Format != "" {
+		return in.Format
+	}
+	return core.TaskImportFormatOf(in.Filename)
+}
+
+// isListFormat reports whether a format is read one task per line, with no
+// columns to map.
+func isListFormat(f core.TaskFormat) bool {
+	return f == core.TaskFormatLines || f == core.TaskFormatTodoTxt
 }
 
 // importFile is a whole file read into rows, before any database work.
@@ -115,8 +129,11 @@ type importFile struct {
 // readImportFile reads every row. It runs before the transaction opens, so a
 // slow upload or a malformed file never holds the write lock.
 func readImportFile(r io.Reader, in core.TaskImportInput, m *taskio.Mapping, now time.Time) (*importFile, error) {
-	if in.Format == core.TaskFormatLines {
+	switch importFormat(in) {
+	case core.TaskFormatLines:
 		return readImportLines(r, now)
+	case core.TaskFormatTodoTxt:
+		return readImportList(r, core.TaskFormatTodoTxt, taskio.TodoTxtDraft)
 	}
 	opts, err := m.ReadOptions(taskio.DefaultLimits)
 	if err != nil {
@@ -164,24 +181,39 @@ func detectedFormat(f *importFile) core.TaskFormat {
 // marker such as "- " or "* " or "- [ ] " is dropped, so a pasted Markdown
 // list reads as it looks.
 func readImportLines(r io.Reader, now time.Time) (*importFile, error) {
-	out := &importFile{format: core.TaskFormatLines, lines: true}
+	return readImportList(r, core.TaskFormatLines, func(line int, text string) taskio.Draft {
+		if strings.HasPrefix(text, "# ") {
+			return taskio.Draft{}
+		}
+		for _, marker := range []string{"- [ ] ", "- [x] ", "* [ ] ", "- ", "* ", "+ "} {
+			text = strings.TrimSpace(strings.TrimPrefix(text, marker))
+		}
+		return lineDraft(line, text, now)
+	})
+}
+
+// readImportList reads one task per non-blank line with parse, which returns
+// a draft with no line number for a line that is not a task.
+func readImportList(r io.Reader, format core.TaskFormat, parse func(line int, text string) taskio.Draft) (*importFile, error) {
+	out := &importFile{format: format, lines: true}
 	scanner := bufio.NewScanner(r)
 	scanner.Buffer(make([]byte, 0, 64<<10), taskio.DefaultLimits.MaxCell)
 	line := 0
 	for scanner.Scan() {
 		line++
 		text := strings.TrimSpace(scanner.Text())
-		if text == "" || strings.HasPrefix(text, "# ") {
+		if text == "" {
 			continue
 		}
-		for _, marker := range []string{"- [ ] ", "- [x] ", "* [ ] ", "- ", "* ", "+ "} {
-			text = strings.TrimSpace(strings.TrimPrefix(text, marker))
+		d := parse(line, text)
+		if d.Line == 0 {
+			continue
 		}
 		if len(out.drafts) >= taskio.DefaultLimits.MaxRows {
 			return nil, core.Invalid("the list has more than %d lines; split it and import the parts",
 				taskio.DefaultLimits.MaxRows)
 		}
-		out.drafts = append(out.drafts, lineDraft(line, text, now))
+		out.drafts = append(out.drafts, d)
 	}
 	if err := scanner.Err(); err != nil {
 		return nil, core.Invalid("reading the list: %v", err)

@@ -1,0 +1,7 @@
+(A) Thank Mom for the meatballs @phone
+(B) 2026-11-30 Schedule Goodwill pickup +GarageSale @phone due:2026-12-20
+Post signs around the neighborhood +GarageSale t:2026-12-10 rec:+1w
+x 2026-12-05 2026-12-01 Review the pull request +TodoTxtTouch @github pri:C
+Email SoAndSo at soandso@example.com about 2+2 http://example.com
+
+xylophone lesson

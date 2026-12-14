@@ -7,7 +7,7 @@ moves:
 | Command | Moves | Format |
 | --- | --- | --- |
 | `tix export tasks` | one project's tasks, the columns you pick | CSV, JSON, NDJSON or a Markdown table |
-| `tix import tasks` | a file of tasks into one project | CSV, JSON, NDJSON, or one task per line |
+| `tix import tasks` | a file of tasks into one project | CSV, JSON, NDJSON, todo.txt, or one task per line |
 | `tix sync` | a tracker you keep pulling from, see [migrating.md](migrating.md) | the tracker's API |
 | `tix export` / `tix import` | a whole tenant, for backup and moving between installations | tix's own NDJSON snapshot |
 | `tix bundle export` | reusable configuration, never the work | a bundle file |
@@ -25,8 +25,9 @@ printf 'Fix login due:fri #bug !high\nWrite release notes @nadia\n' | tix import
 ```
 
 The browser's import has the same **Paste a list** box on its first step, which goes straight to the
-preview. A mapping is for files from other tools, and even then it is optional: tix reads its own exports and
-the usual headers of Jira, GitHub, Trello and Linear as they are.
+preview. A mapping is for files from other tools, and even then it is optional: tix reads its own exports,
+a Taskwarrior `task export`, a todo.txt file and the usual headers of Jira, GitHub, Trello and Linear as they
+are.
 
 ## Exporting a project's tasks
 
@@ -126,10 +127,12 @@ tix import tasks -p infra jira.csv --dry-run                       # see the sug
 tix import tasks -p infra jira.csv --dry-run --save-mapping m.yaml # keep the suggestion to edit
 tix import tasks -p infra jira.csv --mapping m.yaml                # import with it
 tix export tasks -p infra | tix import tasks -p ops                # copy a project's tasks
+task export | tix import tasks -p home                             # a Taskwarrior database
+tix import tasks -p home todo.txt                                  # a todo.txt file
 ```
 
 The file is CSV (any separator, detected), a JSON array, an object holding `tasks`, `issues` or `cards`,
-NDJSON, or a Trello board export. `--format` names it when the extension and the content do not. A file
+NDJSON, a Trello board export, or a todo.txt file. `--format` names it when the extension and the content do not. A file
 over 64 MiB, 50000 rows, 500 columns or a 1 MiB cell is refused with a message naming the limit; split it.
 Over HTTP and in the browser the server's import limit applies first: `server.max_import_bytes`
 (`TIX_SERVER_MAX_IMPORT_BYTES`), 32 MiB by default. It covers only the import, so `tix serve --max-body-bytes`
@@ -144,7 +147,8 @@ the references the tasks would get.
 ### What tix suggests
 
 Every column is mapped to a field by its header, whatever the case, accents or punctuation, in English or
-Bulgarian: Summary, Title or Заглавие is the title; Description or Body the description; Status, State or a
+Bulgarian: Summary, Title or Заглавие is the title (Taskwarrior's `description` is its title, see
+[below](#from-taskwarrior)); Description or Body the description; Status, State or a
 Trello list the status; Assignee, Owner or Assignees the assignee; Labels or Tags the tags; Due date or
 Deadline the due date; Issue key, Number, ID or idShort the external id; Parent the parent; Depends on or
 Blocked by the dependencies. A tix export's columns, `custom:KEY` among them, map to themselves. A column
@@ -156,6 +160,62 @@ To Do, Open or Backlog is the first state, In Progress or Review a state in prog
 Resolved a done state, Won't do or Duplicate a cancelled one. Priorities read highest to lowest, 1 to 5,
 P0 to P4, and Jira's and Linear's words such as Blocker, Critical, Major, Minor, Trivial and Urgent. An
 assignee is a tix handle.
+
+### From Taskwarrior
+
+`task export` writes the [Taskwarrior JSON format](https://github.com/GothenburgBitFactory/taskwarrior/blob/develop/doc/devel/rfcs/task.md),
+as an array or with `rc.json.array=off` one task per line, and tix reads either with no mapping. A file is
+taken for Taskwarrior when its tasks carry `uuid`, `description`, `status` and `entry`, which every
+Taskwarrior task has, and the result names the source `taskwarrior`.
+
+| Taskwarrior | tix |
+| --- | --- |
+| `description` | title |
+| `annotations` | description, one line per annotation with its date |
+| `uuid` | external id, so importing the same export again updates rather than duplicates |
+| `status` `pending` | the first state |
+| `status` `pending` with a `start` date | a state in progress |
+| `status` `waiting` | a waiting state, or the first state when the workflow has none |
+| `status` `completed` | a done state |
+| `status` `deleted` | a cancelled state |
+| `status` `recurring` | skipped: this is the template, see below |
+| `priority` `H`, `M`, `L` | high, normal, low |
+| `project`, `tags` | tags, the project as written, `Home.Garden` included |
+| `due` | due date |
+| `depends` | dependencies, by `uuid`, as an array or a comma-separated string |
+| `recur` | repeat rule, with `until` as its end date |
+| `scheduled`, `wait`, `until`, any UDA | appended to the description |
+| `id`, `urgency`, `entry`, `modified`, `start`, `end`, `parent`, `mask`, `imask` | ignored |
+
+A recurring task in Taskwarrior is a hidden template and an instance per period. tix keeps one task per
+series: the template row is skipped, and the pending instance carries the repeat rule and its due date.
+Completed and deleted instances arrive as one-off tasks. A `recur` such as `weekly`, `2wks`, `quarterly`
+or `weekdays` becomes the tix rule with the same meaning; a period of hours, minutes or seconds has none,
+so the row is refused with the rule named. Map `recur: ignore` in a mapping file to import such tasks
+without their rule.
+
+### From todo.txt
+
+A todo.txt file follows the [todo.txt format](https://github.com/todotxt/todo.txt): one task per line. Pass
+`--format todotxt`, or name the file `todo.txt` or `done.txt` and tix reads it as one. In the browser a file
+of either name goes straight to the preview. `--lines` is not the same thing: in quick-add syntax `@nadia`
+assigns the task, while in todo.txt `@phone` is a context.
+
+| todo.txt | tix |
+| --- | --- |
+| `x` and a space at the start | a done state |
+| `(A)` at the start, or `pri:A` | priority: A highest, B high, C normal, D low, E to Z lowest |
+| a date after the priority | `created:` line in the description |
+| on a done task, one or two dates after `x` | `completed:` and `created:` lines in the description |
+| `@context` | a tag |
+| `+project` | a tag |
+| `due:YYYY-MM-DD` | due date |
+| `rec:1w`, `rec:+2m` | repeat rule; without `+` it counts from completion (`after done`), `b` is business days |
+| any other `key:value`, `t:` among them | a line in the description |
+
+Contexts, projects and `key:value` pairs are taken out of the title. A time such as `10:30` and a link
+such as `https://example.com` stay in it. A line has no id, so importing the same file twice creates its
+tasks twice.
 
 ### Matching rows imported before
 

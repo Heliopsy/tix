@@ -200,6 +200,10 @@ func (r *jsonReader) read() (Row, []string, error) {
 	if r.rows > r.limits.MaxRows {
 		return Row{}, nil, r.limits.rowsError()
 	}
+	skip := ""
+	if isTaskwarrior(obj) {
+		skip = shapeTaskwarrior(obj)
+	}
 	flat := flatten(obj)
 	if len(flat.keys) > r.limits.MaxColumns {
 		return Row{}, nil, r.limits.columnsError()
@@ -209,7 +213,7 @@ func (r *jsonReader) read() (Row, []string, error) {
 			return Row{}, nil, r.limits.cellError(line, k)
 		}
 	}
-	return Row{Line: line, Values: flat.vals, Headers: r.headers}, flat.keys, nil
+	return Row{Line: line, Values: flat.vals, Headers: r.headers, Skip: skip}, flat.keys, nil
 }
 
 func (r *jsonReader) Headers() []string { return r.headers }

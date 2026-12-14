@@ -38,6 +38,12 @@ type importStage struct {
 	created  time.Time
 }
 
+// listed reports whether the staged file is read one task per line, with no
+// columns or values to map.
+func (st *importStage) listed() bool {
+	return st.Format == core.TaskFormatLines || st.Format == core.TaskFormatTodoTxt
+}
+
 // importStages holds the uploads of imports in progress. The files live in a
 // temporary directory of this process, so the steps of one import are served
 // by the server that took the upload. Every file is reached through root,
