@@ -9,8 +9,8 @@ MCP task create tool). Do not reach for an import and a mapping file for tasks
 you are making up. A plan already written as a list reads in one call with no
 mapping, one task per line in quick-add syntax, all lines or none:
 `printf 'step one ^default-1\nstep two !high\n' | tix import tasks -p default --lines -`.
-`tix import tasks FILE` is for files another tool wrote; see
-[reference/setup.md](setup.md).
+`tix import tasks FILE` is for files another tool wrote, a Taskwarrior
+export or a todo.txt file among them; see [reference/setup.md](setup.md).
 
 ## Checklists
 
