@@ -34,8 +34,9 @@ func newMCPCmd(g *globals) *cobra.Command {
 			"binary carries, and each call is one request to the configured server with the configured token.\n\n" +
 			"Destructive tools are left out unless --allow-destructive is given or an overlay enables them, " +
 			"and tools whose scope the token lacks are not listed. --list prints every operation and what " +
-			"became of it without contacting a server. See docs/mcp.md.\n\n" +
-			"Exit codes: 2 no server is configured or the overlay is invalid, 5 the server refused the token.",
+			"became of it without contacting a server. With no server, no token, or a server it cannot reach, " +
+			"it still lists those tools and every call fails naming what is missing. See docs/mcp.md.\n\n" +
+			"Exit codes: 2 the overlay is invalid, 5 the server refused the token.",
 		Example: "  tix mcp --server https://tix.example.com --token \"$TIX_TOKEN\"\n" +
 			"  tix mcp --list\n" +
 			"  tix mcp --allow-destructive --overlay ~/.config/tix/mcp.yaml",

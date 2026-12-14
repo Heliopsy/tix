@@ -32,9 +32,12 @@ in its environment. Below, URL stands for your server's address, such as `https:
 for the token you just minted. Any client not listed here that launches a stdio server takes the same command
 and environment.
 
-Startup asks the server who the token belongs to, so a wrong URL or a refused token ends the process with a
-message on standard error before the client sees any tools. A client started from a desktop launcher may not
-see your shell's `PATH`; give it the absolute path to `tix` as the command if it cannot start the server.
+Startup asks the server who the token belongs to, so a token the server refuses ends the process with a
+message on standard error before the client sees any tools. A missing server, a missing token or an address
+nothing answers at does not: the tools are still listed and every call fails saying what is missing (see
+[Without a server](#without-a-server)), and the same message goes to standard error at startup. A client
+started from a desktop launcher may not see your shell's `PATH`; give it the absolute path to `tix` as the
+command if it cannot start the server.
 
 Only stdio is served. An HTTP transport would hand your token's authority to whoever reaches the port, and
 `tix serve` is already the network surface, with its own authentication.
@@ -216,6 +219,120 @@ In Zed's `settings.json`, opened with `zed: open settings file` ([docs](https://
 }
 ```
 
+### Goose
+
+In `~/.config/goose/config.yaml`, which is `%APPDATA%\Block\goose\config\config.yaml` on Windows
+([docs](https://goose-docs.ai/docs/getting-started/using-extensions)). The variables go under `envs`:
+
+```yaml
+extensions:
+  tix:
+    name: tix
+    type: stdio
+    cmd: tix
+    args: [mcp]
+    enabled: true
+    timeout: 300
+    envs:
+      TIX_SERVER_URL: "URL"
+      TIX_TOKEN: "TOKEN"
+```
+
+### Cline
+
+In `~/.cline/data/settings/cline_mcp_settings.json`, which the Cline CLI reads
+([docs](https://docs.cline.bot/mcp/adding-and-configuring-servers)). In the VS Code extension, open MCP Servers,
+then Configure MCP Servers, and add the same entry:
+
+```json
+{
+  "mcpServers": {
+    "tix": {
+      "command": "tix",
+      "args": ["mcp"],
+      "env": {
+        "TIX_SERVER_URL": "URL",
+        "TIX_TOKEN": "TOKEN"
+      }
+    }
+  }
+}
+```
+
+### Kilo Code
+
+In `kilo.json` in a project, or `~/.config/kilo/kilo.json` for every project
+([docs](https://kilo.ai/docs/automate/mcp/using-in-cli)). As in OpenCode, the command and its arguments are one
+array and the variables go under `environment`:
+
+```json
+{
+  "mcp": {
+    "tix": {
+      "type": "local",
+      "command": ["tix", "mcp"],
+      "enabled": true,
+      "environment": {
+        "TIX_SERVER_URL": "URL",
+        "TIX_TOKEN": "TOKEN"
+      }
+    }
+  }
+}
+```
+
+### OpenHands
+
+From the command line of the OpenHands CLI ([docs](https://docs.openhands.dev/openhands/usage/cli/mcp-servers)).
+Upstream no longer maintains that CLI. The server's command goes before `--` and its arguments after it:
+
+```sh
+openhands mcp add tix --transport stdio --env TIX_SERVER_URL=URL --env TIX_TOKEN=TOKEN tix -- mcp
+```
+
+That writes `~/.openhands/mcp.json`, which you can also edit by hand:
+
+```json
+{
+  "mcpServers": {
+    "tix": {
+      "command": "tix",
+      "args": ["mcp"],
+      "env": {
+        "TIX_SERVER_URL": "URL",
+        "TIX_TOKEN": "TOKEN"
+      }
+    }
+  }
+}
+```
+
+## Without a server
+
+Registries and client setup screens start a server before anybody has configured it, to read its tools. So
+`tix mcp` serves when it cannot connect, in three cases, and every tool call fails with a tool error instead
+of reaching anything:
+
+| Case | Each call answers |
+| --- | --- |
+| No server is configured, or the target is a local database | `precondition_failed`, naming `TIX_SERVER_URL` and `TIX_TOKEN` |
+| A server is configured and no token is given | `unauthenticated`, naming the `tix ctx add` command that stores one |
+| Nothing answers at the server's address at startup | `upstream`, naming the address |
+
+The tools listed are the ones `tix mcp --list` reports as `exposed`: the overlay and `--allow-destructive`
+apply, and scopes do not, because there is no token to read them from. That list is no secret. Every tool is
+generated from the OpenAPI document, which any server hands out at `/api/v1/openapi.json` without a
+credential, so it tells an unauthenticated client nothing it could not already read. Nothing about
+authentication changes: no call is sent, and once the server and token are set every call carries the token
+and the server checks it as it always does.
+
+`tix mcp` does not reconnect. Set the server and token, then restart it, which most clients do when you
+toggle the server off and on. A token the server refuses still stops `tix mcp` at startup with exit 5: that
+is a credential somebody has to replace, and a list of tools would hide it.
+
+In a container, `localhost` is the container, not your machine: point `TIX_SERVER_URL` at an address the
+container can reach.
+
 ## What becomes a tool
 
 | Rule | Effect |
@@ -311,5 +428,5 @@ anything.
 | Code | Meaning |
 | --- | --- |
 | 0 | the client closed the session |
-| 2 | no server is configured, or the overlay is invalid |
+| 2 | the overlay is invalid |
 | 5 | the server refused the token |
