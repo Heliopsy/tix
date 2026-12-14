@@ -243,13 +243,15 @@ jobs:
   # covered by the test matrix, which is also where the coverage floor is
   # enforced, so neither is duplicated here.
   #
-  # macos-15 rather than macos-latest: the label moves when GitHub promotes a
+  # macos-26 rather than macos-latest: the label moves when GitHub promotes a
   # new image, and a runner changing under the project is how a green suite
-  # starts failing on a morning nobody pushed anything.
+  # starts failing on a morning nobody pushed anything. The pin moves by hand,
+  # here and in the library matrix below: macos-15 went when its arm64 pool
+  # left jobs queued until they were cancelled.
   macos:
     name: Build & Test (macOS)
     if: ${{ !startsWith(github.head_ref, 'release-please--') }}
-    runs-on: macos-15
+    runs-on: macos-26
     permissions:
       contents: read
     steps:
@@ -696,7 +698,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15]
+        os: [ubuntu-24.04, macos-26]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
