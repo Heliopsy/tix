@@ -40,7 +40,8 @@ const (
 )
 
 // verifiedAgainst matches the one version marker the skill is allowed to carry.
-var verifiedAgainst = regexp.MustCompile(`(?m)^verified-against: tix ([0-9a-f]{7,40}) \([0-9]{4}-[0-9]{2}-[0-9]{2}\)$`)
+// It sits under metadata in the front matter, indented by two spaces.
+var verifiedAgainst = regexp.MustCompile(`(?m)^  verified-against: tix ([0-9a-f]{7,40}) \([0-9]{4}-[0-9]{2}-[0-9]{2}\)$`)
 
 // terminators end a command inside a line: what follows belongs to another
 // process or to the shell.
