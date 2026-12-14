@@ -521,7 +521,7 @@ build:
 
 ```sh
 podman volume create tix-data
-podman run -d --name tix -p 127.0.0.1:8080:8080 -v tix-data:/data ghcr.io/heliopsy/tix:0.8.0
+podman run -d --name tix -p 127.0.0.1:8080:8080 -v tix-data:/data ghcr.io/heliopsy/tix:0.72.0
 ```
 
 That is the whole command. The image already carries the database path, the bind address and the subcommand,
@@ -532,8 +532,8 @@ what they are.
 
 | Tag | Moves |
 | --- | --- |
-| `ghcr.io/heliopsy/tix:0.8.0` | never: one release, one digest |
-| `ghcr.io/heliopsy/tix:0.8` | forward over every patch in the 0.8 series |
+| `ghcr.io/heliopsy/tix:0.72.0` | never: one release, one digest |
+| `ghcr.io/heliopsy/tix:0.72` | forward over every patch in the 0.72 series |
 | `ghcr.io/heliopsy/tix:latest` | forward over every release, including across a breaking change |
 
 There is deliberately no `:0`. release-please runs `bump-minor-pre-major` here, so before 1.0 a breaking change
@@ -589,7 +589,7 @@ If you mount a host directory, chown it to the image's user first:
 
 ```sh
 chown 65532:65532 /srv/tix-data      # rootless podman: podman unshare chown 65532:65532 /srv/tix-data
-podman run -d --name tix -p 127.0.0.1:8080:8080 -v /srv/tix-data:/data ghcr.io/heliopsy/tix:0.8.0
+podman run -d --name tix -p 127.0.0.1:8080:8080 -v /srv/tix-data:/data ghcr.io/heliopsy/tix:0.72.0
 ```
 
 Prefer a named volume unless you have a reason to want the files where you can see them. In Kubernetes the
@@ -624,7 +624,7 @@ say what you expect that to be, or you have checked nothing:
 cosign verify \
   --certificate-identity 'https://github.com/Heliopsy/tix/.github/workflows/release.yaml@refs/heads/main' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  ghcr.io/heliopsy/tix:0.8.0
+  ghcr.io/heliopsy/tix:0.72.0
 ```
 
 Three details in that identity are easy to get wrong:
@@ -646,7 +646,7 @@ pulling on arm64 can verify the child they actually run, which a signature over 
 them do:
 
 ```sh
-digest=$(podman manifest inspect ghcr.io/heliopsy/tix:0.8.0 \
+digest=$(podman manifest inspect ghcr.io/heliopsy/tix:0.72.0 \
   | jq -r '.manifests[] | select(.platform.architecture == "arm64") | .digest')
 cosign verify \
   --certificate-identity 'https://github.com/Heliopsy/tix/.github/workflows/release.yaml@refs/heads/main' \
@@ -713,7 +713,7 @@ spec:
         fsGroup: 65532
       containers:
         - name: tix
-          image: ghcr.io/heliopsy/tix:0.8.0
+          image: ghcr.io/heliopsy/tix:0.72.0
           ports:
             - containerPort: 8080
           volumeMounts:

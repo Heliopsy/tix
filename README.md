@@ -190,16 +190,19 @@ table is in [docs/commands.md](docs/commands.md); `tix <command> --help` documen
 ## Install
 
 ```sh
-go install github.com/heliopsy/tix@latest
+curl -fsSL https://tix.red/install.sh | sh       # Linux and macOS
+irm https://tix.red/install.ps1 | iex            # Windows PowerShell
+go install github.com/heliopsy/tix@latest        # with a Go toolchain
 ```
 
-Binaries are published per release, signed with cosign.
+The install script fetches the release archive for this system. Binaries are published per release, signed
+with cosign, and `tix update` upgrades an install made this way ([docs/upgrading.md](docs/upgrading.md)).
 
 For a server, the container image is the shorter path: it carries the database path, the bind address and the
 subcommand, so there is nothing to configure to get a working one.
 
 ```sh
-podman run -d -p 127.0.0.1:8080:8080 -v tix-data:/data ghcr.io/heliopsy/tix:0.8.0
+podman run -d -p 127.0.0.1:8080:8080 -v tix-data:/data ghcr.io/heliopsy/tix:0.72.0
 ```
 
 `linux/amd64` and `linux/arm64` in one manifest list, on distroless as uid 65532 with no shell, and signed
