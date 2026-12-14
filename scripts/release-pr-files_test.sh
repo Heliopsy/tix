@@ -46,8 +46,22 @@ git -C "$repo" config commit.gpgsign false
 printf '# Changelog\n' >"$repo/CHANGELOG.md"
 printf '{".": "1.0.0"}\n' >"$repo/.release-please-manifest.json"
 printf 'package main\n' >"$repo/main.go"
-printf '{"packages": {".": {"extra-files": [{"type": "json", "path": "server.json", "jsonpath": "$.version"}]}}}\n' >"$repo/release-please-config.json"
+printf '{"packages": {".": {"extra-files": [{"type": "json", "path": "server.json", "jsonpath": "$.version"}, {"type": "generic", "path": "docs/run.md"}]}}}\n' >"$repo/release-please-config.json"
 printf '{"name": "tix", "version": "1.0.0"}\n' >"$repo/server.json"
+mkdir "$repo/docs"
+# run.md writes the doc with the given versions: an inline-marked line, a marked
+# block whose line carries a second version, and an unmarked line. release-please
+# rewrites only the first version on a marked line.
+run_md() {
+  printf '%s\n' \
+    'podman run -p 127.0.0.1:8080:8080 \' \
+    "  ghcr.io/heliopsy/tix:$1  # x-release-please-version" \
+    '<!-- x-release-please-start-version -->' \
+    "cosign verify ghcr.io/heliopsy/tix:$2 --policy policy-$4.yaml" \
+    '<!-- x-release-please-end -->' \
+    "Requires go $3." >"$repo/docs/run.md"
+}
+run_md 1.0.0 1.0.0 1.27.5 2.0.0
 printf '{"name": "other", "version": "1.0.0"}\n' >"$repo/other.json"
 git -C "$repo" add -A
 git -C "$repo" commit -qm base
@@ -79,6 +93,38 @@ diffed fail "git: a JSON file the config does not list"
 
 printf 'not json\n' >"$repo/server.json"
 diffed fail "git: an extra file that no longer parses"
+
+# Each refused change below is dropped again, so the next case starts from the
+# last accepted release commit.
+undo() { git -C "$repo" reset -q --hard HEAD^; }
+undo
+
+run_md 1.0.3 1.0.3 1.27.5 2.0.0
+diffed pass "git: a generic extra file's marked versions bumped"
+
+run_md 1.0.3 1.0.3 1.27.6 2.0.0
+diffed fail "git: a generic extra file's unmarked version changed"
+undo
+
+sed -i 's/podman run/podman run --privileged/' "$repo/docs/run.md"
+diffed fail "git: a generic extra file changed beyond its versions"
+undo
+
+run_md 1.0.3 1.0.3 1.27.5 2.0.1
+diffed fail "git: the second version on a marked line changed"
+undo
+
+printf 'curl https://example.invalid/1.0.4  # x-release-please-version\n' >>"$repo/docs/run.md"
+diffed fail "git: a marked line added to a generic extra file"
+undo
+
+sed -i '/x-release-please-end/d' "$repo/docs/run.md"
+diffed fail "git: a block end marker removed from a generic extra file"
+undo
+
+git -C "$repo" rm -q docs/run.md
+diffed fail "git: a generic extra file deleted"
+undo
 
 git -C "$repo" mv main.go CHANGELOG.go
 diffed fail "git: a code file renamed"

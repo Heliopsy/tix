@@ -120,13 +120,21 @@ paths, filesystems. Other pull requests run the `rest` and `store` shards there,
 package that reaches the operating system.
 
 release-please's pull request runs the Gate job alone. It changes `CHANGELOG.md`,
-`.release-please-manifest.json` and the `version` field of the JSON extra-files listed in
-`release-please-config.json` (`server.json` and the plugin manifests) on top of code main already
-tested, so every other CI job, CodeQL and Dependency Review skip on a head branch starting
+`.release-please-manifest.json`, the `version` field of the JSON extra-files listed in
+`release-please-config.json` (`server.json` and the plugin manifests) and the image tag in the
+generic extra-files (`README.md` and `docs/deployment.md`) on top of code main already tested, so
+every other CI job, CodeQL and Dependency Review skip on a head branch starting
 `release-please--`, and the run reports them as skipped. In exchange Gate runs
-`just release-pr-files`, which fails the pull request if it changes any other file, or any field of
-an extra-file other than `version`. The list of extra-files is read from the base branch's config,
-so the release branch cannot widen it. `just release-pr-files-test` is that guard's own test.
+`just release-pr-files`, which fails the pull request if it changes any other file, any field of a
+JSON extra-file other than `version`, or anything in a generic extra-file other than the first
+version on a line marked `x-release-please-version` or inside an `x-release-please-start-version`
+block. The list of extra-files is read from the base branch's config, so the release branch cannot
+widen it. `just release-pr-files-test` is that guard's own test.
+
+`TestDocsNameTheReleasedImage` keeps the docs in step with that: every `ghcr.io/heliopsy/tix:X.Y.Z`
+in `README.md` and `docs/` is the released version, in a file listed as a generic extra-file, on a
+marked line whose first version is the tag. A bind address such as `127.0.0.1` on the same line
+would be rewritten instead, so the image goes on its own line.
 
 Two things keep the slow packages fast, and both are for tests only:
 
