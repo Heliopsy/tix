@@ -323,8 +323,85 @@ func TestDetectTellsTheInstallMethodsApart(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if got := selfupdate.Detect(tc.path, tc.modVer, tc.rev); got != tc.want {
+			if got, _ := selfupdate.Detect(tc.path, tc.modVer, tc.rev, noEnv); got != tc.want {
 				t.Errorf("Detect(%q, %q, rev=%q) = %v, want %v", tc.path, tc.modVer, tc.rev, got, tc.want)
+			}
+		})
+	}
+}
+
+func noEnv(string) string { return "" }
+
+func TestDetectNamesThePackageManager(t *testing.T) {
+	t.Parallel()
+	env := map[string]string{
+		"AQUA_ROOT_DIR": "/srv/aqua",
+		"ASDF_DATA_DIR": "/srv/asdf",
+		"MISE_DATA_DIR": "/srv/mise",
+	}
+	getenv := func(k string) string { return env[k] }
+	for _, tc := range []struct {
+		path    string
+		manager string
+		upgrade string
+	}{
+		{"/opt/homebrew/Cellar/tix/0.3.0/bin/tix", "Homebrew", "brew upgrade tix"},
+		{"/opt/homebrew/Caskroom/tix/0.3.0/tix", "Homebrew", "brew upgrade tix"},
+		{"/usr/local/Caskroom/tix/0.3.0/tix", "Homebrew", "brew upgrade tix"},
+		{"/home/linuxbrew/.linuxbrew/opt/tix/bin/tix", "Homebrew", "brew upgrade tix"},
+		{"C:/Users/ada/scoop/apps/tix/current/tix.exe", "Scoop", "scoop update tix"},
+		{"D:/Tools/Scoop/apps/tix/0.3.0/tix.exe", "Scoop", "scoop update tix"},
+		{"C:/Users/ada/AppData/Local/Microsoft/WinGet/Packages/Heliopsy.tix_Microsoft.Winget.Source_8wekyb3d8bbwe/tix.exe", "WinGet", "winget upgrade tix"},
+		{"C:/Users/ada/AppData/Local/Microsoft/WinGet/Links/tix.exe", "WinGet", "winget upgrade tix"},
+		{"/home/ada/.local/share/mise/installs/tix/0.3.0/tix", "mise", "mise upgrade tix"},
+		{"/srv/mise/installs/tix/0.3.0/tix", "mise", "mise upgrade tix"},
+		{"/home/ada/.local/share/aquaproj-aqua/pkgs/github_release/github.com/heliopsy/tix/v0.3.0/tix", "aqua", "aqua update tix"},
+		{"/srv/aqua/pkgs/github_release/github.com/heliopsy/tix/v0.3.0/tix", "aqua", "aqua update tix"},
+		{"/home/ada/.asdf/installs/tix/0.3.0/bin/tix", "asdf", "asdf install tix latest"},
+		{"/srv/asdf/installs/tix/0.3.0/bin/tix", "asdf", "asdf install tix latest"},
+		{"/nix/store/abc123-tix-0.3.0/bin/tix", "nix", "nix profile upgrade"},
+		{"/snap/tix/12/bin/tix", "snap", "snap refresh tix"},
+		{"/var/lib/flatpak/app/red.tix/current/tix", "flatpak", "flatpak update"},
+		{"/usr/bin/tix", "the system package manager", ""},
+	} {
+		for _, sep := range []string{"/", `\`} {
+			path := strings.ReplaceAll(tc.path, "/", sep)
+			t.Run(path, func(t *testing.T) {
+				t.Parallel()
+				method, owner := selfupdate.Detect(path, "", "", getenv)
+				if method != selfupdate.MethodManaged {
+					t.Fatalf("Detect(%q) = %v, want MethodManaged", path, method)
+				}
+				if owner.Name != tc.manager {
+					t.Errorf("Detect(%q) manager = %q, want %q", path, owner.Name, tc.manager)
+				}
+				if !strings.Contains(owner.Upgrade, tc.upgrade) {
+					t.Errorf("Detect(%q) upgrade = %q, want it to contain %q", path, owner.Upgrade, tc.upgrade)
+				}
+			})
+		}
+	}
+}
+
+func TestDetectLeavesUnmanagedPathsAlone(t *testing.T) {
+	t.Parallel()
+	for _, path := range []string{
+		"/home/ada/.local/bin/tix",
+		`C:\Users\ada\bin\tix.exe`,
+		"/home/ada/tools/apps/tix",
+		"/srv/aquarium/tix",
+		"/srv/mise-notes/tix",
+	} {
+		t.Run(path, func(t *testing.T) {
+			t.Parallel()
+			getenv := func(k string) string {
+				if k == "AQUA_ROOT_DIR" {
+					return "/srv/aqua"
+				}
+				return ""
+			}
+			if method, owner := selfupdate.Detect(path, "", "", getenv); method != selfupdate.MethodRelease {
+				t.Errorf("Detect(%q) = %v (%q), want MethodRelease", path, method, owner.Name)
 			}
 		})
 	}
