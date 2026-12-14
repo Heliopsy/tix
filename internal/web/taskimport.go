@@ -185,7 +185,7 @@ func newImportView(project core.Project, step string, st *importStage) importVie
 		return v
 	}
 	v.Base = RouteProjects + "/" + project.Key + "/import/" + st.ID
-	v.Back = stepHref(project.Key, st.ID, previousStep(step, st.Format == core.TaskFormatLines))
+	v.Back = stepHref(project.Key, st.ID, previousStep(step, st.listed()))
 	return v
 }
 
@@ -239,6 +239,9 @@ func (h *handler) stageImport(w http.ResponseWriter, r *http.Request) error {
 	switch {
 	case file != nil:
 		st, err = h.imports.put(actor, project.Key, filename, file)
+		if st != nil {
+			st.Format = core.TaskImportFormatOf(filename)
+		}
 	case lines != "":
 		st, err = h.imports.put(actor, project.Key, "", strings.NewReader(lines))
 		if st != nil {
@@ -263,7 +266,7 @@ func (h *handler) stageImport(w http.ResponseWriter, r *http.Request) error {
 		st.Mapping = mapping
 	}
 	next := importStepColumns
-	if st.Format == core.TaskFormatLines || field(r, "go") == "preview" {
+	if st.listed() || field(r, "go") == "preview" {
 		next = importStepPreview
 	}
 	redirect(w, r, stepHref(project.Key, st.ID, next), "")
@@ -351,7 +354,7 @@ func (h *handler) showImportStep(w http.ResponseWriter, r *http.Request) error {
 	case "mapping.yaml":
 		return h.writeImportMapping(w, r, project, st)
 	case importStepColumns, importStepValues:
-		if st.Format == core.TaskFormatLines {
+		if st.listed() {
 			redirect(w, r, stepHref(project.Key, st.ID, importStepPreview), "")
 			return nil
 		}
@@ -490,7 +493,7 @@ func (h *handler) saveImportStep(w http.ResponseWriter, r *http.Request) error {
 	case importStepValues:
 		saveImportValues(r, st)
 	}
-	lines := st.Format == core.TaskFormatLines
+	lines := st.listed()
 	switch field(r, "go") {
 	case "back":
 		redirect(w, r, stepHref(project.Key, st.ID, previousStep(step, lines)), "")

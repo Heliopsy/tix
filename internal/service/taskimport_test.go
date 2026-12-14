@@ -361,6 +361,28 @@ func TestImportReadsATaskwarriorExportAndAgainWithoutDuplicates(t *testing.T) {
 	}
 }
 
+func TestImportReadsATodoTxtFile(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "taskio", "testdata", "todo.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, in := range []core.TaskImportInput{{Format: core.TaskFormatTodoTxt}, {Filename: "todo.txt"}} {
+		f := newImportFixture(t)
+		res := f.importTasks(t, string(raw), in)
+		if res.Format != core.TaskFormatTodoTxt || !res.Committed || res.Created != 6 || res.Failed != 0 {
+			t.Fatalf("%+v: import = format %q created %d failed %d errors %v", in, res.Format, res.Created, res.Failed, res.Errors)
+		}
+		first := res.Preview[0]
+		if first.Title != "Thank Mom for the meatballs" || first.Priority != core.PriorityHighest ||
+			strings.Join(first.Tags, ",") != "phone" || first.Assignee != "" {
+			t.Errorf("first line = %+v, want @phone as a tag and (A) as highest", first)
+		}
+		if done := res.Preview[3]; done.Status != "done" {
+			t.Errorf("a line starting with x became %q, want done", done.Status)
+		}
+	}
+}
+
 func findTask(t *testing.T, f importFixture, title string) core.Task {
 	t.Helper()
 	page, err := f.l.ListTasks(f.ctx, core.TaskFilter{ProjectKeys: []string{"ops"}, IncludeSnoozed: true,

@@ -6873,7 +6873,7 @@ paths:
   /api/v1/projects/{ref}/tasks/import:
     post:
       description: |-
-        ImportTasks reads a file of tasks into one project: CSV, JSON or NDJSON, including files Jira, GitHub, Trello and Linear write, or a list of quick-add lines. Columns and values are mapped by the mapping file the input carries, or by tix's own suggestion, which reads a tix export and the common headers as they are. A row matched by external id or reference is updated, skipped or created again as the mode says. A dry run reports what would happen and writes nothing, and so does an import with any row in error: the import is all or nothing. To add a handful of tasks, creating each one is simpler.
+        ImportTasks reads a file of tasks into one project: CSV, JSON or NDJSON, including files Jira, GitHub, Trello, Linear and Taskwarrior write, a todo.txt file, or a list of quick-add lines. Columns and values are mapped by the mapping file the input carries, or by tix's own suggestion, which reads a tix export and the common headers as they are. A row matched by external id or reference is updated, skipped or created again as the mode says. A dry run reports what would happen and writes nothing, and so does an import with any row in error: the import is all or nothing. To add a handful of tasks, creating each one is simpler.
 
         Command line: `tix import tasks`.
 
@@ -6951,8 +6951,8 @@ paths:
         - session:
             - import
       summary: 'ImportTasks reads a file of tasks into one project: CSV, JSON or NDJSON,
-        including files Jira, GitHub, Trello and Linear write, or a list of quick-add
-        lines'
+        including files Jira, GitHub, Trello, Linear and Taskwarrior write, a todo.txt
+        file, or a list of quick-add lines'
       tags:
         - task
       x-tix-openspec:
@@ -20080,8 +20080,8 @@ components:
         mapping:
           description: 'Mapping is a mapping file, YAML or JSON: which column fills
             which field, how values translate, and what to do with unknown ones. Empty
-            uses the suggested mapping, which reads a tix export and the common headers
-            of Jira, GitHub, Trello and Linear as they are.'
+            uses the suggested mapping, which reads a tix export, a Taskwarrior export
+            and the common headers of Jira, GitHub, Trello and Linear as they are.'
           type: string
         mode:
           description: TaskImportMode says what an import does with a row that matches
