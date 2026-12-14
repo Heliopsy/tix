@@ -329,7 +329,7 @@ release-files-check HEAD_REF="":
 release-pr-files BASE="origin/main":
     #!/usr/bin/env bash
     set -euo pipefail
-    git diff --no-renames --name-only "{{BASE}}" HEAD | scripts/release-pr-files.sh
+    git diff --no-renames --name-only "{{BASE}}" HEAD | RELEASE_PR_BASE="{{BASE}}" scripts/release-pr-files.sh
 # The guard above, against the paths it must refuse.
 release-pr-files-test:
     @bash scripts/release-pr-files_test.sh
