@@ -119,11 +119,14 @@ something an operating system can tell apart: build constraints, syscall or term
 paths, filesystems. Other pull requests run the `rest` and `store` shards there, which hold every
 package that reaches the operating system.
 
-release-please's pull request runs the Gate job alone. It changes `CHANGELOG.md` and
-`.release-please-manifest.json` on top of code main already tested, so every other CI job, CodeQL
-and Dependency Review skip on a head branch starting `release-please--`, and the run reports them as
-skipped. In exchange Gate runs `just release-pr-files`, which fails the pull request if it changes
-any other file. `just release-pr-files-test` is that guard's own test.
+release-please's pull request runs the Gate job alone. It changes `CHANGELOG.md`,
+`.release-please-manifest.json` and the `version` field of the JSON extra-files listed in
+`release-please-config.json` (`server.json` and the plugin manifests) on top of code main already
+tested, so every other CI job, CodeQL and Dependency Review skip on a head branch starting
+`release-please--`, and the run reports them as skipped. In exchange Gate runs
+`just release-pr-files`, which fails the pull request if it changes any other file, or any field of
+an extra-file other than `version`. The list of extra-files is read from the base branch's config,
+so the release branch cannot widen it. `just release-pr-files-test` is that guard's own test.
 
 Two things keep the slow packages fast, and both are for tests only:
 
