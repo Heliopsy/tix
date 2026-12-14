@@ -18,6 +18,8 @@ const (
 	SourceTrello = "trello"
 	SourceLinear = "linear"
 	SourceTix    = "tix"
+	// SourceTaskwarrior is the output of Taskwarrior's task export.
+	SourceTaskwarrior = "taskwarrior"
 )
 
 var trelloHeaders = []string{

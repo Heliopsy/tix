@@ -47,7 +47,7 @@ type draftBuilder struct {
 
 // Draft turns one row into a draft under the resolved column targets.
 func (m *Mapping) Draft(row Row, columns map[string]Target) Draft {
-	b := &draftBuilder{m: m, d: Draft{Line: row.Line}}
+	b := &draftBuilder{m: m, d: Draft{Line: row.Line, Skip: row.Skip}}
 	for _, h := range rowOrder(row, columns) {
 		b.add(h, columns[h], strings.TrimSpace(row.Values[h]))
 	}
