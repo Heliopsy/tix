@@ -166,6 +166,102 @@ func TestManifestsFollowTheRelease(t *testing.T) {
 	}
 }
 
+// semver is the version release-please's generic updater rewrites: the first
+// match on a line marked x-release-please-version or inside an
+// x-release-please-start-version block.
+var semver = regexp.MustCompile(`\d+\.\d+\.\d+(-[\w.]+)?(\+[-\w.]+)?`)
+
+// TestDocsNameTheReleasedImage fails when a document names a release of the
+// image that release-please will not move at the next release: a file it does
+// not list as a generic extra-file, a reference on an unmarked line, or a
+// marked line whose first version is something else, such as the 127.0.0 of a
+// bind address, which release-please would rewrite instead.
+func TestDocsNameTheReleasedImage(t *testing.T) {
+	var config struct {
+		Packages map[string]struct {
+			ExtraFiles []struct {
+				Type string `json:"type"`
+				Path string `json:"path"`
+			} `json:"extra-files"`
+		} `json:"packages"`
+	}
+	cfg, err := os.ReadFile("release-please-config.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(cfg, &config); err != nil {
+		t.Fatal(err)
+	}
+	generic := map[string]bool{}
+	for _, f := range config.Packages["."].ExtraFiles {
+		if f.Type == "generic" {
+			generic[f.Path] = true
+		}
+	}
+
+	// Documents whose image tag is an example of an older release on purpose.
+	examples := map[string]string{
+		"docs/api.md": "the release route's sample answer, a server on 0.58.0 told of 0.59.0",
+	}
+	paths := []string{"README.md"}
+	docs, err := filepath.Glob("docs/*.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range docs {
+		if examples[path] == "" {
+			paths = append(paths, path)
+		}
+	}
+
+	want := releasedVersion(t)
+	ref := regexp.MustCompile(regexp.QuoteMeta(imageRepository) + `:(` + semver.String() + `)`)
+	for _, path := range paths {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		block, refs := false, 0
+		for i, line := range strings.Split(string(raw), "\n") {
+			marked := block || strings.Contains(line, "x-release-please-version")
+			if !strings.Contains(line, "x-release-please-version") {
+				switch {
+				case block && strings.Contains(line, "x-release-please-end"):
+					block = false
+				case !block && strings.Contains(line, "x-release-please-start-version"):
+					block = true
+				}
+			}
+			found := ref.FindAllStringSubmatchIndex(line, -1)
+			refs += len(found)
+			if marked && generic[path] {
+				if first := semver.FindStringIndex(line); first != nil && (len(found) == 0 || first[0] != found[0][2]) {
+					t.Errorf("%s:%d: release-please would rewrite %q, the first version on this marked line, rather than an image tag",
+						path, i+1, line[first[0]:first[1]])
+				}
+			}
+			for _, m := range found {
+				switch got := line[m[2]:m[3]]; {
+				case !generic[path]:
+					t.Errorf("%s:%d names %s:%s, but release-please-config.json does not list %s as a generic extra-file",
+						path, i+1, imageRepository, got, path)
+				case !marked:
+					t.Errorf("%s:%d names %s:%s on a line without an x-release-please-version marker, so no release moves it",
+						path, i+1, imageRepository, got)
+				case got != want:
+					t.Errorf("%s:%d names %s:%s, the release manifest says %s", path, i+1, imageRepository, got, want)
+				}
+			}
+			if len(found) > 1 && generic[path] {
+				t.Errorf("%s:%d names the image %d times; release-please moves only the first", path, i+1, len(found))
+			}
+		}
+		if generic[path] && refs == 0 {
+			t.Errorf("release-please-config.json lists %s as a generic extra-file, but it names no release of %s", path, imageRepository)
+		}
+	}
+}
+
 // TestThePluginCarriesTheSkillsAsTheyAre fails when the plugin's copy of a
 // skill differs from skills/, which is the copy every guard reads. The plugin
 // has its own folder so installing it copies a few files rather than the
