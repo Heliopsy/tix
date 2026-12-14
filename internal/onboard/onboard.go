@@ -74,7 +74,7 @@ const SkillURL = "https://tix.red/skill.md"
 
 // SkillReferences are the reference files beside SKILL.md, published under
 // https://tix.red/reference/. A test checks them against skills/tix/reference.
-var SkillReferences = []string{"queries", "recovery", "setup", "ssh"}
+var SkillReferences = []string{"claim-exec", "comments", "leases", "output", "queries", "recovery", "setup", "ssh", "tasks"}
 
 // Presets are the scope bundles the token form offers besides a custom set.
 var Presets = []Preset{

@@ -13,7 +13,7 @@
 ## 3. Skills
 
 - [x] 3.1 Front matter guard against the Agent Skills field list, watched failing; markers under `metadata`
-- [ ] 3.2 `skills/tix/SKILL.md` under 500 lines, detail moved into reference files, with a length guard
+- [x] 3.2 `skills/tix/SKILL.md` under 500 lines, detail moved into reference files, with a length guard
 - [ ] 3.3 Validated with `skills-ref`
 
 ## 4. Listing files

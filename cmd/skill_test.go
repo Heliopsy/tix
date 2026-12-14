@@ -151,6 +151,28 @@ func TestSkillReferencesEveryFileItShips(t *testing.T) {
 	}
 }
 
+// skillLineLimit is the length the Agent Skills spec recommends SKILL.md stay
+// under. Detail past it belongs in a reference file one level deep.
+const skillLineLimit = 500
+
+// TestSkillLoadedFileStaysUnderTheRecommendedLength fails when SKILL.md grows
+// to the length the Agent Skills spec says to split at.
+//
+// SKILL.md is loaded whole every time the skill triggers, so every line in it
+// is paid for on every task. The hot path stays there; the rest moves to a
+// reference file an agent opens when it needs it.
+func TestSkillLoadedFileStaysUnderTheRecommendedLength(t *testing.T) {
+	body := readSkillFile(t, "SKILL.md")
+	n := strings.Count(body, "\n")
+	if !strings.HasSuffix(body, "\n") {
+		n++
+	}
+	if n >= skillLineLimit {
+		t.Errorf("%s is %d lines, want under %d; move detail into a file under reference/ and link it",
+			skillFile, n, skillLineLimit)
+	}
+}
+
 func TestSkillRecordsOneVersionMarker(t *testing.T) {
 	skill := readSkill(t)
 
