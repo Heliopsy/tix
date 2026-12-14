@@ -566,6 +566,24 @@ external id or ref, `skip` leaves it and `create` adds it again. It needs the
 `import` scope. For tasks you are inventing, `task add` per task, or `--lines`
 for a list, never a mapping.
 
+Two personal formats are read with no mapping as well:
+
+```sh
+task export | tix import tasks -p home
+tix import tasks -p home todo.txt
+tix import tasks -p home --format todotxt list.txt
+```
+
+A Taskwarrior `task export` is recognised by its content (tasks carrying
+`uuid`, `description`, `status` and `entry`) and the result names the source
+`taskwarrior`. The `uuid` is the external id, so importing a newer export again
+updates the tasks it brought before. A todo.txt file is read as one when it is
+named `todo.txt` or `done.txt`, or with `--format todotxt`: `x` is done, `(A)`
+the top priority, `@context` and `+project` become tags, `due:` and `rec:` set
+the due date and repeat rule. Do not feed it to `--lines`, where `@name`
+assigns. A todo.txt line has no id, so importing the same file twice creates
+every task twice; import it once, or dry-run first.
+
 A bundle is the opposite choice: reusable configuration and **never work
 items**, so sharing a way of working cannot disclose what anyone is working
 on. Webhook endpoints travel without their signing secrets and arrive
