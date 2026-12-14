@@ -11,8 +11,10 @@ Four separate mechanisms, often confused:
 
 Only a few tasks, or a single file? You do not need a sync or a mapping. Add a few tasks with quick add,
 `tix task add`, the API or MCP, or paste them as a list with `tix import tasks --lines`; bring one CSV or
-JSON file from Jira, GitHub, Trello, Linear or a spreadsheet in with `tix import tasks` or **Import** on a
-project's page, where tix suggests the mapping. A sync is for a tracker you keep pulling from.
+JSON file from Jira, GitHub, Trello, Linear, Taskwarrior or a spreadsheet, or a todo.txt file, in with
+`tix import tasks` or **Import** on a project's page, where tix suggests the mapping (see
+[import-export.md](import-export.md#from-taskwarrior) for Taskwarrior and todo.txt). A sync is for a tracker
+you keep pulling from.
 
 ## Importing from an external tracker
 
