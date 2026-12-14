@@ -333,6 +333,48 @@ is a credential somebody has to replace, and a list of tools would hide it.
 In a container, `localhost` is the container, not your machine: point `TIX_SERVER_URL` at an address the
 container can reach.
 
+## Plugins, extensions and registries
+
+The repository carries the files these clients and registries read, so each installs tix from
+`Heliopsy/tix` with no copy kept anywhere else. None of them installs the `tix` binary: put it on `PATH` first
+(`curl -fsSL https://tix.red/install.sh | sh`).
+
+None of them carries a server address or a token either. The MCP server they start is `tix mcp` with no
+settings of its own, so it uses your current context (`tix ctx add NAME --server URL --token TOKEN --use`,
+[configuration.md](configuration.md)), or `TIX_SERVER_URL` and `TIX_TOKEN` where the client passes them
+through. With neither it still starts, and every call says what is missing ([Without a server](#without-a-server)).
+
+| Client or registry | Install | What it gets |
+| --- | --- | --- |
+| Claude Code | `/plugin install tix --marketplace Heliopsy/tix` | both skills and the MCP server |
+| Codex | `codex plugin marketplace add Heliopsy/tix`, then `codex plugin add tix@heliopsy` | both skills and the MCP server |
+| Gemini CLI | `gemini extensions install https://github.com/Heliopsy/tix` | both skills, the MCP server and a context file |
+| Any skills installer | `npx skills add Heliopsy/tix` | both skills |
+| MCP Registry | `io.github.Heliopsy/tix` | the container image run as `tix mcp` |
+
+On older Claude Code, `claude plugin marketplace add Heliopsy/tix` and then `claude plugin install tix@heliopsy`
+do the same. The plugin lives in `integrations/claude-code/tix`, which holds a copy of `skills/`, so an install
+copies a few files rather than the repository; Codex reads the same marketplace file,
+`.claude-plugin/marketplace.json`. Codex hands an MCP server only a short list of environment variables, and
+`TIX_TOKEN` is not on it, so under Codex the plugin's server reads your context.
+
+Gemini CLI asks for the server address and the token when it installs the extension, and passes them to the
+server as `TIX_SERVER_URL` and `TIX_TOKEN`, so enter both: an empty value set in the environment overrides the
+one your context holds. It does not pass on a variable from your shell whose name contains `TOKEN`, so
+`TIX_TOKEN` reaches the server only through that setting. The extension's manifest is
+`gemini-extension.json` at the root of the repository.
+
+The MCP Registry entry, `server.json`, runs the published image with your two variables:
+
+```sh
+podman run -i --rm -e TIX_SERVER_URL -e TIX_TOKEN ghcr.io/heliopsy/tix:VERSION mcp
+```
+
+Every release publishes it from the release workflow. `glama.json` lets the maintainers claim the Glama
+listing.
+
+<!-- TODO(owner): add the Glama score badge here and in the README once the listing is claimed. -->
+
 ## What becomes a tool
 
 | Rule | Effect |

@@ -1,0 +1,13 @@
+{
+  "name": "tix",
+  "version": "0.72.0",
+  "description": "Work a tix task queue: claim the next task under a lease, renew it, report results and recover after a crash. Skills for the tix CLI, and the tix MCP server.",
+  "author": {
+    "name": "Heliopsy",
+    "url": "https://github.com/Heliopsy"
+  },
+  "homepage": "https://tix.red",
+  "repository": "https://github.com/Heliopsy/tix",
+  "license": "AGPL-3.0-or-later",
+  "keywords": ["tasks", "queue", "lease", "agents", "mcp"]
+}

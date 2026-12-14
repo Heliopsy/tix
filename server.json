@@ -1,0 +1,40 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Heliopsy/tix",
+  "title": "tix task tracker",
+  "description": "Task tracker for humans and AI agents: claim, lease and update tasks on a tix server",
+  "version": "0.72.0",
+  "websiteUrl": "https://tix.red",
+  "repository": {
+    "url": "https://github.com/Heliopsy/tix",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/heliopsy/tix:0.72.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "TIX_SERVER_URL",
+          "description": "Address of a running tix server, reachable from inside the container",
+          "isRequired": true
+        },
+        {
+          "name": "TIX_TOKEN",
+          "description": "tix API token; its scopes decide which tools are offered",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

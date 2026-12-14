@@ -53,6 +53,15 @@ tix (desktop or mobile app, browser, CLI, TUI, SSH or an AI agent), explains ins
 workflows with one example, and walks the setup and a first task. Agents already set up use the main
 [skills/tix/SKILL.md](skills/tix/SKILL.md).
 
+**In an agent client,** Claude Code installs both skills and the MCP server in one step:
+
+```text
+/plugin install tix --marketplace Heliopsy/tix
+```
+
+Codex, Gemini CLI, `npx skills` and the MCP Registry are in
+[docs/mcp.md](docs/mcp.md#plugins-extensions-and-registries).
+
 ## How it works
 
 ```text

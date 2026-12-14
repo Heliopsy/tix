@@ -1,0 +1,25 @@
+{
+  "name": "tix",
+  "version": "0.72.0",
+  "description": "Work a tix task queue: claim the next task under a lease, renew it, report results and recover after a crash. Needs the tix binary on PATH.",
+  "contextFileName": "gemini-context.md",
+  "mcpServers": {
+    "tix": {
+      "command": "tix",
+      "args": ["mcp"]
+    }
+  },
+  "settings": [
+    {
+      "name": "tix server URL",
+      "description": "Address of your tix server, such as https://tix.example.com.",
+      "envVar": "TIX_SERVER_URL"
+    },
+    {
+      "name": "tix token",
+      "description": "API token from tix token create.",
+      "envVar": "TIX_TOKEN",
+      "sensitive": true
+    }
+  ]
+}
