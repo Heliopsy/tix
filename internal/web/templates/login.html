@@ -7,7 +7,7 @@
      to the provider; Keep me signed in and the screen to return to ride
      along and come back sealed. */}}
 {{with .Data.Options.Providers}}
-<form method="get" class="sso-signin" aria-label="{{t "Single sign-on"}}">
+<form method="get" class="sso-signin" aria-label="{{t "Single sign-on"}}" hx-boost="false">
   <input type="hidden" name="next" value="{{$.Data.Next}}">
   {{range .}}<button type="submit" class="secondary sso-button" formaction="/login/sso/{{.Key}}">{{t "Sign in with %s" .DisplayName}}</button>
   {{end}}
