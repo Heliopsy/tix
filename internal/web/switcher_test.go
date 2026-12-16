@@ -290,3 +290,86 @@ func TestASwitchAsksForACodeOnTheWeb(t *testing.T) {
 		t.Errorf("the right code = %d, want the switch done", resp.StatusCode)
 	}
 }
+
+// ssoSignIn gives the visitor a session for pat in home as a sign-in through
+// home's provider kc leaves it: method sso:kc, with kc linking pat's subject.
+// It stores both providers' issuer and client as the test's, so a provider
+// another tenant adds with the same pair is the same identity provider.
+func (w *switchWorld) ssoSignIn(v *visitor) {
+	w.t.Helper()
+	ctx := context.Background()
+	home := core.TenantScope{TenantID: w.home.ID}
+	var userID string
+	if err := w.store.Unscoped(ctx, func(u store.UnscopedTx) error {
+		user, _, err := u.GetUserByEmail(ctx, "pat@example.test")
+		if err == nil {
+			userID = user.ID
+		}
+		return err
+	}); err != nil {
+		w.t.Fatal(err)
+	}
+	kc := w.addProvider(home, "kc")
+	minted, err := auth.MintSession(w.clk, auth.SessionInput{ActorID: w.patIDs["home"], TenantID: w.home.ID,
+		Handle: "pat", Role: core.RoleAdmin, TTL: time.Hour})
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	if err := w.store.Update(ctx, home, func(tx store.Tx) error {
+		if err := tx.CreateUserIdentity(ctx, &core.UserIdentity{ProviderID: kc.ID, Subject: "sub-pat", UserID: userID,
+			Email: "pat@example.test"}); err != nil {
+			return err
+		}
+		return tx.CreateSession(ctx, w.patIDs["home"], minted.Stored.TokenHash, minted.Session.ExpiresAt,
+			core.SessionOrigin{Method: core.LoginMethodSSO("kc")})
+	}); err != nil {
+		w.t.Fatal(err)
+	}
+	u, _ := url.Parse(w.srv.URL)
+	v.client.Jar.SetCookies(u, []*http.Cookie{auth.SessionCookie(minted.Session, false)})
+}
+
+// addProvider stores an enabled OIDC provider on the test's identity provider
+// and client in a tenant.
+func (w *switchWorld) addProvider(scope core.TenantScope, key string) core.SSOProvider {
+	w.t.Helper()
+	ctx := context.Background()
+	p := core.SSOProvider{Key: key, Kind: core.SSOKindOIDC, DisplayName: key, Enabled: true,
+		DefaultRole: core.RoleMember, Issuer: "https://idp.example.test", ClientID: "tix"}
+	if err := w.store.Update(ctx, scope, func(tx store.Tx) error { return tx.CreateSSOProvider(ctx, &p) }); err != nil {
+		w.t.Fatal(err)
+	}
+	return p
+}
+
+func TestTheSwitcherOffersAnSSOSessionOnlyTheTenantsItReaches(t *testing.T) {
+	w := newSwitchWorld(t)
+	pat := w.visitor()
+	w.ssoSignIn(pat)
+
+	_, page := pat.do(http.MethodGet, web.RouteProjects+"?dialog=tenants", nil)
+	test := switcherRowOf(t, page, "test")
+	if strings.Contains(test, "<form") || strings.Contains(test, `action="/switch"`) {
+		t.Errorf("test's row = %s, want no Switch for a tenant the SSO session cannot reach", test)
+	}
+	if !strings.Contains(test, `<span class="muted tenantswitch-confined">Your single sign-on does not reach this tenant</span>`) {
+		t.Errorf("test's row = %s, want the reason", test)
+	}
+	if away := switcherRowOf(t, page, "away"); !strings.Contains(away, `href="http://away.example.test/login"`) {
+		t.Errorf("away's row = %s, want its sign-in link kept", away)
+	}
+
+	w.addProvider(core.TenantScope{TenantID: w.test.ID}, "corp")
+	_, page = pat.do(http.MethodGet, web.RouteProjects+"?dialog=tenants", nil)
+	test = switcherRowOf(t, page, "test")
+	if !strings.Contains(test, `name="to" value="test"`) || strings.Contains(test, "tenantswitch-confined") {
+		t.Fatalf("test's row = %s, want a Switch form once test trusts the same identity provider", test)
+	}
+	resp, body := pat.do(http.MethodPost, web.RouteSwitch, url.Values{"to": {"test"}})
+	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != web.RouteProjects {
+		t.Fatalf("switch = %d to %q\n%s", resp.StatusCode, resp.Header.Get("Location"), body)
+	}
+	if _, page := pat.do(http.MethodGet, web.RouteProjects, nil); !strings.Contains(between(t, page, `class="nav-tenant"`, "</a>"), "Test") {
+		t.Error("after the switch the sidebar does not name Test as the current tenant")
+	}
+}

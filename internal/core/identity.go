@@ -455,6 +455,10 @@ type AccountMembership struct {
 	// IconImage is the digest of the tenant's uploaded icon image, whose
 	// bytes are read from GET /api/v1/tenants/{ref}/icon.
 	IconImage string `json:"icon_image,omitempty" yaml:"icon_image,omitempty"`
+	// SwitchRefused is the reason a switch from the caller's session to this
+	// tenant would be refused, such as sso_session_confined, so the browser's
+	// switcher offers no button for it; empty when nothing stops it.
+	SwitchRefused string `json:"-" yaml:"-"`
 }
 
 // Membership grants a human a role within one tenant.
