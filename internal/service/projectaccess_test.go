@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/heliopsy/tix/internal/auth"
 	"github.com/heliopsy/tix/internal/core"
 	"github.com/heliopsy/tix/internal/store"
 )
@@ -416,5 +417,126 @@ func TestExportsLeaveOutAHiddenProject(t *testing.T) {
 	}
 	if err := f.l.ExportTasks(f.mo, core.TaskExportInput{ProjectRef: "secret"}, &strings.Builder{}); !core.IsKind(err, core.KindNotFound) {
 		t.Errorf("exporting the hidden project's tasks: %v", err)
+	}
+}
+
+func TestTokensFollowTheirOwnersGrantsWithinTheirScopes(t *testing.T) {
+	f := newCalendarFixture(t)
+	admin, _ := core.ActorFrom(f.admin)
+	mint := func(ctx context.Context, in core.CreateTokenInput) *core.Actor {
+		t.Helper()
+		issued, err := f.l.CreateToken(ctx, in)
+		if err != nil {
+			t.Fatalf("minting %s: %v", in.Name, err)
+		}
+		return &core.Actor{ID: issued.ActorID, TenantID: f.scope.TenantID, Kind: core.ActorAgent,
+			Handle: in.Name, Scopes: in.Scopes, TokenID: issued.ID}
+	}
+	own := ownToken(t, f.l, f.scope, f.actor.ID, "bob-cli", core.RoleMember.Scopes())
+	issuedForBob := mint(f.admin, core.CreateTokenInput{Name: "bob-agent", ActorID: f.actor.ID,
+		Scopes: []core.Scope{core.ScopeTaskRead, core.ScopeProjectRead, core.ScopeTaskWrite}})
+	boss, err := f.l.CreateUser(f.admin, core.CreateUserInput{Email: "boss@example.com", Role: core.RoleAdmin})
+	if err != nil {
+		t.Fatal(err)
+	}
+	adminsOwn := ownToken(t, f.l, f.scope, boss.ID, "boss-cli", core.RoleMember.Scopes())
+
+	if _, err := f.l.SetProjectRestricted(f.admin, f.project.Key, core.ProjectRestrictionInput{Restricted: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.l.GetProject(taskContext(adminsOwn), f.project.Key); err != nil {
+		t.Errorf("an admin's own narrow token lost a restricted project: %v", err)
+	}
+	for _, tok := range []*core.Actor{own, issuedForBob} {
+		if _, err := f.l.GetProject(taskContext(tok), f.project.Key); !core.IsKind(err, core.KindNotFound) {
+			t.Errorf("%s sees a restricted project bob holds no grant on: %v", tok.Handle, err)
+		}
+	}
+
+	if _, err := f.l.PutProjectGrant(f.admin, f.project.Key, core.ProjectGrantInput{Subject: "bob", Role: core.ProjectRoleManager}); err != nil {
+		t.Fatal(err)
+	}
+	create := func(tok *core.Actor) error {
+		_, err := f.l.CreateTask(taskContext(tok), core.CreateTaskInput{Title: "x", ProjectRef: f.project.Key})
+		return err
+	}
+	if err := create(own); err != nil {
+		t.Errorf("bob's own token under a manager grant: %v", err)
+	}
+	task := mustCreateTask(t, f.l, f.admin, core.CreateTaskInput{Title: "y", ProjectRef: f.project.Key})
+	if err := f.l.DeleteTask(taskContext(own), core.TaskRef{ID: task.ID}, core.DeleteTaskInput{}); !core.IsKind(err, core.KindForbidden) {
+		t.Errorf("bob's member-scoped token was raised past its scopes: %v", err)
+	}
+	if err := create(issuedForBob); err != nil {
+		t.Errorf("a token issued for bob within its scopes: %v", err)
+	}
+
+	scoped, err := f.l.ActorWithProjects(context.Background(), own)
+	if err != nil || scoped.HidesProject(f.project.ID) || scoped.Projects == nil {
+		t.Errorf("ActorWithProjects = %+v (%v)", scoped, err)
+	}
+	if _, err := f.l.ActorWithProjects(context.Background(), nil); !core.IsKind(err, core.KindUnauthenticated) {
+		t.Errorf("ActorWithProjects(nil): %v", err)
+	}
+	if err := f.l.RemoveProjectGrant(f.admin, f.project.Key, "bob"); err != nil {
+		t.Fatal(err)
+	}
+	if fresh := f.l.refreshProjects(context.Background(), own); !fresh.HidesProject(f.project.ID) {
+		t.Error("a refreshed subscriber still sees the project after its grant went")
+	}
+	if fresh := f.l.refreshProjects(context.Background(), admin); fresh.HidesProject(f.project.ID) {
+		t.Error("a refreshed admin lost the project")
+	}
+}
+
+// ownToken stores a token a person minted for themselves, as tix login does.
+func ownToken(t *testing.T, l *Local, scope core.TenantScope, actorID, name string, scopes []core.Scope) *core.Actor {
+	t.Helper()
+	minted, err := auth.MintAPIToken(l.clock, scope.TenantID, core.CreateTokenInput{Name: name, ActorID: actorID, Scopes: scopes})
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := minted.Issued.APIToken
+	row.IssuedBy = actorID
+	if err := l.store.Update(context.Background(), scope, func(tx store.Tx) error {
+		return tx.CreateToken(context.Background(), &row, minted.Hash)
+	}); err != nil {
+		t.Fatalf("storing %s: %v", name, err)
+	}
+	return &core.Actor{ID: actorID, TenantID: scope.TenantID, Kind: core.ActorAgent, Handle: name,
+		Scopes: scopes, TokenID: row.ID}
+}
+
+func TestAccessListsActorsThenGroupsAndRepeatsWriteNothing(t *testing.T) {
+	f := newAccessFixture(t)
+	f.grant(t, "infra", "group:Ops", core.ProjectRoleViewer)
+	f.grant(t, "infra", "vi", core.ProjectRoleViewer)
+	f.grant(t, "infra", "mo", core.ProjectRoleViewer)
+	f.grant(t, "infra", "mo", core.ProjectRoleMember)
+	f.grant(t, "infra", "mo", core.ProjectRoleMember)
+	f.restrict(t, "infra", true)
+	f.restrict(t, "infra", true)
+	access, err := f.l.GetProjectAccess(f.admin, "infra")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, g := range access.Grants {
+		got = append(got, g.Subject+"="+string(g.Role))
+	}
+	if want := []string{"mo=member", "vi=viewer", "group:Ops=viewer"}; !slices.Equal(got, want) {
+		t.Errorf("grants = %v, want %v", got, want)
+	}
+	entries, _, err := f.l.ListAudit(f.admin, core.AuditFilter{Actions: []string{auditProjectGrant, auditProjectRestrict},
+		Page: core.Page{Limit: 50}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 5 {
+		t.Errorf("%d audit entries, want one per change and none for a repeat", len(entries))
+	}
+	if _, err := f.l.PutProjectGrant(f.admin, "infra", core.ProjectGrantInput{Subject: core.SystemActor(f.scope.TenantID).Handle,
+		Role: core.ProjectRoleViewer}); !core.IsKind(err, core.KindInvalid) && !core.IsKind(err, core.KindNotFound) {
+		t.Errorf("granting the system actor: %v", err)
 	}
 }

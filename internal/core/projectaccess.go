@@ -59,22 +59,6 @@ func (r ProjectRole) Scopes() []Scope {
 	}
 }
 
-// ProjectRoleOf is the project role a tenant role amounts to on a project
-// nobody has granted anything on. An admin is never narrowed, so it amounts
-// to manager.
-func ProjectRoleOf(r Role) ProjectRole {
-	switch r {
-	case RoleAdmin:
-		return ProjectRoleManager
-	case RoleMember:
-		return ProjectRoleMember
-	case RoleViewer:
-		return ProjectRoleViewer
-	default:
-		return ProjectRoleNone
-	}
-}
-
 // ProjectRoleFor is the highest project role whose scopes the set holds
 // every one of, which is how a set of scopes reads as a role.
 func ProjectRoleFor(scopes []Scope) ProjectRole {
