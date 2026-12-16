@@ -174,6 +174,8 @@ func TestUptimeStopsWhenTheServerDid(t *testing.T) {
 		// Once it reads as gone, uptime stops at the last beat and stays there.
 		{"just past the threshold", started.Add(time.Hour + core.ServerStaleAfter + time.Second), time.Hour},
 		{"long dead", started.Add(72 * time.Hour), time.Hour},
+		// Whole seconds: the status page once read "up 2h4m25.838841107s".
+		{"sub-second remainder dropped", started.Add(time.Hour + 1500*time.Millisecond), time.Hour + time.Second},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
