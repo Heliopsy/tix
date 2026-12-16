@@ -61,6 +61,11 @@ type switcherRow struct {
 	Current bool
 	// Switch offers the Switch button: the tenant is served on this host.
 	Switch bool
+	// Confined marks a tenant this host serves that the session, signed in
+	// through single sign-on, cannot switch to. It has no Switch button;
+	// Sign in there posts the switch, whose refusal leads to that tenant's
+	// own sign-in.
+	Confined bool
 	// Link is the tenant's own sign-in page, for a tenant served at an
 	// address of its own.
 	Link string
@@ -85,8 +90,9 @@ func (s *tenantSwitcher) Choices() int {
 
 // switcherFor builds the reader's switcher from their whoami answer, which
 // lists memberships only for a session. A tenant this host serves is a
-// Switch button; one at an address of its own is a link to its sign-in page;
-// one this host cannot serve and that has no address is listed plainly.
+// Switch button, unless the session would be refused there; one at an address
+// of its own is a link to its sign-in page; one this host cannot serve and
+// that has no address is listed plainly.
 func (h *handler) switcherFor(r *http.Request, me *core.Actor, here string) *tenantSwitcher {
 	if me == nil || len(me.Memberships) < 2 {
 		return nil
@@ -107,7 +113,8 @@ func (h *handler) switcherFor(r *http.Request, me *core.Actor, here string) *ten
 			name = m.TenantName
 			out.Mark = row.Mark
 		case served.Serves(m.TenantID, m.Host):
-			row.Switch = true
+			row.Switch = m.SwitchRefused == ""
+			row.Confined = !row.Switch
 		case m.Host != "":
 			row.Link = (&url.URL{Scheme: scheme, Host: m.Host, Path: RouteLogin}).String()
 		}

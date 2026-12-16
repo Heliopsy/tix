@@ -165,7 +165,7 @@ func TestASingleSignOnSwitchToATenantThePersonIsNotInIsNotFound(t *testing.T) {
 		if resp.StatusCode != http.StatusNotFound || resp.Header.Get("Location") != "" {
 			t.Errorf("a single sign-on switch to %s = %d to %q, want not found", key, resp.StatusCode, resp.Header.Get("Location"))
 		}
-		if strings.Contains(page, "single sign-on") {
+		if strings.Contains(between(t, page, `<section class="failure">`, "</section>"), "single sign-on") {
 			t.Errorf("the refusal for %s tells a non-member about single sign-on", key)
 		}
 		if pat.cookie(auth.SessionCookieName) != ssoSessionToken || pat.signInTenant() != "" {
@@ -191,5 +191,31 @@ func TestARefusalForAnotherReasonThanAScopeDoesNotPointAtAnAdministrator(t *test
 	failure := between(t, page, `<section class="failure">`, "</section>")
 	if strings.Contains(failure, "failure-hint") || strings.Contains(failure, "scope the message names") {
 		t.Errorf("a second factor refusal tells the reader to ask for a scope:\n%s", failure)
+	}
+}
+
+func TestSignInThereFromAConfinedRowLandsOnTheTargetsSignIn(t *testing.T) {
+	w := newSwitchWorld(t)
+	pat := w.visitor()
+	w.ssoSignIn(pat)
+	pat.do(http.MethodGet, web.RouteProjects, nil)
+	w.addGitHubProvider(w.test.ID)
+
+	_, page := pat.do(http.MethodGet, web.RouteProjects+"?dialog=tenants", nil)
+	form := between(t, switcherRowOf(t, page, "test"), `<form method="post" action="/switch"`, "</form>")
+	if !strings.Contains(form, `name="to" value="test"`) || !strings.Contains(form, ">Sign in there</button>") {
+		t.Fatalf("test's confined row form = %q, want Sign in there posting the switch", form)
+	}
+	before := w.loginsIn(w.test.ID)
+	resp, _ := pat.do(http.MethodPost, web.RouteSwitch, url.Values{"to": {"test"}})
+	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != web.RouteLogin+"?switched=sso" {
+		t.Fatalf("Sign in there = %d to %q, want the target's sign-in", resp.StatusCode, resp.Header.Get("Location"))
+	}
+	if pat.cookie(auth.SessionCookieName) != "" || pat.signInTenant() != "test" || w.loginsIn(w.test.ID) != before {
+		t.Error("Sign in there did not sign out and name test without minting anything there")
+	}
+	resp, _ = pat.do(http.MethodGet, web.RouteLogin+"?switched=sso", nil)
+	if resp.Header.Get("Location") != "/login/sso/gh?next=%2F" {
+		t.Errorf("the target's sign-in sent the browser to %q, want its one provider", resp.Header.Get("Location"))
 	}
 }

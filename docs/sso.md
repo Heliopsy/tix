@@ -516,14 +516,30 @@ A global admin cannot sign in through a provider at all: see below.
 ## Security notes
 
 - **Whoever administers a provider can sign in as anyone it links.** A tenant admin who controls the identity
-  provider can assert any email. So an SSO session is confined to its tenant: it cannot switch to another
-  tenant, existing accounts of other tenants are never adopted, and an account that is a global admin is refused
-  provider sign-in, because its authority reaches every tenant.
-  A refused switch is forbidden with reason `sso_session_confined` and the target's key as detail `tenant`;
-  its message names the way in, the browser sign-in or `tix login --tenant KEY`. The browser signs the session
-  out and lands on the target's own sign-in screen, or on its provider when it has exactly one, and the person
-  signs in there afresh: nothing the first provider asserted is carried over. A tenant the person is not a
-  member of still answers not found.
+  provider can assert any email. So an SSO session is confined to its tenant, existing accounts of other tenants
+  are never adopted, and an account that is a global admin is refused provider sign-in, because its authority
+  reaches every tenant. The one way out of the tenant is a switch to a tenant that trusts the same identity
+  provider; see below.
+- **An SSO session switches only within one identity provider.** A switch from a session signed in through a
+  provider (see [tenancy.md](tenancy.md#switching-tenant)) goes through when the target tenant has a provider
+  that would have let the person in anyway: switched on, of the same protocol, with the same issuer and client
+  (the OIDC issuer and client id, or the SAML IdP entity id and service provider entity id), whose allowed
+  domains admit the account's email, and that links neither the person's subject to another account nor the
+  account to another subject. The switch then proves no less than a fresh sign-in there, so it gives a
+  provider's administrator nothing they did not already have. A GitHub provider names no issuer and never
+  matches, and a global admin or disabled account never switches this way. Anything else is refused as
+  forbidden with reason `sso_session_confined` and the target's key as detail `tenant`; its message names the
+  way in, the browser sign-in or `tix login --tenant KEY`.
+
+  The new session keeps an `sso:` method naming the target's provider, so it stays held to the same rule, and
+  the switch links the subject there as a first sign-in would. The target's password policy does not apply
+  to it, and its second factor policy does: a factor the origin session proved counts only when the origin
+  provider does not trust the identity provider's multi-factor assertion (so the factor was the account's own
+  code), or when the target provider trusts the same assertion values. The browser's tenant switcher offers
+  no Switch button for a tenant the switch would be refused. It says so and offers Sign in there instead,
+  which signs the session out and lands on the target's own sign-in screen, or on its provider when it has
+  exactly one, where the person signs in afresh: nothing the first provider asserted is carried over. A
+  tenant the person is not a member of still answers not found.
 - **Email is only trusted verified.** Linking and creation use an address only when the provider says it is
   verified. A provider that does not send `email_verified` links nobody by email; people can still be invited
   and then linked once the provider vouches for their address, or the provider can be configured to send it.

@@ -20,5 +20,8 @@ func init() {
 		"Tenant %s asks for a second factor, and this session was signed in without one.":                                                 "Mandant %s verlangt einen zweiten Faktor, und diese Sitzung wurde ohne einen angemeldet.",
 		"You belong to more than one tenant. Pick the one to work in; the tenant button in the sidebar moves you to another at any time.": "Sie gehören zu mehr als einem Mandanten. Wählen Sie den, in dem Sie arbeiten möchten; über die Mandanten-Schaltfläche in der Seitenleiste wechseln Sie jederzeit zu einem anderen.",
 		"You belong to one tenant only.": "Sie gehören nur zu einem Mandanten.",
+
+		// A tenant a session signed in through single sign-on cannot switch to.
+		"Your single sign-on does not reach this tenant": "Ihre Single-Sign-on-Anmeldung reicht nicht bis zu diesem Mandanten",
 	})
 }
