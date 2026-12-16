@@ -51,7 +51,7 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 
 # Binary and fixture files that cannot hold a comment.
 [[annotations]]
-path = ["screenshots/**", "tix.svg", "tix.png", "internal/web/assets/**.png"]
+path = ["screenshots/**", "tix.svg", "tix.png", "internal/web/assets/**.png", "internal/avatar/testdata/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "tix contributors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
