@@ -1243,7 +1243,7 @@ Event types are matched as glob patterns, so `task.*` selects every task event. 
 `task.woke`, `comment.added`, `comment.reacted`, `comment.unreacted`, `artifact.added`,
 `dependency.added`, `tag.added`, `project.created`, `project.updated`, `workflow.updated`, `field.updated`,
 `webhook.delivered`, `import.completed`, `view.arranged`, `filter.saved`, `filter.updated`, `filter.deleted`,
-`inbox.updated`, `template.updated`, `webhook.ping`. A type outside it is an error rather than a filter that silently matches
+`inbox.updated`, `template.updated`, `webhook.ping`, `project.access_changed`. A type outside it is an error rather than a filter that silently matches
 nothing.
 
 A project-scoped token has its subscription narrowed to that project automatically, and naming a different
@@ -1259,6 +1259,9 @@ of a task moved away, and `copied_from` on a copy and its copied comments. The e
 The credential the stream was opened with is checked again on every ping, and before an event whenever the last
 check is more than a second old. A revoked token, an ended session or a changed role closes the stream with a
 policy-violation close and an `unauthenticated` error; no event is written to it after that check.
+A change to who may see a project ([tenancy.md](tenancy.md#project-access)) closes the same way, before the
+next event, every stream in the tenant whose reach it changed; reconnecting resumes from the cursor under the
+new reach. A project hidden from the caller is left out of every subscription and poll.
 
 ### Events
 

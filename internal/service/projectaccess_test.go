@@ -377,3 +377,44 @@ func actorByID(t *testing.T, l *Local, scope core.TenantScope, id string) *core.
 	}
 	return actor
 }
+
+func TestACalendarFeedLeavesOutAProjectHiddenFromItsOwner(t *testing.T) {
+	f := newCalendarFixture(t)
+	seen := f.task(t, "seen", dueOn(2026, 11, 5), f.actor.ID)
+	seedTaskProject(t, f.l, f.scope, "secret")
+	mustCreateTask(t, f.l, f.admin, core.CreateTaskInput{Title: "hidden", ProjectRef: "secret",
+		DueAt: dueOn(2026, 11, 6), AssigneeActorID: f.actor.ID})
+	if _, err := f.l.SetProjectRestricted(f.admin, "secret", core.ProjectRestrictionInput{Restricted: true}); err != nil {
+		t.Fatal(err)
+	}
+	issued, err := f.l.CreateCalendarFeed(f.member, core.CalendarFeedInput{})
+	if err != nil {
+		t.Fatalf("creating the feed: %v", err)
+	}
+	got, err := f.l.ReadCalendarFeed(f.feedCtx(), issued.Token)
+	if err != nil {
+		t.Fatalf("reading the feed: %v", err)
+	}
+	if refs := entryRefs(got); !slices.Equal(refs, []string{seen.Ref}) {
+		t.Fatalf("the feed lists %v, want only %s", refs, seen.Ref)
+	}
+}
+
+func TestExportsLeaveOutAHiddenProject(t *testing.T) {
+	f := newAccessFixture(t)
+	f.restrict(t, "secret", true)
+	var snap strings.Builder
+	if err := f.l.ExportTo(f.mo, core.ExportInput{}, &snap); err != nil {
+		t.Fatalf("ExportTo: %v", err)
+	}
+	if strings.Contains(snap.String(), `"key":"secret"`) || strings.Contains(snap.String(), "secret work") ||
+		!strings.Contains(snap.String(), "open work") {
+		t.Errorf("the snapshot holds the hidden project or misses the open one:\n%s", snap.String())
+	}
+	if err := f.l.ExportTo(f.mo, core.ExportInput{ProjectRefs: []string{"secret"}}, &strings.Builder{}); !core.IsKind(err, core.KindNotFound) {
+		t.Errorf("exporting the hidden project by name: %v", err)
+	}
+	if err := f.l.ExportTasks(f.mo, core.TaskExportInput{ProjectRef: "secret"}, &strings.Builder{}); !core.IsKind(err, core.KindNotFound) {
+		t.Errorf("exporting the hidden project's tasks: %v", err)
+	}
+}

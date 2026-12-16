@@ -76,6 +76,10 @@ scope of the highest of them. A token holding `sso:admin` without `*` can run a 
 and viewers, and is refused (exit 5, field `default_role` or `role_mapping`) one that would create or promote
 an admin. The default role is `member` unless set.
 
+The groups a provider names are also kept for each person at every sign-in, replacing the last set, so a
+project grant to `group:NAME` ([tenancy.md](tenancy.md#project-access)) reaches whoever the provider put in
+that group, matched ignoring case.
+
 ### The single sign-on screen
 
 Under **Manage**, **Single sign-on** lists the tenant's providers with what each does, names the redirect URL to
