@@ -298,7 +298,7 @@ func TestSignUpRefusesInputUnderTheFieldItIsAbout(t *testing.T) {
 	}
 }
 
-func TestSignUpInDomainsModeTakesAListedDomain(t *testing.T) {
+func TestSignUpInDomainsModeTakesOnlyAListedDomain(t *testing.T) {
 	policy := core.SignUpPolicy{Mode: core.SignUpDomains, Tenant: "acme", Domains: []string{"example.org", "uni.test"}}
 	l, _, scope, _ := newLocalWith(t, WithSignUp(policy))
 	if _, err := signUp(l, scope, core.SignUpInput{Email: "Student@UNI.test", Password: signUpPassword}); err != nil {
@@ -306,6 +306,15 @@ func TestSignUpInDomainsModeTakesAListedDomain(t *testing.T) {
 	}
 	if accountByEmail(t, l, "student@uni.test") == nil {
 		t.Fatal("no account for a listed domain")
+	}
+	for _, email := range []string{"ada@elsewhere.org", "ada@sub.uni.test", "ada@uni.test.evil"} {
+		_, err := signUp(l, scope, core.SignUpInput{Email: email, Password: signUpPassword})
+		if core.KindOf(err) != core.KindInvalid || core.FieldOf(err) != "email" {
+			t.Errorf("%s: want an invalid email refusal, got %v", email, err)
+		}
+		if accountByEmail(t, l, email) != nil {
+			t.Errorf("%s: an unlisted domain got an account", email)
+		}
 	}
 	options, err := l.SignInOptions(loginContext(scope))
 	if err != nil {
