@@ -410,10 +410,9 @@ Switch posts to `/switch` (`POST /api/v1/auth/switch` with `{"tenant": "KEY"}` o
 for the person's actor in the target and ends the one presented. When the target requires a second factor on
 the web and the current session was signed in without one, a code is asked for first; an account with no
 second factor set up is refused with reason `second_factor_required` and sets one up under Settings; a target
-whose second factor policy is still inside its grace lets them in unasked. A session signed in through single
-sign-on is refused with reason `sso_session_confined` and detail `tenant` ([sso.md](sso.md#security-notes)); the
-browser is signed out and sent to the target's sign-in. A tenant served at its own address is refused with
-reason `served_elsewhere` and detail `host`, and the browser is sent to that address's sign-in page.
+whose second factor policy is still inside its grace lets them in unasked. A tenant served at its own address
+is refused with reason `served_elsewhere` and detail `host`, and the browser is sent to that address's sign-in
+page.
 
 The switch is recorded in the target as `user.login` with method `switch`, and nothing is recorded in the
 tenant left. Only a browser session switches: a token stays in the tenant it was minted for.
@@ -427,10 +426,11 @@ served.
 
 A session signed in through single sign-on switches only to a tenant with a switched-on provider of the same
 identity provider and client that admits the person, and is refused with reason `sso_session_confined`
-anywhere else. Two tenants that sign people in through the same OIDC client, such as an organisation's main
-tenant and one it keeps restricted projects in, can be moved between after one sign-in. The switcher draws no
-Switch button for a tenant the session cannot reach and says why. The full rule is in
-[sso.md](sso.md#security-notes).
+anywhere else, with the target's key as detail `tenant`. Two tenants that sign people in through the same OIDC
+client, such as an organisation's main tenant and one it keeps restricted projects in, can be moved between
+after one sign-in. The switcher draws no Switch button for a tenant the session cannot reach, says why, and
+offers Sign in there: the browser is signed out and sent to that tenant's own sign-in, or on to its provider
+when it has exactly one. The full rule is in [sso.md](sso.md#security-notes).
 
 `GET /api/v1/whoami` reports `tenant_key`, `tenant_name` and `theme` (the tenant's resolved palette, see
 [theming.md](theming.md#reading-the-theme-from-a-client)) for every credential, an agent's token included.

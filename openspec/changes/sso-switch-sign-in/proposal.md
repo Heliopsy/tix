@@ -21,6 +21,8 @@ screen always drew the host's own tenant.
 - A browser names the tenant to sign in to on a shared host with the `tix_signin_tenant` cookie, scoped to
   `/login` and set only by a refused switch. It is the browser's form of `X-Tix-Tenant` for the sign-in screens
   and is ignored, not refused, when it names no tenant this host serves.
+- A switcher row that has no Switch button because single sign-on cannot switch there (the same identity
+  provider rule) offers Sign in there, which posts the same switch and so lands on that tenant's sign-in.
 - The error screen's "Ask an administrator of this tenant for the scope the message names" is drawn only for a
   refusal that names a scope.
 

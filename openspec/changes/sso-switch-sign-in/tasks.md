@@ -7,5 +7,6 @@
 - [x] Web: `served_elsewhere` goes to the tenant's own sign-in page
 - [x] Web: the sign-in screen's notice, in English, Bulgarian, German and French
 - [x] Web: the scope hint only for a refusal naming a scope
+- [x] Web: the switcher row single sign-on cannot switch to offers Sign in there, posting the switch
 - [x] Tests that fail on the old code, each watched failing
 - [x] `docs/sso.md`, `docs/tenancy.md`, `docs/web-ui.md`

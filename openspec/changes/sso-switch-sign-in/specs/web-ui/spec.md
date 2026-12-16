@@ -31,3 +31,12 @@ The error screen SHALL draw "Ask an administrator of this tenant for the scope t
 
 - **WHEN** a switch is refused because the target requires a second factor
 - **THEN** the error screen draws the refusal without the scope hint
+
+### Requirement: A tenant single sign-on cannot switch to offers Sign in there
+
+For a session signed in through single sign-on, a switcher row with no Switch button because the switch would be refused SHALL offer Sign in there, a form posting the same switch, whose refusal leads to that tenant's own sign-in.
+
+#### Scenario: Signing in to a tenant on another identity provider
+
+- **WHEN** a reader signed in through a provider presses Sign in there on tenant test, which does not trust the same identity provider
+- **THEN** the browser is signed out and lands on test's sign-in, with no session minted in test
