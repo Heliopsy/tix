@@ -458,6 +458,7 @@ func (t *tx) applyTaskFilter(b *sqlb.Builder, f core.TaskFilter) error {
 	if len(f.ProjectIDs) > 0 {
 		b.WhereIn("tasks.project_id", f.ProjectIDs)
 	}
+	b.WhereNotIn("tasks.project_id", f.HiddenProjectIDs)
 	if len(f.ProjectKeys) > 0 {
 		b.WhereIn("projects.key", f.ProjectKeys)
 	}
@@ -494,7 +495,7 @@ func (t *tx) applyTaskFilter(b *sqlb.Builder, f core.TaskFilter) error {
 		b.Where("tasks.parent_id = ?", f.ParentID)
 	}
 	if f.ParentIsNull {
-		rootOnly(b, f.RootWithin)
+		rootOnly(b, f.RootWithin, f.HiddenProjectIDs)
 	}
 	switch f.Claimed {
 	case core.Yes:
@@ -828,17 +829,31 @@ func (t *tx) Children(ctx context.Context, parentID string) ([]core.Task, error)
 // rootOnly keeps the tasks with no parent, and, when within names the
 // projects whose tasks count as parents, the tasks whose parent lies outside
 // them: their reader cannot see that parent, so to them the task is a root.
-func rootOnly(b *sqlb.Builder, within []string) {
-	if len(within) == 0 {
+func rootOnly(b *sqlb.Builder, within, hidden []string) {
+	switch {
+	case len(within) > 0:
+		b.Where("(tasks.parent_id IS NULL OR NOT EXISTS (SELECT 1 FROM tasks parent"+
+			" WHERE parent.tenant_id = tasks.tenant_id AND parent.id = tasks.parent_id"+
+			" AND parent.project_id IN ("+marksFor(within)+")))", argsFor(within)...)
+	case len(hidden) > 0:
+		b.Where("(tasks.parent_id IS NULL OR NOT EXISTS (SELECT 1 FROM tasks parent"+
+			" WHERE parent.tenant_id = tasks.tenant_id AND parent.id = tasks.parent_id"+
+			" AND parent.project_id NOT IN ("+marksFor(hidden)+")))", argsFor(hidden)...)
+	default:
 		b.Where("tasks.parent_id IS NULL")
-		return
 	}
-	marks := strings.TrimSuffix(strings.Repeat("?, ", len(within)), ", ")
-	args := make([]any, 0, len(within))
-	for _, p := range within {
-		args = append(args, p)
+}
+
+// marksFor is one placeholder per value, comma separated.
+func marksFor(values []string) string {
+	return strings.TrimSuffix(strings.Repeat("?, ", len(values)), ", ")
+}
+
+// argsFor is the values as query arguments.
+func argsFor(values []string) []any {
+	out := make([]any, 0, len(values))
+	for _, v := range values {
+		out = append(out, v)
 	}
-	b.Where("(tasks.parent_id IS NULL OR NOT EXISTS (SELECT 1 FROM tasks parent"+
-		" WHERE parent.tenant_id = tasks.tenant_id AND parent.id = tasks.parent_id"+
-		" AND parent.project_id IN ("+marks+")))", args...)
+	return out
 }

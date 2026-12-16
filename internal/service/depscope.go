@@ -20,7 +20,7 @@ import (
 // one policy check per project, and nothing for a caller who reads every
 // project.
 func (l *Local) hideUnreadableNames(ctx context.Context, tasks ...*core.Task) error {
-	actor, err := core.RequireActor(ctx)
+	actor, err := l.caller(ctx)
 	if err != nil || l.policy.ReadsEveryProject(actor) {
 		return err
 	}
@@ -81,7 +81,7 @@ func (l *Local) hideUnreadableNames(ctx context.Context, tasks ...*core.Task) er
 // project the caller may not read is left out with everything under it: the
 // tree is what the caller can walk to from the root.
 func (l *Local) readableTree(ctx context.Context, tree []core.Task) ([]core.Task, error) {
-	actor, err := core.RequireActor(ctx)
+	actor, err := l.caller(ctx)
 	if err != nil || l.policy.ReadsEveryProject(actor) || len(tree) == 0 {
 		return tree, err
 	}
@@ -123,15 +123,15 @@ func keep(list []string, ok func(string) bool) []string {
 	return out
 }
 
-// withinPin keeps the tasks in the project the actor is pinned to, or all of
-// them for an actor that is not pinned.
+// withinPin keeps the tasks in the projects the actor may see: the one it is
+// pinned to, less any a grant or a restriction keeps from it.
 func withinPin(actor *core.Actor, tasks []core.Task) []core.Task {
-	if !actor.ScopedToProject() {
+	if actor.ReadsEveryProject() {
 		return tasks
 	}
 	var out []core.Task
 	for _, t := range tasks {
-		if t.ProjectID == actor.ProjectID {
+		if !actor.HidesProject(t.ProjectID) {
 			out = append(out, t)
 		}
 	}

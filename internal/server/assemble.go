@@ -161,12 +161,16 @@ func Assemble(opts Options) (*Server, error) {
 	if collections, ok := opts.Service.(core.TaskCollections); ok && opts.CalDAV {
 		calDAV = caldav.New(collections, httpapi.Origin).WithLogger(opts.Logger)
 	}
+	stream := httpapi.NewEventStream(hub, log)
+	if scoper, ok := opts.Service.(httpapi.ProjectScoper); ok {
+		stream.WithProjectScoper(scoper)
+	}
 	router, err := httpapi.New(httpapi.Config{
 		SCIM:             provisioning,
 		CalDAV:           calDAV,
 		DAVAuthenticator: NewDAVAuthenticator(opts.Store, opts.Clock, opts.Sessions),
 		Service:          opts.Service,
-		EventHandler:     httpapi.NewEventStream(hub, log),
+		EventHandler:     stream,
 		WebHandler:       opts.WebHandler,
 		Authenticator:    NewAuthenticator(opts.Store, opts.Clock, opts.Sessions),
 		Logger:           opts.Logger,

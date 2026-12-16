@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/heliopsy/tix/internal/connections"
@@ -202,6 +203,9 @@ func (h *Hub) Broadcast(e core.Event) {
 	var homes map[string]string
 	resolved := false
 	for _, c := range h.snapshot() {
+		if e.Type == core.EventProjectAccessChanged && c.actor.TenantID == e.TenantID {
+			c.recheck.Store(true)
+		}
 		if !resolved && c.entitled(e) && service.EventConfined(c.actor, e) {
 			homes, resolved = h.resolve(e), true
 		}
@@ -269,6 +273,11 @@ type wsConn struct {
 	closeOnce sync.Once
 	closed    chan struct{}
 	reason    string
+
+	// recheck is set when who may see a project in the connection's tenant
+	// changed, so the next event re-checks the credential before it is
+	// written, however recent the last check was.
+	recheck atomic.Bool
 }
 
 // newConn builds a connection with a bounded outbound queue.

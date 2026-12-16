@@ -134,6 +134,8 @@ type Local struct {
 
 	// gates throttles how often a second factor policy refusal is audited.
 	gates gateLog
+	// access remembers each live actor's project scopes for a moment.
+	access accessMemo
 }
 
 // HookMode selects who delivers webhooks after a mutation commits.
@@ -370,6 +372,9 @@ func (l *Local) authorize(ctx context.Context, action authz.Action, res authz.Re
 	}
 	if res.TenantID == "" {
 		res.TenantID = actor.TenantID
+	}
+	if actor, err = l.withProjects(ctx, actor); err != nil {
+		return nil, err
 	}
 	if err := l.policy.Can(actor, action, res); err != nil {
 		noteDenied(ctx, actor, err)

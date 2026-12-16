@@ -111,7 +111,7 @@ func (l *Local) ListTemplates(ctx context.Context, f core.TemplateFilter) ([]cor
 	}
 	var out []core.TaskTemplate
 	err = l.read(ctx, actor, func(tx store.Tx) error {
-		q := store.TemplateQuery{Page: page, ProjectID: actor.ProjectID}
+		q := store.TemplateQuery{Page: page, ProjectID: actor.ProjectID, HiddenProjectIDs: actor.Projects.Hidden()}
 		if ref := strings.TrimSpace(f.ProjectRef); ref != "" {
 			p, err := lookupProject(ctx, tx, ref)
 			if err != nil {

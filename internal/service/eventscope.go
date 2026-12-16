@@ -40,7 +40,7 @@ func farEnds(e core.Event) []farEnd {
 // EventConfined reports whether a subscriber may be shown less of e than is
 // stored: it is confined to one project and e names a second task.
 func EventConfined(a *core.Actor, e core.Event) bool {
-	return a != nil && a.ScopedToProject() && len(farEnds(e)) > 0
+	return a != nil && !a.ReadsEveryProject() && len(farEnds(e)) > 0
 }
 
 // EventHomes resolves the project of every task, or task of a comment, the
@@ -116,7 +116,7 @@ func ConfineEvent(a *core.Actor, e core.Event, homes map[string]string) core.Eve
 			continue
 		}
 		if s, _ := name.(string); s != "" {
-			if home, found := homes[s]; found && home == a.ProjectID {
+			if home, found := homes[s]; found && !a.HidesProject(home) {
 				continue
 			}
 		}

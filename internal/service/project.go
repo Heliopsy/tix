@@ -22,7 +22,7 @@ func lookupProject(ctx context.Context, tx store.Tx, ref string) (*core.Project,
 	}
 	p, err := tx.GetProject(ctx, ref)
 	if err == nil {
-		return pinnedSees(ctx, p, ref)
+		return unseenProject(ctx, tx, p, ref)
 	}
 	if !core.IsKind(err, core.KindNotFound) {
 		return nil, err
@@ -32,17 +32,24 @@ func lookupProject(ctx context.Context, tx store.Tx, ref string) (*core.Project,
 		if err != nil {
 			return nil, err
 		}
-		return pinnedSees(ctx, p, lower)
+		return unseenProject(ctx, tx, p, lower)
 	}
 	return nil, err
 }
 
-// pinnedSees answers a project outside the caller's pin as the store answers
-// a reference that names no project, so a pinned token learns nothing about
-// the projects beyond its own. The request log still records the refusal.
-func pinnedSees(ctx context.Context, p *core.Project, ref string) (*core.Project, error) {
-	if actor, ok := core.ActorFrom(ctx); ok && actor.ScopedToProject() && actor.ProjectID != p.ID {
-		noteRefused(ctx, actor, auth.RefusedProjectDenied)
+// unseenProject answers a project the caller may not see, outside its pin or
+// kept from it by a grant or a restriction, as the store answers a reference
+// that names no project, so the caller learns nothing about it. The request
+// log still records the refusal.
+func unseenProject(ctx context.Context, tx store.Tx, p *core.Project, ref string) (*core.Project, error) {
+	hidden, err := callerHides(ctx, tx, p.ID)
+	if err != nil {
+		return nil, err
+	}
+	if hidden {
+		if actor, ok := core.ActorFrom(ctx); ok {
+			noteRefused(ctx, actor, auth.RefusedProjectDenied)
+		}
 		return nil, core.NotFound("project %q", strings.ToLower(ref))
 	}
 	return p, nil
@@ -200,7 +207,27 @@ func (l *Local) GetProject(ctx context.Context, ref string) (*core.Project, erro
 	if _, err := l.authorize(ctx, authz.ActionProjectRead, authz.Resource{ProjectID: out.ID}); err != nil {
 		return nil, err
 	}
+	out.YourRole = yourRole(actor, out.ID)
 	return out, nil
+}
+
+// markYourRole sets each project's YourRole for the reader.
+func markYourRole(actor *core.Actor, projects []core.Project) {
+	for i := range projects {
+		projects[i].YourRole = yourRole(actor, projects[i].ID)
+	}
+}
+
+// yourRole is the role the actor holds in a project: what a grant gives it
+// there, or what its tenant authority amounts to.
+func yourRole(actor *core.Actor, projectID string) core.ProjectRole {
+	if held, ok := actor.Projects[projectID]; ok {
+		return core.ProjectRoleFor(held)
+	}
+	if actor.TokenID == "" && actor.Role != "" {
+		return core.ProjectRoleFor(actor.Role.Scopes())
+	}
+	return core.ProjectRoleFor(actor.Scopes)
 }
 
 // ListProjects returns projects matching the filter, keyset paginated.
@@ -213,6 +240,7 @@ func (l *Local) ListProjects(ctx context.Context, f core.ProjectFilter) ([]core.
 	if err != nil {
 		return nil, "", err
 	}
+	f.HiddenIDs = actor.Projects.Hidden()
 
 	out := []core.Project{}
 	if err := l.read(ctx, actor, func(tx store.Tx) error {
@@ -225,6 +253,7 @@ func (l *Local) ListProjects(ctx context.Context, f core.ProjectFilter) ([]core.
 	}); err != nil {
 		return nil, "", err
 	}
+	markYourRole(actor, out)
 	if actor.ScopedToProject() {
 		kept := out[:0]
 		for _, p := range out {

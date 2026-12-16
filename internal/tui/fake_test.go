@@ -643,6 +643,24 @@ func (f *fakeService) UnstarProject(_ context.Context, ref string) error {
 	return f.markProject(ref, false)
 }
 
+// GetProjectAccess answers an open project with no grants.
+func (f *fakeService) GetProjectAccess(_ context.Context, ref string) (*core.ProjectAccess, error) {
+	return &core.ProjectAccess{Project: ref, Grants: []core.ProjectGrant{}}, nil
+}
+
+// PutProjectGrant echoes the grant it was given.
+func (f *fakeService) PutProjectGrant(_ context.Context, _ string, in core.ProjectGrantInput) (*core.ProjectGrant, error) {
+	return &core.ProjectGrant{Subject: in.Subject, Role: in.Role}, nil
+}
+
+// RemoveProjectGrant removes nothing.
+func (f *fakeService) RemoveProjectGrant(context.Context, string, string) error { return nil }
+
+// SetProjectRestricted answers the project restricted as asked.
+func (f *fakeService) SetProjectRestricted(_ context.Context, ref string, in core.ProjectRestrictionInput) (*core.Project, error) {
+	return &core.Project{Key: ref, Restricted: in.Restricted}, nil
+}
+
 // markProject sets a listed project's star, as the service's would be read
 // back on the next listing.
 func (f *fakeService) markProject(ref string, starred bool) error {

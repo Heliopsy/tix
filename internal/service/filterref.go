@@ -282,7 +282,11 @@ func (r *filterRefs) resolveParent(ctx context.Context, f *core.TaskFilter) erro
 	if err != nil {
 		return err
 	}
-	if actor, ok := core.ActorFrom(ctx); ok && actor.ScopedToProject() && actor.ProjectID != parent.ProjectID {
+	hidden, err := callerHides(ctx, r.tx, parent.ProjectID)
+	if err != nil {
+		return err
+	}
+	if actor, ok := core.ActorFrom(ctx); ok && hidden {
 		noteRefused(ctx, actor, auth.RefusedProjectDenied)
 		parsed, _ := core.ParseTaskRef(ref)
 		return core.NotFound("task %q", parsed.String())

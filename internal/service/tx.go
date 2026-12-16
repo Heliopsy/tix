@@ -103,6 +103,7 @@ func (m *mutation) Record(action string, typ core.EventType, subjectType, subjec
 	if err := m.Audit(action, subjectType, subjectID, before, after); err != nil {
 		return err
 	}
+	m.audits[len(m.audits)-1].ProjectID = projectID
 	m.Event(typ, subjectType, subjectID, projectID, withRef(payload, before, after))
 	return nil
 }
@@ -181,6 +182,7 @@ func (m *mutation) flush(ctx context.Context) error {
 // other way to reach a writable transaction.
 func (l *Local) write(ctx context.Context, actor *core.Actor, fn func(*mutation) error) error {
 	l.warmFactor(ctx, actor)
+	l.warmAccess(ctx, actor)
 	scope := core.TenantScope{TenantID: actor.TenantID}
 	queued := 0
 	err := l.store.Update(ctx, scope, func(tx store.Tx) error {
@@ -214,5 +216,6 @@ func (l *Local) write(ctx context.Context, actor *core.Actor, fn func(*mutation)
 // read runs fn inside a read-only transaction.
 func (l *Local) read(ctx context.Context, actor *core.Actor, fn func(store.Tx) error) error {
 	l.warmFactor(ctx, actor)
+	l.warmAccess(ctx, actor)
 	return l.store.View(ctx, core.TenantScope{TenantID: actor.TenantID}, fn)
 }

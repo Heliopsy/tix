@@ -157,6 +157,7 @@ func (m *mutation) deliverInbox(ctx context.Context) error {
 // eligibleNotes drops the notes nobody should receive.
 func (m *mutation) eligibleNotes(ctx context.Context) ([]inboxNote, error) {
 	known := map[string]bool{}
+	sees := map[string]core.ProjectScopes{}
 	var ids []string
 	for _, n := range m.notes {
 		if n.recipient == m.actor.ID || n.recipient == systemActorID || n.task == nil {
@@ -165,11 +166,14 @@ func (m *mutation) eligibleNotes(ctx context.Context) ([]inboxNote, error) {
 		if _, done := known[n.recipient]; done {
 			continue
 		}
-		_, err := m.tx.GetActor(ctx, n.recipient)
+		a, err := m.tx.GetActor(ctx, n.recipient)
 		switch {
 		case err == nil:
 			known[n.recipient] = true
 			ids = append(ids, n.recipient)
+			if sees[n.recipient], err = recipientProjects(ctx, m.tx, a); err != nil {
+				return nil, err
+			}
 		case core.IsKind(err, core.KindNotFound):
 			known[n.recipient] = false
 		default:
@@ -188,9 +192,24 @@ func (m *mutation) eligibleNotes(ctx context.Context) ([]inboxNote, error) {
 		if (core.InboxPrefs{Muted: mutes[n.recipient]}).Mutes(n.kind) {
 			continue
 		}
+		if sees[n.recipient].Hides(n.task.ProjectID) {
+			continue
+		}
 		out = append(out, n)
 	}
 	return out, nil
+}
+
+// recipientProjects reads the project scopes of a recipient under its own
+// membership, so nobody is told about a task in a project they may not see.
+func recipientProjects(ctx context.Context, tx store.Tx, a *core.Actor) (core.ProjectScopes, error) {
+	reader := *a
+	role, err := userRole(ctx, tx, a.ID)
+	if err != nil {
+		return nil, err
+	}
+	reader.Role = role
+	return projectScopesIn(ctx, tx, &reader)
 }
 
 // mentionPattern finds @handle not preceded by a word character, so an email
@@ -259,6 +278,7 @@ func (l *Local) ListInbox(ctx context.Context, f core.InboxFilter) ([]core.Inbox
 	f.Page = page
 	out := []core.InboxItem{}
 	err = l.read(ctx, actor, func(tx store.Tx) error {
+		f.HiddenProjectIDs = actor.Projects.Hidden()
 		items, err := tx.ListInbox(ctx, actor.ID, f)
 		if err != nil {
 			return err
@@ -348,7 +368,7 @@ func (l *Local) CountInbox(ctx context.Context) (*core.InboxCount, error) {
 	}
 	out := &core.InboxCount{}
 	err = l.read(ctx, actor, func(tx store.Tx) error {
-		n, err := tx.CountUnreadInbox(ctx, actor.ID)
+		n, err := tx.CountUnreadInbox(ctx, actor.ID, actor.Projects.Hidden())
 		out.Unread = n
 		return err
 	})
