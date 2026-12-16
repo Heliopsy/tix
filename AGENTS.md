@@ -244,6 +244,12 @@ Rules for a batch of agents working at once, each learned the slow way.
   docs, TUI binding or a written exemption, web, OpenSpec change, docs, the
   skill under `skills/tix`, Bulgarian strings. The parity guards in
   `internal/capability` fail on most of the gaps; the rest is review.
+- **A user-facing feature also reaches tix-mobile.** A new route, field or
+  screen that a phone user would meet needs a matching change in
+  [Heliopsy/tix-mobile](https://github.com/Heliopsy/tix-mobile), with its own
+  OpenSpec change, tests and English and Bulgarian strings, or a line in the
+  PR body saying why the app does not need it. Link the mobile PR or issue
+  from the tix PR.
 - **HTTP changes reach MCP on their own.** `tix mcp` generates its tools from
   `api/openapi.yaml`, so a new JSON route is a tool once `just openapi` has run.
   Touch `internal/mcp/overlay.yaml` only to hide an operation a model has no
