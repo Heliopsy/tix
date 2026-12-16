@@ -177,6 +177,12 @@ const (
 	// star on a project.
 	RouteProjectStar   = "/projects/{key}/star"
 	RouteProjectUnstar = "/projects/{key}/star/remove"
+	// RouteProjectGrant sets one subject's role in a project,
+	// RouteProjectUngrant removes it, and RouteProjectRestrict restricts or
+	// opens the project, each from its settings screen's People and access.
+	RouteProjectGrant    = "/projects/{key}/grants"
+	RouteProjectUngrant  = "/projects/{key}/grants/remove"
+	RouteProjectRestrict = "/projects/{key}/restriction"
 	// RouteProjectHousekeeping saves a project's cleanup overrides and
 	// RouteProjectHousekeepingRun applies the rules to that project once.
 	RouteProjectHousekeeping    = "/projects/{key}/housekeeping"

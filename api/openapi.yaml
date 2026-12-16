@@ -6349,6 +6349,56 @@ paths:
         - project
       x-tix-openspec:
         - http-api
+  /api/v1/projects/{ref}/access:
+    get:
+      description: |-
+        GetProjectAccess returns who may use a project beyond what their tenant role says: whether it is restricted, and every grant on it. It needs the manager role in the project, or a tenant admin; a project the caller may not see is not_found.
+
+        Command line: `tix project access`.
+      operationId: project.access
+      parameters:
+        - description: Project key, such as infra, not case sensitive, or the project's
+            ID.
+          in: path
+          name: ref
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectAccess'
+          description: ProjectAccess is who may use a project beyond what their tenant
+            role says.
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - project:write
+        - session:
+            - project:write
+      summary: 'GetProjectAccess returns who may use a project beyond what their tenant
+        role says: whether it is restricted, and every grant on it'
+      tags:
+        - project
   /api/v1/projects/{ref}/deletion:
     get:
       description: |-
@@ -6616,6 +6666,141 @@ paths:
       summary: DeleteFieldDef removes a custom field definition from a project
       tags:
         - field
+  /api/v1/projects/{ref}/grants:
+    put:
+      description: |-
+        PutProjectGrant gives one actor, by handle, or every member of one group, as group:NAME, a role in a project: none, viewer, member, maintainer or manager. The role replaces what their tenant role gives them in that project, upwards or downwards; a grant to an actor wins over its groups', and the highest of its groups' wins over its tenant role. Tenant admins are never narrowed. Setting the role a subject already holds writes nothing.
+
+        Command line: `tix project grant`.
+      operationId: project.grant
+      parameters:
+        - description: Project key, such as infra, not case sensitive, or the project's
+            ID.
+          in: path
+          name: ref
+          required: true
+          schema:
+            type: string
+        - description: 'Client-chosen key, such as a UUID, that makes retrying this
+            write safe: a repeat of the same request replays the first answer. See
+            Retrying safely in docs/api.md.'
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 200
+            minLength: 1
+            pattern: ^[ -~]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectGrantInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectGrant'
+          description: ProjectGrant gives one actor, or every member of one group,
+            a role in a project, replacing what their tenant role would give them
+            there.
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - project:write
+        - session:
+            - project:write
+      summary: 'PutProjectGrant gives one actor, by handle, or every member of one
+        group, as group:NAME, a role in a project: none, viewer, member, maintainer
+        or manager'
+      tags:
+        - project
+  /api/v1/projects/{ref}/grants/{subject}:
+    delete:
+      description: |-
+        RemoveProjectGrant removes the grant one actor or group holds on a project, which takes effect on the subject's next request and closes its live event streams. A subject holding no grant is not_found.
+
+        Command line: `tix project ungrant`.
+      operationId: project.ungrant
+      parameters:
+        - description: Project key, such as infra, not case sensitive, or the project's
+            ID.
+          in: path
+          name: ref
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: subject
+          required: true
+          schema:
+            type: string
+        - description: 'Client-chosen key, such as a UUID, that makes retrying this
+            write safe: a repeat of the same request replays the first answer. See
+            Retrying safely in docs/api.md.'
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 200
+            minLength: 1
+            pattern: ^[ -~]+$
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - project:write
+        - session:
+            - project:write
+      summary: RemoveProjectGrant removes the grant one actor or group holds on a
+        project, which takes effect on the subject's next request and closes its live
+        event streams
+      tags:
+        - project
   /api/v1/projects/{ref}/icon:
     get:
       description: |-
@@ -6670,6 +6855,76 @@ paths:
         - project
       x-tix-openspec:
         - http-api
+  /api/v1/projects/{ref}/restriction:
+    put:
+      description: |-
+        SetProjectRestricted restricts a project to tenant admins and the subjects of its grants, or opens it to the whole tenant again. Anybody else is told the project, its tasks and its events do not exist.
+
+        Command line: `tix project restrict`.
+      operationId: project.restrict
+      parameters:
+        - description: Project key, such as infra, not case sensitive, or the project's
+            ID.
+          in: path
+          name: ref
+          required: true
+          schema:
+            type: string
+        - description: 'Client-chosen key, such as a UUID, that makes retrying this
+            write safe: a repeat of the same request replays the first answer. See
+            Retrying safely in docs/api.md.'
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 200
+            minLength: 1
+            pattern: ^[ -~]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectRestrictionInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          description: Project groups tasks and is assigned exactly one workflow.
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - project:write
+        - session:
+            - project:write
+      summary: SetProjectRestricted restricts a project to tenant admins and the subjects
+        of its grants, or opens it to the whole tenant again
+      tags:
+        - project
   /api/v1/projects/{ref}/star:
     delete:
       description: |-
@@ -16611,6 +16866,7 @@ components:
         - project.updated
         - workflow.updated
         - field.updated
+        - project.access_changed
         - webhook.delivered
         - import.completed
         - webhook.ping
@@ -17874,6 +18130,10 @@ components:
         name:
           description: Name is the project's display name.
           type: string
+        restricted:
+          description: Restricted is true when only tenant admins and the subjects
+            of the project's grants may see it.
+          type: boolean
         starred:
           description: Starred is the reading actor's own star on the project, never
             anybody else's. Only a read that knows its reader sets it, so it is omitted
@@ -17889,6 +18149,29 @@ components:
         workflow_id:
           description: WorkflowID is the ID of the workflow the project's tasks follow.
           type: string
+        your_role:
+          description: ProjectRole is what a grant lets its subject do in one project.
+          type: string
+      type: object
+    ProjectAccess:
+      description: ProjectAccess is who may use a project beyond what their tenant
+        role says.
+      properties:
+        grants:
+          description: Grants are the project's grants, actors first and then groups,
+            each by name.
+          items:
+            $ref: '#/components/schemas/ProjectGrant'
+          type:
+            - array
+            - "null"
+        project:
+          description: Project is the project's key.
+          type: string
+        restricted:
+          description: Restricted is true when only tenant admins and the subjects
+            of a grant may see the project.
+          type: boolean
       type: object
     ProjectDeletion:
       description: ProjectDeletion is what deleting a project does, or did, to its
@@ -17929,6 +18212,47 @@ components:
             permanently, trashed ones included. Only a plan sets it.
           type: integer
       type: object
+    ProjectGrant:
+      description: ProjectGrant gives one actor, or every member of one group, a role
+        in a project, replacing what their tenant role would give them there.
+      properties:
+        actor_id:
+          description: ActorID is the actor a grant to one actor is for. Empty for
+            a group.
+          type: string
+        created_by:
+          description: CreatedBy is the actor who last set the grant.
+          type: string
+        group:
+          description: Group is the group a grant to a group is for, as it was typed.
+            Empty for an actor.
+          type: string
+        project_id:
+          description: ProjectID is the project the grant is on.
+          type: string
+        role:
+          description: ProjectRole is what a grant lets its subject do in one project.
+          type: string
+        subject:
+          description: 'Subject names who the grant is for: an actor''s handle, or
+            group:NAME.'
+          type: string
+        updated_at:
+          description: UpdatedAt is when the grant was last set, RFC 3339.
+          format: date-time
+          type: string
+      type: object
+    ProjectGrantInput:
+      description: ProjectGrantInput sets the role of one subject in a project.
+      properties:
+        role:
+          description: ProjectRole is what a grant lets its subject do in one project.
+          type: string
+        subject:
+          description: Subject is an actor's handle or identifier, or group:NAME.
+            Required.
+          type: string
+      type: object
     ProjectIconFile:
       description: 'ProjectIconFile is an image a caller uploads as a project''s icon.
         The declared content type is advisory: the bytes decide.'
@@ -17942,6 +18266,14 @@ components:
             SVG of at most 64 KiB. Empty asks for no image.'
           format: base64
           type: string
+      type: object
+    ProjectRestrictionInput:
+      description: ProjectRestrictionInput says whether a project is restricted.
+      properties:
+        restricted:
+          description: Restricted keeps the project to tenant admins and the subjects
+            of its grants when true, and opens it to the whole tenant when false.
+          type: boolean
       type: object
     PruneInput:
       description: PruneInput removes records past their retention window.
