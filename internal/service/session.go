@@ -490,7 +490,7 @@ func (l *Local) completeLogin(ctx context.Context, scope core.TenantScope, surfa
 			noteCodeRefused(ctx, verifyErr)
 			return nil, verifyErr
 		}
-		return l.loginWithRecoveryCode(ctx, scope, sessionActor, user, method, in.Code, verifyErr)
+		return l.loginWithRecoveryCode(ctx, scope, sessionActor, user, factorOrigin(method), in.Code, verifyErr)
 	}
 
 	if !pending {
@@ -548,9 +548,10 @@ func (l *Local) completeLogin(ctx context.Context, scope core.TenantScope, surfa
 // code. A recovery code is accepted anywhere a code is, and the one that was
 // spent is named in the audit trail.
 func (l *Local) loginWithRecoveryCode(ctx context.Context, scope core.TenantScope, actor *core.Actor,
-	user *core.User, method, submitted string, codeErr error,
+	user *core.User, origin core.SessionOrigin, submitted string, codeErr error,
 ) (*core.LoginResult, error) {
-	result, err := l.mintSessionIf(ctx, scope, actor, factorOrigin(method), func(m *mutation) (bool, error) {
+	origin.SecondFactor = true
+	result, err := l.mintSessionIf(ctx, scope, actor, origin, func(m *mutation) (bool, error) {
 		id, spent, err := l.spendRecoveryCode(ctx, m, user.ID, submitted, m.now)
 		if err != nil {
 			return false, err
@@ -669,10 +670,14 @@ func (l *Local) mintSessionIf(ctx context.Context, scope core.TenantScope, actor
 			origin); err != nil {
 			return err
 		}
+		method := origin.Method
+		if origin.Switched {
+			method = core.LoginMethodSwitch
+		}
 		return m.Record(auditUserLogin, eventSessionCreated, "session", actor.ID, "", nil,
-			map[string]any{"actor_id": actor.ID, "expires_at": minted.Session.ExpiresAt, "method": origin.Method,
+			map[string]any{"actor_id": actor.ID, "expires_at": minted.Session.ExpiresAt, "method": method,
 				"remembered": remembered},
-			map[string]any{"actor_id": actor.ID, "handle": actor.Handle, "method": origin.Method})
+			map[string]any{"actor_id": actor.ID, "handle": actor.Handle, "method": method})
 	}); err != nil {
 		return nil, err
 	}

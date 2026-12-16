@@ -115,7 +115,7 @@ When a provider maps groups to roles and the person's groups match, the highest 
 
 ### Requirement: An SSO sign-in is confined to its tenant
 
-An account that is a global admin SHALL be refused SSO sign-in. A session minted by SSO SHALL NOT switch to another tenant.
+An account that is a global admin SHALL be refused SSO sign-in. A session minted by SSO SHALL NOT switch to another tenant, except to one that trusts the same identity provider and client and admits the person.
 
 #### Scenario: Global admin
 
@@ -124,7 +124,7 @@ An account that is a global admin SHALL be refused SSO sign-in. A session minted
 
 #### Scenario: Switch refused
 
-- **WHEN** a session minted by SSO asks to switch tenant
+- **WHEN** a session minted by SSO asks to switch to a tenant with no enabled provider of the same identity provider and client
 - **THEN** the switch is refused
 
 ### Requirement: SSO sessions use the session machinery

@@ -20,5 +20,8 @@ func init() {
 		"Tenant %s asks for a second factor, and this session was signed in without one.":                                                 "Тенант %s изисква втори фактор, а тази сесия е влязла без такъв.",
 		"You belong to more than one tenant. Pick the one to work in; the tenant button in the sidebar moves you to another at any time.": "Членувате в повече от един тенант. Изберете в кой да работите; бутонът за тенант в страничната лента ви премества в друг по всяко време.",
 		"You belong to one tenant only.": "Членувате само в един тенант.",
+
+		// A tenant a session signed in through single sign-on cannot switch to.
+		"Your single sign-on does not reach this tenant": "Единният ви вход не стига до този тенант",
 	})
 }
