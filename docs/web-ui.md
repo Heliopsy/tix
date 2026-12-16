@@ -18,6 +18,15 @@ link opens a page of its own ([Inviting people and required password
 changes](#inviting-people-and-required-password-changes)). Can't sign in? opens the `tix user` commands
 that create an account or reset a password from the machine serving tix.
 
+Where the operator turned self-service sign-up on for this tenant (`auth.signup`, see
+[deployment.md](deployment.md#self-service-sign-up)), the sign-in card ends with No account yet? Create an account,
+which opens `/signup`: email, an optional handle and display name, and the password twice. A refused field is
+marked and explained under itself, with what was typed kept. A sign-up that went through lands back on
+`/login` with a note that the account is ready if the address was not registered already, the same words
+whatever happened, so the page never says whether an address has an account. Nobody is signed in by it. Where
+sign-up is off there is no link and `/signup` is not found. Administrators of that tenant see a note on Users
+saying sign-up is on and at which role.
+
 Below the password sits Keep me signed in, with how long it lasts, where the tenant offers it (see
 [configuration.md](configuration.md#sign-in-sessions)). Unticked, the sign-in lasts the tenant's session lifetime,
 12h unless the operator or tenant says otherwise, renewed by each use for up to 30d, and its cookie ends when the

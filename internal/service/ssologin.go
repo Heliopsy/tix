@@ -64,6 +64,7 @@ func (l *Local) SignInOptions(ctx context.Context) (*core.SignInOptions, error) 
 		if tenant.PasswordLogin.Disabled() {
 			out.PasswordLogin = core.PasswordLoginDisabled
 		}
+		out.SignUp = l.signUpOffer(*tenant)
 		all, err := tx.ListSSOProviders(ctx)
 		if err != nil {
 			return err

@@ -61,6 +61,10 @@ Every key has a generated `TIX_*` variable: uppercase the path, replace `.` and 
 | `auth.argon2_threads` | `TIX_AUTH_ARGON2_THREADS` | `0` (`4`) |
 | `auth.saml_metadata_refresh` | `TIX_AUTH_SAML_METADATA_REFRESH` | `12h` (`0` turns the scheduled read off) |
 | `auth.sso_app_redirects` | `TIX_AUTH_SSO_APP_REDIRECTS` | `red.tix.mobile:/sso` (empty turns app sign-in off) |
+| `auth.signup.mode` | `TIX_AUTH_SIGNUP_MODE` | `off` (`off`, `open`, `domains`) |
+| `auth.signup.tenant` | `TIX_AUTH_SIGNUP_TENANT` | (unset; required when the mode is not `off`) |
+| `auth.signup.role` | `TIX_AUTH_SIGNUP_ROLE` | `viewer` (`viewer`, `member`) |
+| `auth.signup.domains` | `TIX_AUTH_SIGNUP_DOMAINS` | (unset; required by `domains`, refused under `open`) |
 | `hooks.mode` | `TIX_HOOKS_MODE` | `off` |
 | `webhooks.drain_mode` | `TIX_WEBHOOKS_DRAIN_MODE` | `inline` (`inline`, `server`, `off`) |
 | `webhooks.allow_private_targets` | `TIX_WEBHOOKS_ALLOW_PRIVATE_TARGETS` | `false` |
@@ -503,6 +507,35 @@ As an environment variable the list is comma separated, and `TIX_AUTH_SSO_APP_RE
 turns it off. Each entry needs a scheme and no fragment, and `javascript:`, `data:`, `vbscript:` and `file:`
 entries are refused in any letter case, since the browser would run or read them instead of opening an app.
 See [sso.md](sso.md#signing-in-from-the-app).
+
+### Self-service sign-up
+
+Off by default. With `auth.signup.mode` set to `open` or `domains`, people can create their own account at
+`/signup` in the browser, with `tix signup`, or with `POST /api/v1/auth/signup`. Each account joins the one
+tenant `auth.signup.tenant` names, with the role `auth.signup.role` gives: `viewer` unless set to `member`.
+`admin` is refused, and sign-up never makes anyone a global admin. In a file:
+
+```yaml
+auth:
+  signup:
+    mode: domains          # off, open or domains
+    tenant: community      # required when the mode is not off; no default
+    role: viewer           # viewer or member
+    domains: [example.org] # domains mode only; exact match, a subdomain is not its parent
+```
+
+`tix serve` takes the same settings as `--signup`, `--signup-tenant`, `--signup-role` and `--signup-domains`, and
+the environment as `TIX_AUTH_SIGNUP_MODE`, `TIX_AUTH_SIGNUP_TENANT`, `TIX_AUTH_SIGNUP_ROLE` and
+`TIX_AUTH_SIGNUP_DOMAINS` (comma separated). They are server settings: no tenant administrator can change
+them, and `tix config show --sources` on the server says where each value came from.
+
+Configuration is refused, naming the key, when the mode is not one of the three, when sign-up is on without a
+tenant, when the role is anything but `viewer` or `member`, when `domains` mode has no domains, when domains
+are listed under `open`, and when a domain is not a bare domain such as `example.org`.
+
+Sign-up is answered as not found, and the sign-in screen draws no link, while the mode is `off`, on any tenant
+but the configured one, and on a tenant whose password sign-in is turned off. See
+[deployment.md](deployment.md#self-service-sign-up) for what it does and does not protect against.
 
 ### Sign-in sessions
 
