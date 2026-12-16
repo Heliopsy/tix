@@ -59,7 +59,7 @@ var subjectScope = map[string]core.Scope{
 	"user_invite": core.ScopeUserAdmin,
 	// A grant names a person or a group and what they may do in a project.
 	subjectProjectAccess: core.ScopeUserAdmin,
-	"session":     core.ScopeUserAdmin,
+	"session":            core.ScopeUserAdmin,
 
 	// A second-factor event names a user and says whether that account holds
 	// one, which is a list of who to attack first. The scope is the one that
