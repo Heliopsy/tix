@@ -24,6 +24,10 @@ service code, so a direct write is visible to a subscriber on the server immedia
 | `--session-remember-max-lifetime` | 2160h (90d) | the same for Keep me signed in, `session.remember_max_lifetime` |
 | `--session-idle-timeout` | 0 (off) | end sessions unused this long, `session.idle_timeout` |
 | `--session-remember-ttl` | 720h (30d) | how long Keep me signed in lasts, `session.remember_ttl`; 0 stops offering it |
+| `--signup` | `off` | let people create their own accounts, `off`, `open` or `domains`, `auth.signup.mode`; see [Self-service sign-up](#self-service-sign-up) |
+| `--signup-tenant` | (none) | the one tenant sign-up accounts join, `auth.signup.tenant`; required when sign-up is on |
+| `--signup-role` | `viewer` | the role sign-up accounts get, `viewer` or `member`, `auth.signup.role` |
+| `--signup-domains` | (none) | the address domains `--signup domains` accepts, `auth.signup.domains` |
 | `--artifact-allowed-types` | images, PDF, text, data, archives | media types an artifact blob may carry, `artifacts.allowed_types` |
 | `--request-timeout` | 30s | per-request timeout |
 | `--shutdown-timeout` | | how long shutdown waits for in-flight requests |
@@ -138,6 +142,7 @@ shares one key and one record a minute.
 | `session_invalid` | any | The session's stored role is not one tix knows |
 | `bad_password` | 401 | The account exists and is usable here, the password did not match |
 | `unknown_account` | 401 | No usable account: none, disabled, not a member, or without a password |
+| `signup_address_taken` | 200 | A sign-up for an address an account already holds; the person got the usual answer and nothing was written |
 | `signin_expired` | 401 | The second-factor step came with an expired or unreadable sign-in ticket |
 | `totp_invalid` | 401 | The second-factor code did not verify |
 | `totp_locked` | 401 | A code arrived while verification is locked after repeated failures |
@@ -487,6 +492,48 @@ attempts against an issuer that is down or misbehaving do not each fetch it agai
 
 `auth.mode` stays `token`; `oidc` there is refused. Keep at least one global admin with a password, which is the
 way back in to a tenant that turned passwords off. See [sso.md](sso.md).
+
+## Self-service sign-up
+
+Accounts are made by administrators, invites, SCIM or single sign-on unless the operator turns sign-up on.
+With `--signup open` (or `auth.signup.mode: open`) and `--signup-tenant KEY`, anyone who can reach the server
+can create an account at `/signup`, with `tix signup`, or with `POST /api/v1/auth/signup`. `--signup domains`
+with `--signup-domains example.org` takes only addresses at the listed domains, matched exactly. The keys are
+in [configuration.md](configuration.md#self-service-sign-up).
+
+What a new account gets:
+
+- an actor and a membership in the tenant `--signup-tenant` names, and nothing anywhere else;
+- the role `--signup-role` gives, `viewer` unless `member`; `admin` is refused at start-up, the service refuses
+  it again, and no form or JSON field chooses the role;
+- no session: the person signs in next, so the tenant's second factor policy and session settings apply as
+  they do to anyone.
+
+Where sign-up is not offered, it does not exist: while the mode is `off` (the default), on any tenant but the
+configured one, and on a tenant that turned password sign-in off, `/signup` and `POST /api/v1/auth/signup`
+answer 404, `tix signup` exits 3, and the sign-in screen has no link. Clients find out whether it is offered from
+`GET /api/v1/auth/sso/options`, which carries `sign_up` (the role, and the domains in `domains` mode) only
+when it is.
+
+How it holds up against abuse:
+
+- The answer is the same, `200` with the address and a message, whether the address was free or already
+  held by an account of any tenant. A taken address writes nothing and changes nothing; the request log names
+  it `signup_address_taken`. A taken handle gets a number added rather than a refusal. The password is hashed
+  before the address is looked up, so both paths cost an argon2 hash.
+- Sign-up posts are throttled per client address, apart from sign-in: 5 at once, then one every 10 minutes,
+  answered 429 with `Retry-After`. Behind a proxy, set `server.trusted_proxies` so the client address is the
+  visitor's and not the proxy's; see [Behind a reverse proxy](#behind-a-reverse-proxy).
+- The browser form carries the CSRF token like every other form. The password rule is the administrator's:
+  at least 12 characters.
+- Each account created writes `user.signup` to the tenant's audit log, recorded by the system actor, and
+  `account.created` to the person's account log.
+
+What it does not do: tix sends no email, so nobody proves they own the address they sign up with. Anyone can
+register an address that is not theirs, and the domain list limits how an address is spelt, not who holds it.
+The real owner of such an address then cannot sign up and needs an administrator to remove or reset the
+account. Where ownership matters, use invites or single sign-on instead. Sign-up never applies to SSH: a key no
+account holds is refused whatever the mode.
 
 ## systemd
 
@@ -1377,8 +1424,8 @@ expires is told the server is shutting down and then closed, rather than cut sil
 ### Demo mode
 
 `--demo` is the public sandbox. Any public key is accepted: SSH requires a client to prove a key, but nothing
-requires the server to have seen it before, and that proof is the whole identity here. There is no signup,
-password or enrolment.
+requires the server to have seen it before, and that proof is the whole identity here. There is no account,
+password or enrolment, and `auth.signup` plays no part.
 
 Each fingerprint gets an ephemeral tenant of its own, seeded on first connection with a demo board. The
 same key connecting again gets the same tenant back, with whatever the visitor changed still in it. Two

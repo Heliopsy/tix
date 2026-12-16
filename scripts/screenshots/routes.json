@@ -21,6 +21,7 @@
     { "pattern": "/login/sso/callback", "skip": "answers an identity provider's redirect, which needs a live sign-in; the web tests draw it" },
     { "pattern": "/login/sso/saml/{key}/metadata", "skip": "answers SAML metadata XML for an identity provider, not a screen" },
     { "pattern": "/invite/{token}", "skip": "opens only with a live invite token, which no page links to; the invite tests draw it" },
+    { "pattern": "/signup", "skip": "drawn only where auth.signup offers sign-up, which the screenshot server leaves off; the sign-up web tests draw it" },
     { "pattern": "/settings" },
     { "pattern": "/account" },
     { "pattern": "/switch" },

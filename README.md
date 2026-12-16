@@ -123,7 +123,9 @@ lint rule forbids raw database calls. On PostgreSQL the same scoping is enforced
 row-level security policies, applied to the connection when tix opens the database.
 
 Bring people in with a single-use invite link instead of a password you have to pass on (`tix user
-invite`, or the Users screen), or set one and require it to be changed at the first sign-in.
+invite`, or the Users screen), or set one and require it to be changed at the first sign-in. An
+operator can also let people sign themselves up into one tenant, as viewers by default, optionally only from
+listed email domains (`auth.signup`, off unless turned on).
 
 Single sign-on per tenant through any OpenID Connect provider (Keycloak, Authentik, Entra ID, Google, Okta),
 GitHub, or a SAML 2.0 identity provider read from its metadata and reread on a schedule so certificate

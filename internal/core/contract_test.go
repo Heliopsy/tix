@@ -90,6 +90,7 @@ var serviceParts = map[string]reflect.Type{
 	"TimeService":         reflect.TypeOf((*core.TimeService)(nil)).Elem(),
 	"SSOService":          reflect.TypeOf((*core.SSOService)(nil)).Elem(),
 	"SCIMService":         reflect.TypeOf((*core.SCIMService)(nil)).Elem(),
+	"SignUpService":       reflect.TypeOf((*core.SignUpService)(nil)).Elem(),
 }
 
 // serviceOwnMethods are the only two methods Service may declare itself.

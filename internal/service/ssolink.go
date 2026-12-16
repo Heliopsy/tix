@@ -286,9 +286,16 @@ var handleUnsafe = regexp.MustCompile(`[^a-z0-9._-]+`)
 // ssoHandle is the handle a created account gets: the provider's username,
 // else the email's local part, made safe and unique in the tenant.
 func ssoHandle(ctx context.Context, tx store.Tx, ident sso.Identity) (string, error) {
-	base := strings.ToLower(ident.Username)
+	return freeHandleNear(ctx, tx, ident.Username, ident.Email)
+}
+
+// freeHandleNear is the handle a created account gets from the name it asked
+// for, else the email's local part, made safe and unique in the tenant by
+// appending -2, -3 and so on.
+func freeHandleNear(ctx context.Context, tx store.Tx, preferred, email string) (string, error) {
+	base := strings.ToLower(preferred)
 	if base == "" {
-		base, _, _ = strings.Cut(ident.Email, "@")
+		base, _, _ = strings.Cut(email, "@")
 	}
 	base = strings.Trim(handleUnsafe.ReplaceAllString(strings.ToLower(base), "-"), "-.")
 	if base == "" {

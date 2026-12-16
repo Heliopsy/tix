@@ -230,6 +230,12 @@ week by default, lets its owner choose their own password and sign in. An accoun
 somebody else can be required to change it at the next sign-in, on every surface. tix sends no email;
 the link is copied and passed on. [docs/tenancy.md](tenancy.md#invites-and-first-passwords).
 
+**Self-service sign-up.** Off unless the operator turns it on with `auth.signup`. People then create their
+own account at `/signup`, with `tix signup` or `POST /api/v1/auth/signup`, in the one tenant the operator
+names, as viewers unless set to members, optionally only from listed email domains. The answer never says
+whether an address already had an account, and nobody is signed in by it.
+[docs/deployment.md](deployment.md#self-service-sign-up).
+
 **Custom field defaults.** A field definition can carry a `default`, which a task created without a value
 for that field is given. It is part of the definition the API's `PUT /projects/{ref}/fields` takes and
 travels in a bundle. [docs/workflows.md](workflows.md#custom-fields).

@@ -29,7 +29,7 @@ func (h *handler) adminRoutes() []route {
 		get(RouteDomains, "domains.html", h.showDomains, "ListDomains"),
 		post(RouteDomains, h.addDomain, "AddDomain"),
 		post(RouteDomainRemove, h.removeDomain, "RemoveDomain"),
-		get(RouteUsers, "users.html", h.showUsers, "ListUsers", "ListMembers", "ListInvites"),
+		get(RouteUsers, "users.html", h.showUsers, "ListUsers", "ListMembers", "ListInvites", "SignInOptions"),
 		post(RouteUsers, h.createUser, "CreateUser"),
 		post(RouteInvites, h.createInvite, "CreateInvite"),
 		post(RouteInviteRevoke, h.revokeInvite, "RevokeInvite"),
@@ -548,6 +548,9 @@ type usersView struct {
 	// WithoutTOTP is set while the listing shows only people who hold no
 	// second factor.
 	WithoutTOTP bool
+	// SignUp is set while people may create their own accounts here, so the
+	// administrators of the tenant sign-up opens are told.
+	SignUp *core.SignUpOffer
 }
 
 // WithoutTOTPParam filters the Users screen to people without a second
@@ -579,6 +582,9 @@ func (h *handler) showUsers(w http.ResponseWriter, r *http.Request) error {
 		Pager:        newPager(r, RouteUsers, next, len(users), "users", SizeParam).counted(pos, size),
 		CanClearTOTP: actor.HasScope(core.ScopeTOTPAdmin), InviteExpiries: inviteExpiryChoices,
 		Invites: h.inviteRows(r), IssuedInvite: issuedInvite(w, r), WithoutTOTP: without}
+	if options, err := h.svc.SignInOptions(r.Context()); err == nil {
+		data.SignUp = options.SignUp
+	}
 	for _, u := range users {
 		row := userRow{User: u, Role: roles[u.ID]}
 		if actor != nil && actor.ID == u.ID {

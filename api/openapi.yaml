@@ -1148,6 +1148,57 @@ paths:
         tightened by the tenant''s own settings'
       tags:
         - session
+  /api/v1/auth/signup:
+    post:
+      description: |-
+        SignUp creates an account with a password, without a credential, in the tenant the server's auth.signup.tenant names, at the role auth.signup.role names (viewer unless member). It is not found unless auth.signup.mode is open or domains, the request resolved to that tenant, and the tenant takes passwords. The answer is the same whether the address was free or already held by an account: nothing tells the caller which. A taken handle is replaced by the next free one. It does not sign the person in.
+
+        Command line: `tix signup`.
+      operationId: session.signup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignUpInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpReceipt'
+          description: SignUpReceipt is the answer to every accepted sign-up, the
+            same whether the address was free or not.
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "429":
+          $ref: '#/components/responses/Error429'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security: []
+      summary: SignUp creates an account with a password, without a credential, in
+        the tenant the server's auth.signup.tenant names, at the role auth.signup.role
+        names (viewer unless member)
+      tags:
+        - session
   /api/v1/auth/ssh/challenge:
     post:
       description: |-
@@ -19301,6 +19352,52 @@ components:
           type:
             - array
             - "null"
+        sign_up:
+          $ref: '#/components/schemas/SignUpOffer'
+          description: 'SignUp is present while people may create their own account
+            on this tenant: auth.signup names it and it takes passwords.'
+      type: object
+    SignUpInput:
+      description: SignUpInput creates one's own account.
+      properties:
+        display_name:
+          description: DisplayName is the name shown for the person.
+          type: string
+        email:
+          description: Email is the sign-in address. Required.
+          type: string
+        handle:
+          description: Handle is the short name asked for; empty derives one from
+            the address. A taken handle is replaced by the next free one.
+          type: string
+        password:
+          description: Password is at least 12 characters. Required.
+          type: string
+      type: object
+    SignUpOffer:
+      description: SignUpOffer is what a sign-in screen learns about sign-up on its
+        tenant.
+      properties:
+        domains:
+          description: Domains are the only address domains accepted, empty when any
+            is.
+          items:
+            type: string
+          type: array
+        role:
+          $ref: '#/components/schemas/Role'
+          description: Role is the role a new account gets.
+      type: object
+    SignUpReceipt:
+      description: SignUpReceipt is the answer to every accepted sign-up, the same
+        whether the address was free or not.
+      properties:
+        email:
+          description: Email is the address as it was read, trimmed and lowercased.
+          type: string
+        message:
+          description: Message tells the person what to do next.
+          type: string
       type: object
     SnoozeInput:
       description: SnoozeInput says until when a task sleeps.

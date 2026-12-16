@@ -54,6 +54,9 @@ const (
 	// RefusedUnknownAccount is a sign-in for an email with no usable account
 	// in the tenant: none, disabled, not a member, or without a password.
 	RefusedUnknownAccount = "unknown_account"
+	// RefusedSignUpTaken is a sign-up for an address an account already
+	// holds. The person is answered as if it were free; only this log says.
+	RefusedSignUpTaken = "signup_address_taken"
 	// RefusedSignInExpired is a second-factor step whose sign-in ticket is
 	// unreadable, expired, or for another tenant or surface.
 	RefusedSignInExpired = "signin_expired"

@@ -656,6 +656,9 @@ type SignInOptions struct {
 	// providers in the system browser: the server lists at least one app
 	// redirect in auth.sso_app_redirects.
 	AppSignIn bool `json:"app_sign_in" yaml:"app_sign_in"`
+	// SignUp is present while people may create their own account on this
+	// tenant: auth.signup names it and it takes passwords.
+	SignUp *SignUpOffer `json:"sign_up,omitempty" yaml:"sign_up,omitempty"`
 }
 
 // BeginSSOInput starts a sign-in through a provider.
