@@ -389,6 +389,12 @@ func (s displayService) GetActor(a0 context.Context, a1 string) (*core.Actor, er
 	return output.ForDisplayText(r0), r1
 }
 
+// GetActorAvatar returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) GetActorAvatar(a0 context.Context, a1 string) (*core.AvatarImage, error) {
+	r0, r1 := s.Service.GetActorAvatar(a0, a1)
+	return output.ForDisplayText(r0), r1
+}
+
 // GetCalendarFeed returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) GetCalendarFeed(a0 context.Context) (*core.CalendarFeed, error) {
 	r0, r1 := s.Service.GetCalendarFeed(a0)
@@ -905,6 +911,12 @@ func (s displayService) ReleaseLease(a0 context.Context, a1 core.TaskRef, a2 str
 	return r0
 }
 
+// RemoveActorAvatar returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) RemoveActorAvatar(a0 context.Context, a1 string) error {
+	r0 := s.Service.RemoveActorAvatar(a0, a1)
+	return r0
+}
+
 // RemoveDependency returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) RemoveDependency(a0 context.Context, a1 core.TaskRef, a2 core.TaskRef) error {
 	r0 := s.Service.RemoveDependency(a0, a1, a2)
@@ -1064,6 +1076,12 @@ func (s displayService) SaveTemplate(a0 context.Context, a1 core.SaveTemplateInp
 // SessionPolicy returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) SessionPolicy(a0 context.Context) (*core.SessionPolicy, error) {
 	r0, r1 := s.Service.SessionPolicy(a0)
+	return output.ForDisplayText(r0), r1
+}
+
+// SetActorAvatar returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) SetActorAvatar(a0 context.Context, a1 string, a2 core.AvatarFile) (*core.Actor, error) {
+	r0, r1 := s.Service.SetActorAvatar(a0, a1, a2)
 	return output.ForDisplayText(r0), r1
 }
 

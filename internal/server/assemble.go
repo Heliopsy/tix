@@ -91,6 +91,9 @@ type Options struct {
 	// ArtifactRoutes, the web handler's own, take a body sized to carry it.
 	MaxArtifactBytes int64
 	ArtifactRoutes   []string
+	// AvatarRoutes, the web handler's own, take a body sized to carry a
+	// picture.
+	AvatarRoutes []string
 	// Sessions are the server's session settings; the idle timeout and
 	// renewal are applied as each request authenticates.
 	Sessions        core.SessionPolicy
@@ -177,6 +180,7 @@ func Assemble(opts Options) (*Server, error) {
 		ImportRoutes:     opts.ImportRoutes,
 		MaxArtifactBytes: opts.MaxArtifactBytes,
 		ArtifactRoutes:   opts.ArtifactRoutes,
+		AvatarRoutes:     opts.AvatarRoutes,
 		RequestTimeout:   opts.RequestTimeout,
 		SecureCookies:    opts.CertFile != "",
 		TrustedProxies:   opts.TrustedProxies,

@@ -295,6 +295,14 @@ func (h *handler) showSettings(w http.ResponseWriter, r *http.Request) error {
 // renderSettings draws the settings screen with the given calendar and
 // Notifications sections, which a refused form replaces with what it refused.
 func (h *handler) renderSettings(w http.ResponseWriter, r *http.Request, status int, calendar calendarView, notes notificationsSection) error {
+	return h.renderSettingsWith(w, r, status, calendar, notes, nil)
+}
+
+// renderSettingsWith is renderSettings with a last change to the view, which
+// a refused form uses to put its reason in the section it belongs to.
+func (h *handler) renderSettingsWith(w http.ResponseWriter, r *http.Request, status int, calendar calendarView,
+	notes notificationsSection, adjust func(*settingsView),
+) error {
 	format, zone := userTimeLevels(h.readerSettings(r))
 	// The same walk the task screen's visibility control is built from, so
 	// the two controls are offered one set of projects rather than one a page
@@ -319,7 +327,7 @@ func (h *handler) renderSettings(w http.ResponseWriter, r *http.Request, status 
 	if err != nil {
 		return err
 	}
-	return h.renderStatus(w, r, status, "settings.html", "Settings", settingsView{
+	view := settingsView{
 		Profile:        profile,
 		TargetDescribe: h.targetDescribe,
 		ShowTarget:     tenantAdmin(r),
@@ -334,7 +342,11 @@ func (h *handler) renderSettings(w http.ResponseWriter, r *http.Request, status 
 		InboxKinds:     inboxKindChoices(h.inboxPrefs(r)),
 		Notifications:  notes,
 		StartChoices:   startChoices(r),
-	})
+	}
+	if adjust != nil {
+		adjust(&view)
+	}
+	return h.renderStatus(w, r, status, "settings.html", "Settings", view)
 }
 
 // settingsPrefs points the shared preference controls back at the Listings

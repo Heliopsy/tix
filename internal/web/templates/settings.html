@@ -54,6 +54,7 @@
   <h2>{{t "Profile"}}</h2>
   <div class="setlist profile">
     <p class="setrow setlead">{{t "Who you are signed in as here, and with what authority."}} <a href="{{$p.ActorHref}}">{{t "Open your actor page"}}</a></p>
+    {{template "avatar-form" $p.Picture}}
     <div class="setrow">
       <div class="setrow-text"><div class="setname-line"><span class="setname">{{t "Handle"}}</span>{{template "field-info" "The short name other people type to mention you or assign you work, unique within this tenant."}}</div></div>
       <div class="setrow-ctl"><span class="setvalue" data-profile="handle"><strong>{{$p.Actor.Handle}}</strong></span></div>

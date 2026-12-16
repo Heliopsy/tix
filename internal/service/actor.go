@@ -46,13 +46,19 @@ func (l *Local) GetActor(ctx context.Context, id string) (*core.Actor, error) {
 		if err != nil {
 			return err
 		}
-		out = &core.Actor{ID: found.ID, TenantID: found.TenantID, Kind: found.Kind,
-			Handle: found.Handle, DisplayName: found.DisplayName}
+		out = actorNaming(found)
 		return nil
 	}); err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// actorNaming is the part of an actor the directory answers with: who it is
+// and its picture, never what it may do.
+func actorNaming(a *core.Actor) *core.Actor {
+	return &core.Actor{ID: a.ID, TenantID: a.TenantID, Kind: a.Kind,
+		Handle: a.Handle, DisplayName: a.DisplayName, AvatarImage: a.AvatarImage}
 }
 
 // lookupActor resolves an actor by identifier or by handle, accepting a
@@ -119,8 +125,7 @@ func (l *Local) ListActors(ctx context.Context, page core.Page) ([]core.Actor, s
 			return err
 		}
 		for _, a := range found {
-			out = append(out, core.Actor{ID: a.ID, TenantID: a.TenantID, Kind: a.Kind,
-				Handle: a.Handle, DisplayName: a.DisplayName})
+			out = append(out, *actorNaming(&a))
 		}
 		return nil
 	}); err != nil {

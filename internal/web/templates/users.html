@@ -26,7 +26,7 @@
 <ul class="peoplelist rows">
 {{range $v.Users}}
   <li class="person{{if .Disabled}} is-off{{end}}" id="user-{{.User.ID}}">
-    <span class="avatar" aria-hidden="true">{{.Monogram}}</span>
+    {{template "avatar" (avatar .User.ID .User.AvatarImage .Label "avatar")}}
     <span class="person-id">
       {{if $.Columns.Show "users" "name"}}<span class="person-name">{{.Label}}{{if .Self}} <span class="chip you">{{t "you"}}</span>{{end}}</span>{{end}}
       <span class="person-mail mono">{{.User.Email}}</span>

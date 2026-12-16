@@ -378,6 +378,18 @@ func (f *fakeService) GetTenantIcon(context.Context, string) (*core.TenantIconIm
 	return nil, core.Internal("the terminal interface read an icon image")
 }
 
+func (f *fakeService) SetActorAvatar(context.Context, string, core.AvatarFile) (*core.Actor, error) {
+	return nil, core.Internal("the terminal interface set a picture")
+}
+
+func (f *fakeService) RemoveActorAvatar(context.Context, string) error {
+	return core.Internal("the terminal interface removed a picture")
+}
+
+func (f *fakeService) GetActorAvatar(context.Context, string) (*core.AvatarImage, error) {
+	return nil, core.Internal("the terminal interface read a picture")
+}
+
 func (f *fakeService) GetProject(_ context.Context, ref string) (*core.Project, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

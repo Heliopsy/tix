@@ -1660,6 +1660,10 @@ A reader without `audit:read` is told the list needs that scope and still sees t
 directory it never says what the actor may do: that is its own business, and yours is in Settings under
 Profile.
 
+The actor's picture, or its monogram, heads the screen. Your own screen carries the Picture controls Settings
+has, and a reader holding `user:admin` gets them on anybody else's, which is how an agent gets a picture. A
+reader with `user:admin` still cannot change the picture of somebody whose role is above theirs.
+
 ## Statistics
 
 `/stats` carries the same figures as `tix stats` and the terminal interface's `S` view, over one
@@ -2053,6 +2057,15 @@ with a Copy button, kind, role, tenant, whether you may act as a global admin, w
 authenticated with (the browser session, or an API token by name), every tenant your account is a member
 of with your handle and role there, and every scope you hold. It links to your actor screen. The tenant
 shows its key and name for every credential, an agent's token included, as whoami reports them.
+
+Profile also holds your **Picture**: upload a PNG, JPEG or WebP image of at most 1 MiB and 4096 pixels on a
+side, and it is drawn in place of your monogram on the account button, in the directory, on your actor screen,
+in the users list and beside your comments and the tasks assigned to you. The server crops it to its centre
+square and stores a 128 pixel PNG it encoded itself, so the location and camera details a photo carries are
+not kept, and a file whose bytes are not the format its name says, or that carries anything after the image,
+is refused with the reason beside the file control. **Remove picture** brings the monogram back. A picture
+belongs to your actor in this tenant, so each tenant you are a member of has its own. The same is
+`tix account avatar set FILE` and `tix account avatar rm`.
 
 Each setting is a row: its name and one line saying what it does on the left, its control on the
 right in a column every row shares, so selects are one width and switches line up. The longer

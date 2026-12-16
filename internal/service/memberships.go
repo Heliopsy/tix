@@ -260,6 +260,9 @@ func (l *Local) describeAccount(ctx context.Context, out *core.Actor) error {
 			theme := l.ResolveTheme(t)
 			out.Theme = &theme
 		}
+		if err := ownAvatar(ctx, tx, out); err != nil {
+			return err
+		}
 		if out.Kind != core.ActorUser && out.TokenID == "" {
 			return nil
 		}

@@ -11,7 +11,7 @@
 <p class="backlink"><a href="/actors">{{template "icon" "arrow-left"}}<span>{{t "Directory"}}</span></a></p>
 <div class="pagehead">
   <div class="pagehead-title">
-    <div class="headtip"><h1>{{if $a.Handle}}{{$a.Handle}}{{else}}{{$a.ID}}{{end}}</h1>{{template "tip" (tip "Actor" "A person or an agent of this tenant, by the name others use for it. What it may do is not shown here." "docs/web-ui.md")}}</div>
+    <div class="headtip">{{template "avatar" $v.Avatar}}<h1>{{if $a.Handle}}{{$a.Handle}}{{else}}{{$a.ID}}{{end}}</h1>{{template "tip" (tip "Actor" "A person or an agent of this tenant, by the name others use for it. What it may do is not shown here." "docs/web-ui.md")}}</div>
     <p class="lede summary">{{if $a.DisplayName}}{{$a.DisplayName}} &middot; {{end}}<span class="chip">{{$a.Kind}}</span>{{if $v.Self}} <span class="muted">{{t "(you)"}}</span>{{end}}</p>
   </div>
   {{template "help" $}}
@@ -34,6 +34,13 @@
     {{if $v.Self}}<li><a href="/settings#profile">{{template "icon" "settings"}}<span>{{t "Your profile"}}</span></a></li>{{end}}
   </ul>
 </section>
+
+{{with $v.Picture}}
+<section class="setgroup actorpicture" aria-labelledby="actor-picture">
+  <h2 id="actor-picture">{{t "Picture"}}</h2>
+  <div class="setlist">{{template "avatar-form" .}}</div>
+</section>
+{{end}}
 
 <section class="actoractivity" aria-labelledby="actor-recent">
   <div class="sechead"><h2 id="actor-recent">{{t "Recent activity"}}</h2>{{if $v.CanAudit}}<a class="btn link small" href="{{$v.ActivityHref}}">{{t "All activity"}}</a>{{end}}</div>

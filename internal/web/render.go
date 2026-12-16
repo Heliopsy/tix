@@ -155,7 +155,9 @@ type view struct {
 	EventsPath string
 	Brand      branding
 	Actor      *core.Actor
-	Advanced   bool
+	// MyAvatar is the digest of the reader's own picture, empty for none.
+	MyAvatar string
+	Advanced bool
 	// FactorDue is when the tenant's second factor policy starts refusing a
 	// reader who holds no factor, and FactorGated whether it already does.
 	// Either draws the banner that sends them to enrolment.
@@ -292,6 +294,7 @@ func funcs(style output.TimeStyle) template.FuncMap {
 		"delimiterLabel":   delimiterLabel,
 		"importCount":      importCount,
 		"monogram":         monogramOf,
+		"avatar":           newAvatar,
 		"navGroup":         newNavGroup,
 		"compact":          style.Format,
 		"stamp":            style.FormatPtr,
@@ -514,6 +517,7 @@ func (h *handler) newView(r *http.Request, name, title string, data any) view {
 		EventsPath:      h.eventsPath,
 		Brand:           h.brand(r),
 		Actor:           actor,
+		MyAvatar:        avatarOf(me),
 		Advanced:        advancedMode(r),
 		GlobalAdmin:     me != nil && me.GlobalAdmin,
 		FactorDue:       factorDue(me),

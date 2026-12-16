@@ -3,12 +3,13 @@
 ### Requirement: Picture commands
 
 `tix account avatar set FILE` SHALL upload FILE as the caller's picture, and `tix account avatar
-rm` SHALL remove it, each taking `--actor REF` to act on another actor. `tix actor avatar REF`
-SHALL write an actor's picture to `--out`, or to standard output when that is not a terminal.
+rm` SHALL remove it, each taking `--actor REF` to act on another actor. `tix actor avatar [REF]`
+SHALL write an actor's picture, the caller's without REF, to `--out`, or to standard output
+when that is not a terminal.
 
 #### Scenario: Set and save a picture
 
-- **WHEN** a person runs `tix account avatar set me.png` and then `tix actor avatar ~ --out got.png`
+- **WHEN** a person runs `tix account avatar set me.png` and then `tix actor avatar --out got.png`
 - **THEN** got.png holds a 128 by 128 PNG
 
 #### Scenario: A refused file exits with the invalid code
