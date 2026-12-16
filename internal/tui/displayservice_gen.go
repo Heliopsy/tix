@@ -173,6 +173,12 @@ func (s displayService) CreateInvite(a0 context.Context, a1 core.CreateInviteInp
 	return output.ForDisplayText(r0), r1
 }
 
+// CreatePairing returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) CreatePairing(a0 context.Context, a1 core.CreatePairingInput) (*core.IssuedPairing, error) {
+	r0, r1 := s.Service.CreatePairing(a0, a1)
+	return output.ForDisplayText(r0), r1
+}
+
 // CreateProject returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) CreateProject(a0 context.Context, a1 core.CreateProjectInput) (*core.Project, error) {
 	r0, r1 := s.Service.CreateProject(a0, a1)
@@ -866,6 +872,12 @@ func (s displayService) ReadCalendarFeed(a0 context.Context, a1 string) (*core.C
 // ReadInboxItem returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) ReadInboxItem(a0 context.Context, a1 string) (*core.InboxItem, error) {
 	r0, r1 := s.Service.ReadInboxItem(a0, a1)
+	return output.ForDisplayText(r0), r1
+}
+
+// RedeemPairing returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) RedeemPairing(a0 context.Context, a1 core.RedeemPairingInput) (*core.PairingResult, error) {
+	r0, r1 := s.Service.RedeemPairing(a0, a1)
 	return output.ForDisplayText(r0), r1
 }
 

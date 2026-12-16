@@ -218,6 +218,19 @@ in the audit trail, so it can be told apart from somebody rotating their own.
 identifier exits `3`. A token needs `account:read`, which `*` lacks (exit `5`);
 the token `tix login --tenant` stores has it. Session tokens are never printed.
 
+### Pairing the mobile app
+
+`tix pair` shows a one-time code the tix mobile app scans: a QR code on
+standard error where colour is on, the `tix://pair` link on standard output,
+`-o json` for the whole pairing. With `--scope` (and `--actor`, `--project`,
+`--name`, `--expires`, `--require-claim`, as `tix token create` takes them) it
+gives the app a token and needs what minting that token needs. Without scopes
+it signs the person in on the phone, which a context's API token cannot ask for
+(exit `5`); run it over ssh, `ssh acme@host pair`, or use the browser's
+settings. The code works once, for ten minutes. With no public address known it
+exits `6`; pass `--public-url https://tix.example.com`. Do not pass a pairing
+link or code to anyone but the person holding the phone.
+
 ### App passwords for calendar and reminders apps
 
 `tix dav password create iPhone` issues an app password, a token carrying only

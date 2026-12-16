@@ -684,7 +684,10 @@ var recordedShortfalls = map[string][]capability.Surface{
 	"AddDomain":    {capability.SurfaceTUI},
 	"DeleteTenant": {capability.SurfaceTUI},
 	"ListTokens":   {capability.SurfaceTUI},
-	"ListSSHKeys":  {capability.SurfaceTUI},
+	// The account view pairs the reader's own sign-in; a token pairing takes
+	// scopes, which the cli, the api and the browser's actor screen choose.
+	"CreatePairing": {capability.SurfaceTUI},
+	"ListSSHKeys":   {capability.SurfaceTUI},
 }
 
 // TestEveryLimitationIsJustified keeps the recorded shortfalls attributable,

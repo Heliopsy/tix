@@ -1003,3 +1003,11 @@ func (f *fakeService) SAMLMetadata(context.Context, core.SAMLMetadataInput) (*co
 }
 
 var _ core.Service = (*fakeService)(nil)
+
+func (f *fakeService) CreatePairing(context.Context, core.CreatePairingInput) (*core.IssuedPairing, error) {
+	return nil, nil
+}
+
+func (f *fakeService) RedeemPairing(context.Context, core.RedeemPairingInput) (*core.PairingResult, error) {
+	return nil, nil
+}

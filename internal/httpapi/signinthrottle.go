@@ -31,14 +31,15 @@ const ReasonSignInThrottled = "sign_in_throttled"
 // package owns their routes and this package sees them on the shared mux.
 const webLoginPath = "/login"
 
-// isSignInPost reports whether a request tries a password, an invite secret or
-// a signed key: the requests a guesser repeats.
+// isSignInPost reports whether a request tries a password, an invite secret, a
+// pairing code or a signed key: the requests a guesser repeats.
 func isSignInPost(r *http.Request) bool {
 	if r.Method != http.MethodPost {
 		return false
 	}
 	path := r.URL.Path
-	if path == wire.RouteLogin || path == wire.RouteSSHVerify || path == webLoginPath || isInviteTokenPath(path) {
+	if path == wire.RouteLogin || path == wire.RouteSSHVerify || path == wire.RoutePairRedeem || path == webLoginPath ||
+		isInviteTokenPath(path) {
 		return true
 	}
 	rest, ok := strings.CutPrefix(path, core.InvitePathPrefix)

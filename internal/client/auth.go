@@ -161,6 +161,16 @@ func (c *Client) RevokeToken(ctx context.Context, id string) error {
 	return callVoid(ctx, c, http.MethodDelete, routePath(wire.RouteToken, "id", id), nil, nil)
 }
 
+// CreatePairing issues a one-time code for the mobile app.
+func (c *Client) CreatePairing(ctx context.Context, in core.CreatePairingInput) (*core.IssuedPairing, error) {
+	return call[core.IssuedPairing](ctx, c, http.MethodPost, wire.RoutePairings, nil, in)
+}
+
+// RedeemPairing trades a pairing code for a credential.
+func (c *Client) RedeemPairing(ctx context.Context, in core.RedeemPairingInput) (*core.PairingResult, error) {
+	return call[core.PairingResult](ctx, c, http.MethodPost, wire.RoutePairRedeem, nil, in)
+}
+
 // RotateToken replaces an API token with a new one and returns its value once.
 func (c *Client) RotateToken(ctx context.Context, id string, in core.RotateTokenInput) (*core.IssuedToken, error) {
 	return call[core.IssuedToken](ctx, c, http.MethodPost, routePath(wire.RouteTokenRotate, "id", id), nil, in)

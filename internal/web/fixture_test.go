@@ -348,6 +348,11 @@ func (f *fixture) actorFor(name string) *core.Actor {
 		out := copyActor(f.actorA, []core.Scope{core.ScopeAll}, core.RoleAdmin)
 		out.SessionID = "session-test"
 		return out
+	case "token":
+		// alice through an API token of hers rather than a sign-in.
+		out := copyActor(f.actorA, []core.Scope{core.ScopeAll}, core.RoleAdmin)
+		out.TokenID, out.TokenName = "token-test", "alice-cli"
+		return out
 	case "useradmin":
 		// user:admin and nothing else. It can read the user list and cannot
 		// clear anybody's second factor, which is the pair the enrolment

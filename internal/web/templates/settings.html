@@ -39,6 +39,7 @@
   <a href="#notifications">{{t "Notifications"}}</a>
   <a href="#second-factor">{{t "Second factor"}}</a>
   <a href="#sessions">{{t "Sessions"}}</a>
+  <a href="#mobile">{{t "Mobile app"}}</a>
   <a href="#calendar">{{t "Calendar feed"}}</a>
   <a href="#dav">{{t "Tasks in other apps"}}</a>
   {{if .Data.ShowTarget}}<a href="#database">{{t "Database"}}</a>{{end}}
@@ -653,6 +654,22 @@
 </form>
 {{template "dlg-end"}}
 {{end}}
+
+{{/* Pairing the tix app signs this person in on a phone by a code it scans.
+     The button only creates the code; the answer to it is the one screen
+     that shows it, so loading settings again never draws one. */}}
+<section class="setgroup" id="mobile">
+  <div class="sechead"><h2>{{t "Mobile app"}}</h2>{{template "setscope" "account"}}</div>
+  <div class="setlist">
+    <div class="setrow">
+      <div class="setrow-text">
+        <div class="setname-line"><span class="setname">{{t "Connect the mobile app"}}</span>{{template "field-info" "The tix app scans a code and signs in as you, without typing the address, the tenant or a password. The code works once, for ten minutes, and your second factor is still asked for on the phone."}}</div>
+        <span class="sethelp">{{if $p.ViaToken}}{{t "This browser is signed in with an API token, which cannot sign a person in elsewhere. Sign in to pair the app."}}{{else}}{{t "Shows a code to scan with the tix app."}}{{end}}</span>
+      </div>
+      {{if not $p.ViaToken}}<div class="setrow-ctl"><form method="post" action="/settings/pair" hx-boost="false">{{template "csrf" $.CSRF}}<button type="submit">{{t "Connect the mobile app"}}</button></form></div>{{end}}
+    </div>
+  </div>
+</section>
 
 <section class="setgroup" id="calendar">
   <div class="sechead"><h2>{{t "Calendar feed"}}</h2>{{template "setscope" "account"}}</div>

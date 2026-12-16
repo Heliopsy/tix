@@ -118,7 +118,8 @@
     <label for="require_claim"><input id="require_claim" type="checkbox" name="require_claim" value="1"{{if .Data.Form.RequireClaim}} checked{{end}}> {{t "Require a claim before changing a task"}}</label>
     {{template "field-info" "Whatever holds this token may move, edit, tag, move to another project or delete a task only while it holds a live claim on it, so every change it makes is tied to work it took. Claiming, creating tasks, commenting and reading stay open. Tick it for an AI agent; leave it clear for a person's script. Rotating the token keeps the setting."}}
   </div>
-  <div class="actiondlg-foot">{{template "dlg-cancel" $sh.Back}}<button type="submit">{{t "Issue token"}}</button></div>
+  <p class="meta">{{t "For the tix app, pair it instead: it scans a one-time code and gets this token without you copying the value."}}</p>
+  <div class="actiondlg-foot">{{template "dlg-cancel" $sh.Back}}<button class="secondary" type="submit" formaction="/admin/tokens/pair" formnovalidate>{{t "Pair the mobile app"}}</button><button type="submit">{{t "Issue token"}}</button></div>
 </form>
 {{template "dlg-end"}}
 {{end}}

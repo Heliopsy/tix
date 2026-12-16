@@ -32,6 +32,7 @@ tags:
   - name: inbox
   - name: invite
   - name: member
+  - name: pairing
   - name: project
   - name: retention
   - name: scim
@@ -1053,6 +1054,59 @@ paths:
         - session
       x-tix-openspec:
         - http-api
+  /api/v1/auth/pair:
+    post:
+      description: 'RedeemPairing trades a pairing code for what it was issued for,
+        without a credential: a token, a session, or the second factor challenge a
+        sign-in on the cli surface would answer, completed at the sign-in route. An
+        unknown, used or expired code is refused as invalid credentials, alike.'
+      operationId: pairing.redeem
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RedeemPairingInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PairingResult'
+          description: 'PairingResult is what a redeemed pairing gives the app: a
+            token for a token pairing, and for a sign-in pairing a session or the
+            second factor challenge a sign-in would answer, completed at the sign-in
+            route.'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "429":
+          $ref: '#/components/responses/Error429'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security: []
+      summary: 'RedeemPairing trades a pairing code for what it was issued for, without
+        a credential: a token, a session, or the second factor challenge a sign-in
+        on the cli surface would answer, completed at the sign-in route'
+      tags:
+        - pairing
   /api/v1/auth/session-policy:
     get:
       description: |-
@@ -5972,6 +6026,68 @@ paths:
         - api
       x-tix-openspec:
         - http-api
+  /api/v1/pairings:
+    post:
+      description: |-
+        CreatePairing issues a one-time code the tix mobile app scans to connect, returned once with the tix://pair link a QR code draws. With no scopes it signs the caller's own person in on the app, which a token may not ask for; with scopes it mints a token for the actor named, and needs exactly what minting that token needs. The code works once, for ten minutes, and is stored only as a hash.
+
+        Command line: `tix pair`.
+      operationId: pairing.create
+      parameters:
+        - description: 'Client-chosen key, such as a UUID, that makes retrying this
+            write safe: a repeat of the same request replays the first answer. See
+            Retrying safely in docs/api.md.'
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 200
+            minLength: 1
+            pattern: ^[ -~]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePairingInput'
+        required: false
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedPairing'
+          description: IssuedPairing is a pairing with its code, returned once by
+            the call that created it.
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer: []
+        - session: []
+      summary: CreatePairing issues a one-time code the tix mobile app scans to connect,
+        returned once with the tix://pair link a QR code draws
+      tags:
+        - pairing
   /api/v1/projects:
     get:
       description: |-
@@ -15775,6 +15891,40 @@ components:
           $ref: '#/components/schemas/Role'
           description: Role is the role granted in this tenant; empty means "viewer".
       type: object
+    CreatePairingInput:
+      description: CreatePairingInput asks for a one-time code the tix mobile app
+        scans. With no scopes it signs in the caller's own person; with scopes it
+        mints a token for an actor, as CreateTokenInput would.
+      properties:
+        actor_id:
+          description: ActorID is the actor the app acts as, by identifier or handle;
+            empty means the caller. Only a token pairing may name another actor.
+          type: string
+        expires_at:
+          description: ExpiresAt is when the token stops working, RFC 3339; omitted
+            means it does not expire.
+          format: date-time
+          type:
+            - "null"
+            - string
+        name:
+          description: Name labels the token a token pairing mints; empty picks one
+            from the time of pairing.
+          type: string
+        project_id:
+          description: ProjectID confines the token to one project, by key or identifier.
+          type: string
+        require_claim:
+          description: RequireClaim mints a token that changes a task only while its
+            actor holds a live claim on it.
+          type: boolean
+        scopes:
+          description: 'Scopes make it a token pairing: the token carries them, each
+            one the caller must hold. Empty makes it a sign-in pairing.'
+          items:
+            $ref: '#/components/schemas/Scope'
+          type: array
+      type: object
     CreateProjectInput:
       description: CreateProjectInput creates a project.
       properties:
@@ -17543,6 +17693,73 @@ components:
             issued.
           type: string
       type: object
+    IssuedPairing:
+      description: IssuedPairing is a pairing with its code, returned once by the
+        call that created it.
+      properties:
+        actor_handle:
+          description: ActorHandle is that actor's handle.
+          type: string
+        actor_id:
+          description: ActorID is the actor the app acts as.
+          type: string
+        code:
+          description: Code is the one-time secret the app redeems.
+          type: string
+        created_at:
+          description: CreatedAt is when the pairing was created, RFC 3339.
+          format: date-time
+          type: string
+        created_by:
+          description: CreatedBy is the actor who created the pairing.
+          type: string
+        expires_at:
+          description: ExpiresAt is when the code stops working, RFC 3339.
+          format: date-time
+          type: string
+        id:
+          description: ID identifies the pairing in the audit trail.
+          type: string
+        kind:
+          description: PairingKind says what redeeming a pairing gives the app.
+          type: string
+        link:
+          description: Link is the tix://pair link the QR code holds, empty without
+            Server.
+          type: string
+        project_id:
+          description: ProjectID is the project that token is confined to.
+          type: string
+        require_claim:
+          description: RequireClaim reports that token changes a task only under its
+            actor's live claim.
+          type: boolean
+        scopes:
+          description: Scopes are the scopes that token carries.
+          items:
+            $ref: '#/components/schemas/Scope'
+          type: array
+        server:
+          description: Server is the server root the app reaches, empty when no address
+            is known.
+          type: string
+        tenant_id:
+          description: TenantID is the tenant the app joins.
+          type: string
+        tenant_key:
+          description: TenantKey is that tenant's key, which the app sends as X-Tix-Tenant.
+          type: string
+        token_expires_at:
+          description: TokenExpiresAt is when that token stops working, RFC 3339;
+            absent when it does not expire.
+          format: date-time
+          type:
+            - "null"
+            - string
+        token_name:
+          description: TokenName is the name of the token a token pairing mints.
+          type: string
+      type: object
     IssuedToken:
       description: IssuedToken carries a newly minted token value.
       properties:
@@ -17819,6 +18036,62 @@ components:
           description: Title is the title of the task waited for.
           type: string
       type: object
+    PairingResult:
+      description: 'PairingResult is what a redeemed pairing gives the app: a token
+        for a token pairing, and for a sign-in pairing a session or the second factor
+        challenge a sign-in would answer, completed at the sign-in route.'
+      properties:
+        actor_handle:
+          description: ActorHandle is that actor's handle.
+          type: string
+        actor_id:
+          description: ActorID is the actor the credential acts as.
+          type: string
+        challenge:
+          $ref: '#/components/schemas/TOTPChallenge'
+          description: Challenge is set when a second factor or a new password is
+            still needed.
+        kind:
+          description: PairingKind says what redeeming a pairing gives the app.
+          type: string
+        next:
+          description: Next is the screen a browser sign-in through a provider returns
+            to, as the sign-in began with it.
+          type: string
+        recovery_codes:
+          description: RecoveryCodes is set once, when a sign-in completed by enrolling.
+            The caller must show them and cannot ask for them again.
+          items:
+            type: string
+          type: array
+        remember:
+          description: Remember carries a provider sign-in's keep me signed in choice
+            to the second factor step that completes it.
+          type: boolean
+        second_factor_due:
+          description: 'SecondFactorDue is set on a session minted for a person who
+            holds no factor under the tenant''s second factor policy: when the policy
+            starts refusing them, RFC 3339. A time already past means the session
+            can do nothing but enrol.'
+          format: date-time
+          type:
+            - "null"
+            - string
+        session:
+          $ref: '#/components/schemas/Session'
+          description: Session is the new session, set when sign-in is complete.
+        tenant_id:
+          description: TenantID is the tenant the credential works in.
+          type: string
+        tenant_key:
+          description: TenantKey is that tenant's key, sent as X-Tix-Tenant from now
+            on.
+          type: string
+        token:
+          $ref: '#/components/schemas/IssuedToken'
+          description: Token is the token a token pairing minted, its value shown
+            once.
+      type: object
     Project:
       description: Project groups tasks and is assigned exactly one workflow.
       properties:
@@ -18014,6 +18287,13 @@ components:
         ready:
           description: Ready is true when every check passed.
           type: boolean
+      type: object
+    RedeemPairingInput:
+      description: RedeemPairingInput is the code the app scanned.
+      properties:
+        code:
+          description: Code is the one-time code from the link. Required.
+          type: string
       type: object
     ReissueInviteInput:
       description: ReissueInviteInput replaces a pending invite's link.

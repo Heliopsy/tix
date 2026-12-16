@@ -43,6 +43,9 @@ type accountState struct {
 	// picker is the token scope picker, open between the token form and the
 	// call that issues the token.
 	picker *ScopePicker
+	// pairing is a code for the mobile app, shown once until dismissed. Only
+	// its hash is stored, so nothing can draw it again.
+	pairing *core.IssuedPairing
 }
 
 // accountMsg carries the screen's reads. Each listing carries its own refusal,
@@ -74,6 +77,7 @@ type accountDoneMsg struct {
 	// where they were with what they had entered.
 	issued    bool
 	confirmed bool
+	pairing   *core.IssuedPairing
 }
 
 // AccountReveal is a value the screen shows exactly once.
@@ -655,6 +659,16 @@ const (
 	presetNone  = "nothing"
 )
 
+// mayAdd is mayPerform for the add form, which also leaves out pairing the
+// app for a session running on an API token: the service refuses a token
+// signing its person in elsewhere.
+func (m Model) mayAdd(method string) bool {
+	if method == "CreatePairing" && (m.actor == nil || m.actor.TokenID != "") {
+		return false
+	}
+	return m.mayPerform(method)
+}
+
 // AccountAddForm asks what the add key meant, offering only what this reader
 // may do and what the second factor's state allows: enrolling while none is
 // on, replacing the recovery codes once one is.
@@ -671,6 +685,9 @@ func AccountAddForm(may func(string) bool, totp *core.TOTPStatus) Form {
 	}
 	if totp != nil && totp.Enrolled && may("RegenerateRecoveryCodes") {
 		subjects = append(subjects, addRecovery)
+	}
+	if may("CreatePairing") {
+		subjects = append(subjects, addMobile)
 	}
 	if len(subjects) == 0 {
 		return Form{}
@@ -893,6 +910,12 @@ func (m Model) accountRemovable() bool {
 // keyboard: a begun enrolment, the scope picker, or the listing.
 func (m Model) handleAccountKey(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 	switch {
+	case m.acct.pairing != nil:
+		if key.Matches(msg, m.keys.Back) {
+			m.acct.pairing = nil
+			m.status = "pairing code closed; unused, it stops working on its own"
+		}
+		return m, nil
 	case m.acct.enrolment != nil:
 		return m.handleEnrolmentKey(msg)
 	case m.acct.picker != nil:
@@ -930,7 +953,7 @@ func (m Model) handleAccountAction(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 	}
 	switch {
 	case key.Matches(msg, m.keys.New):
-		form := AccountAddForm(m.mayPerform, m.accountState().TOTP)
+		form := AccountAddForm(m.mayAdd, m.accountState().TOTP)
 		if !form.Open() {
 			m.err = "there is nothing this session may add to the account"
 			return m, nil
@@ -1039,6 +1062,11 @@ func (m Model) submitAccountForm(form Form) (Model, tea.Cmd) {
 			return m, m.accountCall("starting enrolment", func(svc core.Service, ctx context.Context) accountDoneMsg {
 				e, err := svc.BeginTOTPEnrolment(ctx)
 				return accountDoneMsg{err: err, enrolment: e}
+			})
+		case addMobile:
+			return m, m.accountCall("pairing the mobile app", func(svc core.Service, ctx context.Context) accountDoneMsg {
+				p, err := svc.CreatePairing(ctx, core.CreatePairingInput{})
+				return accountDoneMsg{err: err, pairing: p, status: "pairing code shown once; scan it with the tix app"}
 			})
 		case addRecovery:
 			return m.askConfirm(Confirm{Kind: confirmRecoveryCodes, Target: "your recovery codes",
@@ -1184,6 +1212,9 @@ func (m Model) onAccountDone(msg accountDoneMsg) (Model, tea.Cmd) {
 		m.acct.reveal = msg.reveal
 		m.acct.sel = 0
 	}
+	if msg.pairing != nil {
+		m.acct.pairing = msg.pairing
+	}
 	return m, m.loadAccount()
 }
 
@@ -1250,6 +1281,10 @@ func (m Model) issueToken(p ScopePicker) tea.Cmd {
 // accountLines renders the screen: a begun enrolment or the picker when one is
 // open, the listing otherwise, scrolled so the selection stays on screen.
 func (m Model) accountLines(layout Layout) []string {
+	if p := m.acct.pairing; p != nil {
+		code, note := PairingQR(p.Link, m.theme.Color, m.width, layout.BodyHeight)
+		return m.accountWindow(PairingView(*p, code, note, m.timeStyle), layout, 0)
+	}
 	if e := m.acct.enrolment; e != nil {
 		code, note := EnrolmentQR(e.URI, m.theme.Color, m.width, layout.BodyHeight)
 		return m.accountWindow(EnrolmentView(*e, code, note), layout, 0)

@@ -30,6 +30,8 @@ var scopeVariesByInput = map[string]string{
 		"task:transition and a bulk delete task:delete; no one scope describes the operation",
 	"RotateToken": "lets a token's own actor rotate it on the scopes it holds and needs token:admin only " +
 		"for another actor's, so which scope it asks for depends on whose token it is handed",
+	"CreatePairing": "pairs the caller's own sign-in on no scope at all and needs token:admin only for a " +
+		"token pairing, so which scope it asks for depends on whether the input names scopes",
 }
 
 // validArgs supplies the least input that gets past a method's own validation,

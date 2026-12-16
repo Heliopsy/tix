@@ -96,6 +96,9 @@ const (
 	// RefusedSSOCode is an app's exchange of a single sign-on code that is
 	// unknown, used or expired, or whose verifier does not match.
 	RefusedSSOCode = "sso_code_invalid"
+	// RefusedPairingCode is a mobile app's redemption of a pairing code that
+	// is unknown, used or expired.
+	RefusedPairingCode = "pairing_code_invalid"
 )
 
 // Refusal is why a credential was refused, in terms safe to log. It never

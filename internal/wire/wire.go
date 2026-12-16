@@ -50,6 +50,10 @@ const (
 	// RouteSSOExchange trades the one-time code a native app's sign-in
 	// handed the app for a session, without a credential.
 	RouteSSOExchange = APIPrefix + "/auth/sso/exchange"
+	// RoutePairings creates a one-time code the mobile app scans, and
+	// RoutePairRedeem trades that code for a credential without one.
+	RoutePairings   = APIPrefix + "/pairings"
+	RoutePairRedeem = APIPrefix + "/auth/pair"
 	// RouteSAMLMetadata answers a SAML provider's service provider metadata,
 	// without a credential, as an IdP fetches it.
 	RouteSAMLMetadata = APIPrefix + "/auth/sso/providers/{id}/saml-metadata"
@@ -266,9 +270,9 @@ const (
 // InviteTokenPrefix starts every public invite route; the secret follows it.
 const InviteTokenPrefix = APIPrefix + "/auth/invites/"
 
-// SignInRoutes are the POST routes that try a password, an invite secret or a
-// signed key. They are throttled per client address and may answer 429.
-var SignInRoutes = []string{RouteLogin, RouteSSHVerify, RouteInviteToken}
+// SignInRoutes are the POST routes that try a password, an invite secret, a
+// pairing code or a signed key. They are throttled per client address and may answer 429.
+var SignInRoutes = []string{RouteLogin, RouteSSHVerify, RouteInviteToken, RoutePairRedeem}
 
 // CalendarFeedPrefix starts every feed address, and CalendarFeedSuffix ends it.
 const (

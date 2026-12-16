@@ -73,6 +73,7 @@ type Tx interface {
 	IdempotencyTx
 	SSOTx
 	SCIMTx
+	PairingTx
 
 	Commit() error
 	Rollback() error
@@ -968,6 +969,33 @@ type SSOHandoff struct {
 	// or vouched for by the provider.
 	SecondFactor bool
 	ExpiresAt    time.Time
+}
+
+// PairingTx covers the one-time codes the tix mobile app scans to connect.
+type PairingTx interface {
+	// CreatePairing records a pairing, after deleting the tenant's rows that
+	// expired before now.
+	CreatePairing(ctx context.Context, p *Pairing, now time.Time) error
+	// GetPairing returns the unexpired pairing whose code hashes to codeHash.
+	// One that is unknown, taken or expired at now is not found.
+	GetPairing(ctx context.Context, codeHash string, now time.Time) (*Pairing, error)
+	// TakePairing deletes and returns the unexpired pairing whose code hashes
+	// to codeHash, after deleting the tenant's expired rows. Of two takes of
+	// one code, only one finds it.
+	TakePairing(ctx context.Context, codeHash string, now time.Time) (*Pairing, error)
+}
+
+// Pairing is a pending pairing as the store holds it: the code's hash, never
+// the code.
+type Pairing struct {
+	core.Pairing
+	CodeHash string
+	// UserID is the account a sign-in pairing signs in.
+	UserID string
+	// Method is the sign-in method a sign-in pairing's session records.
+	Method string
+	// IssuedBy is the person a token pairing's token answers to.
+	IssuedBy string
 }
 
 // SCIMConfig is a tenant's SCIM provisioning switch as the store holds it.

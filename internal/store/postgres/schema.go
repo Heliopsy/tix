@@ -126,6 +126,7 @@ var boolColumns = map[string]bool{
 	"sso_providers.auto_create":      true,
 	"sso_providers.trust_mfa":        true,
 	"sso_handoffs.second_factor":     true,
+	"pairings.require_claim":         true,
 }
 
 // jsonColumns are stored as TEXT in the portable schema and JSONB here.
@@ -141,6 +142,7 @@ var jsonColumns = map[string]bool{
 	"audit_entries.after_state":     true,
 	"webhook_endpoints.event_types": true,
 	"sync_sources.config":           true,
+	"pairings.scopes":               true,
 }
 
 // partitionedTables maps a high-volume table to the column it is ranged on, so
