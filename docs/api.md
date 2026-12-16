@@ -172,7 +172,7 @@ the routes the server registers. The areas are the first segment of each operati
 | retention | `POST /prune`, `GET /retention`, `PUT /retention` |
 | scim | `GET /scim`, `POST /scim/disable`, `POST /scim/enable`, `PUT /scim/groups`, `DELETE /scim/groups/{group}`, `POST /scim/token` |
 | server | `GET /release` |
-| session | `GET /account/sessions`, `DELETE /account/sessions/{id}`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/session-policy`, `POST /auth/ssh/challenge`, `POST /auth/ssh/verify`, `POST /auth/switch` |
+| session | `GET /account/sessions`, `DELETE /account/sessions/{id}`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/session-policy`, `POST /auth/signup`, `POST /auth/ssh/challenge`, `POST /auth/ssh/verify`, `POST /auth/switch` |
 | snapshot | `POST /export`, `POST /import` |
 | sshkey | `GET /ssh-keys`, `POST /ssh-keys`, `DELETE /ssh-keys/{id}` |
 | sso | `POST /auth/sso/begin`, `POST /auth/sso/complete`, `POST /auth/sso/exchange`, `GET /auth/sso/options`, `GET /auth/sso/providers/{id}/saml-metadata`, `GET /sso/providers`, `POST /sso/providers`, `GET /sso/providers/{id}`, `PATCH /sso/providers/{id}`, `DELETE /sso/providers/{id}`, `POST /sso/providers/{id}/refresh` |
@@ -481,12 +481,35 @@ that does not verify or was made under another namespace, a key that is not enro
 (`details.reason` `ssh_key_not_enrolled`) or was revoked (`ssh_key_revoked`), or a challenge already used.
 [deployment.md](deployment.md#signing-in-from-the-command-line-with-a-key) has the reasoning.
 
+### Self-service sign-up
+
+Where the operator turned sign-up on (`auth.signup`, see [deployment.md](deployment.md#self-service-sign-up)),
+`POST /auth/signup` creates an account without a credential. A client finds out whether it is offered from
+`GET /auth/sso/options`, which carries `sign_up` only while it is: `role`, the role a new account gets
+(`viewer` or `member`), and in domains mode `domains`, the only address domains accepted.
+
+The body takes `email` and `password` (at least 12 characters), and optionally `handle` and `display_name`.
+Nothing else is read; a `role` field is ignored.
+
+```console
+$ curl -s -X POST -H 'Content-Type: application/json' \
+    -d '{"email":"ada@example.org","password":"correct horse battery"}' https://tix.example/api/v1/auth/signup
+{"email":"ada@example.org","message":"if this address was not registered already, its account is ready: sign in with it and the password you chose"}
+```
+
+The answer is `200` with the same body whether the address was free or already had an account, and no
+session: sign in next with `POST /auth/login`. A taken handle gets a number added. Input the server refuses is
+`400` with `details.field` naming `email`, `password`, `handle` or `display_name` (an address outside the
+accepted domains is `email`). Where sign-up is not offered, because it is off, the request resolved to another
+tenant, or the tenant signs in through single sign-on only, the answer is `404`. More than 5 sign-ups from one
+address inside the refill window is `429` with `Retry-After`, one more allowed every 10 minutes.
+
 ### Single sign-on
 
 `GET /auth/sso/options` needs no credential and answers what the tenant's sign-in screen offers: its
 `password_login` policy, its enabled `providers`, each with `key`, `display_name` and `kind`, and `app_sign_in`,
 true when a native app may sign in through those providers (the server lists an address in
-`auth.sso_app_redirects`).
+`auth.sso_app_redirects`). `sign_up` is there while self-service sign-up is offered; see above.
 
 A sign-in through a provider is two calls, neither needing a credential. `POST /auth/sso/begin` takes
 `provider` (the key), `redirect_uri` and `surface`, optionally `remember`, and answers `auth_url` to open,

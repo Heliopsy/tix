@@ -998,6 +998,10 @@ func (f *fakeService) SignInOptions(context.Context) (*core.SignInOptions, error
 	return &core.SignInOptions{PasswordLogin: core.PasswordLoginAllowed}, nil
 }
 
+func (f *fakeService) SignUp(context.Context, core.SignUpInput) (*core.SignUpReceipt, error) {
+	return nil, core.NotFound("self sign-up is not offered by the fake")
+}
+
 func (f *fakeService) BeginSSOLogin(context.Context, core.BeginSSOInput) (*core.SSOBegin, error) {
 	return nil, core.Invalid("not supported by the fake")
 }

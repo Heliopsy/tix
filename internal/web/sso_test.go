@@ -49,6 +49,11 @@ func TestSignInWithAProviderInTheBrowser(t *testing.T) {
 	if !strings.Contains(login, `formaction="/login/sso/kc"`) || !strings.Contains(login, "Sign in with Keycloak") {
 		t.Fatalf("the sign-in screen offers no Sign in with Keycloak button:\n%s", login)
 	}
+	// The layout boosts every form; boosted, the button becomes a fetch that follows the
+	// redirect to the provider's origin, CORS stops it, and the button spins forever.
+	if !strings.Contains(login, `class="sso-signin" aria-label="Single sign-on" hx-boost="false"`) {
+		t.Fatalf("the single sign-on form is boosted, so the browser never leaves for the provider:\n%s", login)
+	}
 
 	start := visitor.get("/login/sso/kc?next=%2Ftasks")
 	wantStatus(t, start, http.StatusSeeOther)

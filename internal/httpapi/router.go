@@ -152,6 +152,9 @@ type Router struct {
 	untrustedHTTPS atomic.Bool
 	// signIns throttles sign-in attempts per client address.
 	signIns *ratelimit.Limiter
+	// signUps throttles sign-up posts per client address, apart from and
+	// tighter than sign-in, because each one may write an account.
+	signUps *ratelimit.Limiter
 }
 
 // routeMux is a ServeMux that remembers every pattern registered on it, so
@@ -226,6 +229,7 @@ func New(cfg Config) (*Router, error) {
 	}
 	rt.refusals = logging.NewDedupe(cfg.Clock, refusalWindow, refusalMaxKeys, rt.logHeldBack)
 	rt.signIns = rt.newSignInLimiter()
+	rt.signUps = rt.newSignUpLimiter()
 	for _, pattern := range append([]string{http.MethodPost + " " + wire.RouteProjectTaskImport}, cfg.ImportRoutes...) {
 		rt.imports.Handle(pattern, http.NotFoundHandler())
 	}
@@ -279,6 +283,7 @@ func (rt *Router) register() {
 
 	rt.registerAuthRoutes()
 	rt.registerInviteRoutes()
+	rt.registerSignUpRoutes()
 	rt.registerTenantRoutes()
 	rt.registerGlobalAdminRoutes()
 	rt.registerProjectRoutes()

@@ -46,6 +46,7 @@ type Service interface {
 	TimeService
 	SSOService
 	SCIMService
+	SignUpService
 
 	// Close releases the service's resources, such as the underlying store.
 	Close() error
