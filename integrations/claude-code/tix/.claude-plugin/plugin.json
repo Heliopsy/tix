@@ -1,6 +1,6 @@
 {
   "name": "tix",
-  "version": "0.73.0",
+  "version": "0.74.0",
   "description": "Work a tix task queue: claim the next task under a lease, renew it, report results and recover after a crash. Skills for the tix CLI, and the tix MCP server.",
   "author": {
     "name": "Heliopsy",
