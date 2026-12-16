@@ -6754,7 +6754,9 @@ paths:
           required: true
           schema:
             type: string
-        - in: path
+        - description: 'Who holds the grant: an actor''s handle, or group:NAME for
+            a group, the name not case sensitive.'
+          in: path
           name: subject
           required: true
           schema:
