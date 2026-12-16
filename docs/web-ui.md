@@ -47,11 +47,11 @@ tenant's name. It opens Your tenants, the same rows as Choose a tenant, plus lin
 global admin, the Global admin area; tenants a global admin is no member of are reached from there, not
 listed here. Without scripting the entry is a link to `?dialog=tenants`, which draws the list in place.
 Switch mints a session in that tenant and ends the one you had; when that tenant requires a second factor
-your sign-in did not give, it asks for a code first. A sign-in through single sign-on stays in its tenant
-([sso.md](sso.md#security-notes)), so Switch from one signs you out and takes you to that tenant's own sign-in,
-which says why, or straight on to its provider when it has exactly one; a live session at the provider brings
-you back signed in. A tenant served at its own address is signed in to there. With one tenant the name at the top is plain text and
-there is no switcher. Each tenant in the list, and the entry that opens it, shows the tenant's icon, or a
+your sign-in did not give, it asks for a code first. A sign-in through single sign-on stays in its
+tenant ([sso.md](sso.md#security-notes)), so Switch from one signs you out and takes you to that tenant's
+own sign-in, which says why, or straight on to its provider when it has exactly one; a live session at the
+provider brings you back signed in. A tenant served at its own address is signed in to there. With one tenant the name at the top
+is plain text and there is no switcher. Each tenant in the list, and the entry that opens it, shows the tenant's icon, or a
 monogram of its name when it has none. A tenant admin sets the icon on the Tenant screen with the same
 Emoji, Icon and Upload picker a project uses, and a tenant's own icon replaces the logo beside its name at
 the top of the sidebar.
