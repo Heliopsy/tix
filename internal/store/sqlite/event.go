@@ -80,8 +80,7 @@ func (t *tx) AppendEvent(ctx context.Context, e *core.Event) error {
 		Set("payload", payload).
 		Set("via_kind", sqlb.ViaKindText(via)).
 		Set("via_detail", viaDetail).
-		Set("occurred_at", sqlb.TimeText(e.OccurredAt)).
-		Set("project_id", e.ProjectID)
+		Set("occurred_at", sqlb.TimeText(e.OccurredAt))
 	res, err := t.execInsert(ctx, ins, "appending event %q", string(e.Type))
 	if err != nil {
 		return err
@@ -195,7 +194,8 @@ func (t *tx) AppendAudit(ctx context.Context, e *core.AuditEntry) error {
 		Set("via_kind", string(e.Via.Kind)).
 		Set("via_token", e.Via.TokenName).
 		Set("via_detail", viaDetail).
-		Set("occurred_at", sqlb.TimeText(e.OccurredAt))
+		Set("occurred_at", sqlb.TimeText(e.OccurredAt)).
+		Set("project_id", e.ProjectID)
 	res, err := t.execInsert(ctx, ins, "appending audit entry %q", e.Action)
 	if err != nil {
 		return err
