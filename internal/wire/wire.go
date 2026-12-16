@@ -38,6 +38,10 @@ const (
 	// needs no credential: a sign-in screen reads it.
 	RouteSessionPolicy = APIPrefix + "/auth/session-policy"
 
+	// RouteSignUp creates one's own account, without a credential, where the
+	// server's auth.signup allows it.
+	RouteSignUp = APIPrefix + "/auth/signup"
+
 	RouteSSHChallenge = APIPrefix + "/auth/ssh/challenge"
 	RouteSSHVerify    = APIPrefix + "/auth/ssh/verify"
 
@@ -275,8 +279,9 @@ const (
 const InviteTokenPrefix = APIPrefix + "/auth/invites/"
 
 // SignInRoutes are the POST routes that try a password, an invite secret or a
-// signed key. They are throttled per client address and may answer 429.
-var SignInRoutes = []string{RouteLogin, RouteSSHVerify, RouteInviteToken}
+// signed key, or create an account. They are throttled per client address and
+// may answer 429.
+var SignInRoutes = []string{RouteLogin, RouteSSHVerify, RouteInviteToken, RouteSignUp}
 
 // CalendarFeedPrefix starts every feed address, and CalendarFeedSuffix ends it.
 const (

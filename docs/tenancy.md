@@ -470,6 +470,13 @@ whose second factor policy is still inside its grace lets them in unasked. The
 switch is recorded in the target as `user.login` with method `switch`, and nothing is recorded in the tenant
 left. Only a browser session switches: a token stays in the tenant it was minted for.
 
+A session signed in through single sign-on switches only to a tenant with a switched-on provider of the same
+identity provider and client that admits the person, and is refused with reason `sso_session_confined`
+anywhere else. Two tenants that sign people in through the same OIDC client, such as an organisation's main
+tenant and one it keeps restricted projects in, can be moved between after one sign-in. The switcher draws no
+Switch button for a tenant the session cannot reach and says why. The full rule is in
+[sso.md](sso.md#security-notes).
+
 `GET /api/v1/whoami` reports `tenant_key`, `tenant_name` and `theme` (the tenant's resolved palette, see
 [theming.md](theming.md#reading-the-theme-from-a-client)) for every credential, an agent's token included.
 For a person it adds `account_id` and `email`, and, for a session or a token carrying `account:read`,

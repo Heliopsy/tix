@@ -18,8 +18,12 @@ const LoginMethodSwitch = "switch"
 // SessionOrigin is how a session was minted: its sign-in method and whether
 // that sign-in passed a second factor.
 type SessionOrigin struct {
-	// Method is LoginMethodPassword, LoginMethodSSHKey or LoginMethodSwitch.
+	// Method is LoginMethodPassword, LoginMethodSSHKey or LoginMethodSwitch,
+	// or LoginMethodSSO of a provider, which a single sign-on switch keeps.
 	Method string
+	// Switched marks a session minted by a tenant switch, whose sign-in is
+	// recorded with method switch whatever Method keeps. It is not stored.
+	Switched bool
 	// SecondFactor reports that the sign-in passed a second factor.
 	SecondFactor bool
 	// UserAgent is the user agent the sign-in request sent, truncated.

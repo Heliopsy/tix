@@ -69,6 +69,10 @@ type Local struct {
 	// provider may hand its result to, auth.sso_app_redirects.
 	appRedirects []string
 
+	// signup is the operator's self-service sign-up policy, off unless
+	// auth.signup turns it on.
+	signup core.SignUpPolicy
+
 	// leaseDefaults are the configured lease bounds for this deployment, laid
 	// under whatever the tenant has chosen for itself. A tenant narrows them;
 	// see lease.Policy.Narrow for which way each bound moves.
@@ -199,6 +203,14 @@ func WithSAMLMetadataRefresh(d time.Duration) Option {
 // signing in from an app off.
 func WithSSOAppRedirects(redirects []string) Option {
 	return func(l *Local) { l.appRedirects = slices.Clone(redirects) }
+}
+
+// WithSignUp sets the self-service sign-up policy, auth.signup.
+func WithSignUp(p core.SignUpPolicy) Option {
+	return func(l *Local) {
+		p.Domains = slices.Clone(p.Domains)
+		l.signup = p
+	}
 }
 
 // WithLeaseDefaults sets the deployment-wide lease bounds that a tenant's own

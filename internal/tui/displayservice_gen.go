@@ -1115,6 +1115,12 @@ func (s displayService) SignInOptions(a0 context.Context) (*core.SignInOptions, 
 	return output.ForDisplayText(r0), r1
 }
 
+// SignUp returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) SignUp(a0 context.Context, a1 core.SignUpInput) (*core.SignUpReceipt, error) {
+	r0, r1 := s.Service.SignUp(a0, a1)
+	return output.ForDisplayText(r0), r1
+}
+
 // SnoozeTask returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) SnoozeTask(a0 context.Context, a1 core.TaskRef, a2 core.SnoozeInput) (*core.Task, error) {
 	r0, r1 := s.Service.SnoozeTask(a0, a1, a2)

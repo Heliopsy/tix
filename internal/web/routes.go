@@ -138,6 +138,7 @@ func public(rt route) route {
 const (
 	RouteRoot         = "/"
 	RouteLogin        = "/login"
+	RouteSignUp       = "/signup"
 	RouteLogout       = "/logout"
 	RouteSettings     = "/settings"
 	RouteAccount      = "/account"

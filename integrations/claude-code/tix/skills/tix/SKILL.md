@@ -75,7 +75,10 @@ where it came from.
   token for the command line. `tix login --tenant KEY --context NAME` against a
   server does store one: it signs in to that tenant, mints a token for the
   person's actor there and writes it to the context. That is for a person; an
-  agent is handed a token. On a tenant that signs in through single sign-on,
+  agent is handed a token. A person with no account, on a server whose
+  operator turned sign-up on, creates one with
+  `tix --server URL signup --email ADDRESS` and then runs `tix login`; an
+  agent never signs itself up. On a tenant that signs in through single sign-on,
   add `--sso` in place of `--email` and `--password`; it opens the browser. A
   SAML provider signs in only in the browser, so there the person creates a
   token on the Connect screen instead.

@@ -7,6 +7,7 @@ import (
 	"math"
 	"net"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -114,6 +115,9 @@ func Validate(cfg *Config, sources map[string]Layer) error {
 		}
 	}
 	if err := validatePasswordHashing(cfg.Auth, sources); err != nil {
+		return err
+	}
+	if err := validateSignup(cfg.Auth.Signup, sources); err != nil {
 		return err
 	}
 	if cfg.Server.URL != "" {
@@ -483,4 +487,65 @@ func validateAppRedirects(redirects []string, sources map[string]Layer) error {
 				"red.tix.mobile:/sso, without a fragment")
 	}
 	return nil
+}
+
+// validateSignup refuses a sign-up setting that would open more than the
+// operator wrote, or that names nothing to open: an unknown mode, an enabled
+// mode with no tenant, a role above member, domains mode without domains, a
+// domain list under open, and a domain that is not a bare domain.
+func validateSignup(s Signup, sources map[string]Layer) error {
+	p := s.Policy()
+	if p.Mode == "" {
+		p.Mode = core.SignUpOff
+	}
+	if !slices.Contains(core.SignUpModes, p.Mode) {
+		return invalidKey("auth.signup.mode", sources).WithDetail("value", s.Mode).
+			WithDetail("reason", "must be off, open or domains")
+	}
+	if p.Mode == core.SignUpOff {
+		return nil
+	}
+	if p.Tenant == "" {
+		return invalidKey("auth.signup.tenant", sources).
+			WithDetail("reason", "sign-up is on, so it needs the key of the one tenant new accounts join")
+	}
+	if p.Role != "" && !slices.Contains(core.SignUpRoles, p.Role) {
+		return invalidKey("auth.signup.role", sources).WithDetail("value", s.Role).
+			WithDetail("reason", "must be viewer or member; sign-up never grants admin")
+	}
+	switch {
+	case p.Mode == core.SignUpDomains && len(p.Domains) == 0:
+		return invalidKey("auth.signup.domains", sources).
+			WithDetail("reason", "domains mode needs at least one domain")
+	case p.Mode == core.SignUpOpen && len(p.Domains) > 0:
+		return invalidKey("auth.signup.domains", sources).
+			WithDetail("reason", "open mode takes any address; set auth.signup.mode to domains to restrict it")
+	}
+	for _, d := range p.Domains {
+		if !bareDomain(d) {
+			return invalidKey("auth.signup.domains", sources).WithDetail("value", d).
+				WithDetail("reason", "each entry must be a bare domain such as example.org, without @ or a scheme")
+		}
+	}
+	return nil
+}
+
+// bareDomain reports whether d looks like a domain name: dot separated labels
+// of letters, digits and dashes.
+func bareDomain(d string) bool {
+	labels := strings.Split(d, ".")
+	if len(labels) < 2 || len(d) > 253 {
+		return false
+	}
+	for _, l := range labels {
+		if l == "" || len(l) > 63 || strings.HasPrefix(l, "-") || strings.HasSuffix(l, "-") {
+			return false
+		}
+		for _, r := range l {
+			if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' {
+				return false
+			}
+		}
+	}
+	return true
 }

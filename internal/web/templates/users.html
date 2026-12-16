@@ -13,6 +13,7 @@
     {{/* Who still lacks a second factor is the question asked before the
          tenant's policy is turned on, and again during its grace. */}}
     <p class="userfilter">{{if $v.WithoutTOTP}}<a href="/admin/users">{{t "Everybody"}}</a> &middot; <strong aria-current="true">{{t "Without a second factor"}}</strong>{{else}}<strong aria-current="true">{{t "Everybody"}}</strong> &middot; <a href="/admin/users?without_totp=1">{{t "Without a second factor"}}</a>{{end}}</p>
+    {{with $v.SignUp}}<p class="note signup-on">{{t "Self sign-up is on: anyone who can reach this server can create an account here with the role %s." .Role}}{{with .Domains}} {{t "Only addresses at these domains can sign up: %s" (join .)}}{{end}}</p>{{end}}
   </div>
   <div class="pagehead-tools">{{template "column-menu" .}}{{template "dlg-open" (opener "user-new" (t "Create a user") "plus" "" .Here)}}</div>
   {{template "help" $}}

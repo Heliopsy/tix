@@ -1457,6 +1457,16 @@ var registry = []Operation{
 		},
 	},
 	{
+		Name: "session.signup", Method: "SignUp", Contract: Contract{Public: true},
+		CLI:  "tix signup",
+		HTTP: apiPost(wire.RouteSignUp),
+		Web:  webPost(web.RouteSignUp),
+		Exempt: []Exemption{
+			off(SurfaceTUI, "the interface opens on a session that already exists; a person with no account signs up in the browser or with tix signup first"),
+			off(SurfaceSSH, "an ssh session is signed in by a key an account already holds, and a key nobody holds is refused rather than given an account"),
+		},
+	},
+	{
 		Name: "session.policy", Method: "SessionPolicy", Contract: Contract{Public: true},
 		CLI:  "tix tenant session-policy",
 		HTTP: apiGet(wire.RouteSessionPolicy),
