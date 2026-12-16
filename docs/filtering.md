@@ -82,12 +82,13 @@ not match `1000 things`.
 ## Weak match and the storage engine
 
 **A weak match behaves identically on SQLite and on PostgreSQL.** It is a case-insensitive substring test
-(`LOWER(col) LIKE LOWER(?)`) built once and run unchanged on both, and a shared conformance corpus is asserted
-against both engines in CI. That is why it is a term of its own and not part of the free-text query.
+(`fold(col) LIKE fold(?)`) built once and run on both, and a shared conformance corpus is asserted against both
+engines in CI. That is why it is a term of its own and not part of the free-text query.
 
-The one residue is case folding outside ASCII: SQLite's `LOWER` is ASCII-only, PostgreSQL's is locale-aware, so
-`title~ÄPFEL` may match `Äpfel` on PostgreSQL and not on SQLite. Every ASCII value (every status,
-every tag and most titles) folds identically.
+Case folds beyond ASCII on both engines, so `title~ИМЕЙЛИ` finds `Имейли за поемане` and `title~äpfel` finds
+`ÄPFEL`. SQLite's own `LOWER` and `LIKE` fold ASCII alone, so tix folds through a Unicode lower-casing function
+of its own there; PostgreSQL uses `LOWER`, which folds by the database's locale (a database created with the
+`C` locale folds ASCII alone). The same fold applies to free text on SQLite and to the activity screen's search.
 
 **Free text is different, and always has been.** A bare word, or `text:value`, feeds each engine's *native*
 search: a `tsvector` match on PostgreSQL, which is word-based and stemmed, and a `LIKE` on SQLite, which is a
