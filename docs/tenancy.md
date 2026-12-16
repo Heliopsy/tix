@@ -225,6 +225,25 @@ and tokens in the tenant stop working.
 A tenant always keeps an admin: removing, deleting or demoting the last enabled one is refused as a conflict
 with reason `last_admin`. Make somebody else an admin first, or ask a global admin to add one.
 
+### Project access
+
+A grant gives one person or agent (by handle), or every member of a group (`group:NAME`), a role in one
+project, in place of what their tenant role gives them there: `none`, `viewer`, `member`, `maintainer` or
+`manager`, each holding everything the one before it does. A restricted project is seen only by tenant admins
+and the subjects of its grants; everyone else finds it missing. Managers of the project and tenant admins
+change both.
+
+```sh
+tix project access ops                      # restricted or not, and the grants
+tix project grant ops bob member
+tix project grant ops group:platform maintainer
+tix project ungrant ops bob
+tix project restrict ops                    # tix project unrestrict ops opens it again
+```
+
+A project the caller cannot see exits 3, like one that does not exist; a caller who may see it but not manage
+it exits 5. `tix project ls` shows a `RESTRICTED` column, and `-o json` carries `restricted` and `your_role`.
+
 User accounts are the one exception to "belongs to exactly one tenant": an account is global, with one email,
 one password and one second factor, and a person has an actor in each tenant they belong to, linked to the
 account. Listing users therefore filters by actor rather than by a `tenant_id` column. The listing pages the
