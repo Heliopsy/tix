@@ -23,6 +23,8 @@ func (h *handler) sessionRoutes() []route {
 		public(post(RouteLogin, h.doLogin, "Login")),
 		public(get(RouteInviteAccept, inviteTemplate, h.showInvite, "PreviewInvite")),
 		public(post(RouteInviteAccept, h.acceptInvite, "AcceptInvite")),
+		public(get(RouteSignUp, signUpTemplate, h.showSignUp, "SignInOptions")),
+		public(post(RouteSignUp, h.doSignUp, "SignUp")),
 		post(RouteLogout, h.doLogout, "Logout"),
 		get(RouteAccount, accountLogTemplate, h.showAccountLog, "GetAccountLog"),
 		get(RouteSettings, "settings.html", h.showSettings, "WhoAmI", "TOTPStatus", "GetCalendarFeed", "GetInboxPrefs", "ListInboxChannels", "GetTimeSettings", "ListSessions", "GetDAVInfo", "ListDAVPasswords"),
@@ -81,6 +83,9 @@ type loginView struct {
 	// Switched says the reader came from a switch their single sign-on
 	// session could not make, and so signs in to this tenant afresh.
 	Switched bool
+	// SignedUp draws the notice a completed sign-up lands on. It says the
+	// same whatever the sign-up found.
+	SignedUp bool
 }
 
 // showLogin renders the sign-in screen.
@@ -94,6 +99,7 @@ func (h *handler) showLogin(w http.ResponseWriter, r *http.Request) error {
 		v.RememberFor = policy.RememberTTL
 	}
 	v.BreakGlass = r.URL.Query().Get("password") == "1"
+	v.SignedUp = r.URL.Query().Get(SignedUpParam) == "1"
 	v.Options = core.SignInOptions{PasswordLogin: core.PasswordLoginAllowed}
 	if options, err := h.svc.SignInOptions(r.Context()); err == nil {
 		v.Options = *options
