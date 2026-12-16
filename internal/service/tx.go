@@ -94,6 +94,9 @@ func (m *mutation) Audit(action, subjectType, subjectID string, before, after an
 		Via:         m.via,
 		OccurredAt:  m.now,
 	})
+	if subjectType == "project" {
+		m.audits[len(m.audits)-1].ProjectID = subjectID
+	}
 	return nil
 }
 
