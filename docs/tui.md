@@ -24,9 +24,9 @@ was the only way to tell where you were.
 | View | Opened by | Shows |
 | --- | --- | --- |
 | start | `~`, and a hosted SSH session that named nothing starts here | one row per interface a session can host: Boards and Watch, Watch with a project picker |
-| projects | `W`, and every local session starts here | every project this tenant has, with its colour and icon (a built-in or uploaded icon as a text stand-in), the ones you starred marked `★` |
+| projects | `W`, and every local session starts here | every project this tenant has that you may see, with its colour and icon (a built-in or uploaded icon as a text stand-in), the ones you starred marked `★` and restricted ones `(restricted)` |
 | board | `enter` on a project | one project's tasks in columns, one column per workflow state |
-| project | `w` | one project's attributes, the workflow it runs on, and its custom field definitions |
+| project | `w` | one project's attributes, the workflow it runs on, its custom field definitions and, if you may manage it, who may use it |
 | detail | `enter` on a card | one task in full: body, custom fields, subtasks, dependencies, artifacts, comments |
 | activity | `v` | the live event tail, filtered by the audit grammar |
 | history | `H` | the stored audit log for the selected task, the open project or the tenant |
@@ -197,11 +197,11 @@ an action unbound.
 | `e` | edit the whole task on one form; edits the project, the tenant, a user, an endpoint, a source, the retention windows or a tenant's user on their own screens | board, detail, project, tenant, people, integrations, global admin |
 | `P` | set priority, from the five | board, detail |
 | `p` | cycle priority one place down, wrapping from `P5` back to `P1` | board, detail |
-| `A` | assign, from the tenant's directory | board, detail |
+| `A` | assign, from the tenant's directory; grants a handle or `group:NAME` a role on project | board, detail, project |
 | `m` | comment | board, detail |
 | `M` | edit the selected comment, when you wrote it | detail |
 | `&` | react to the selected comment with an emoji, or take back one you already left | detail |
-| `#`, `U` | add tag, remove tag, by name | board, detail |
+| `#`, `U` | add tag, remove tag, by name; `U` removes a grant, picked from a list, on project | board, detail, project |
 | `L` | pick a tag from the ones the tenant has | board, detail |
 | `D` | add a dependency, by reference | board, detail |
 | `-` | remove one of the dependencies the task waits on | detail |
@@ -216,7 +216,7 @@ an action unbound.
 | `B` | pick a task template: create a task from it, show it, rename it or delete it | board, detail |
 | `E` | save the task as a template, for this project or the whole tenant | board, detail |
 | `X` | delete the task, or the selected comment when you wrote it or are a tenant admin; removes the selected domain or member; deletes the selected user or revokes the selected invite; removes the selected endpoint or source; ends a connection; deletes a tenant or user, revokes a global admin; revokes the selected token, key or session | board, detail, project, tenant, people, integrations, server, global admin, account |
-| `Z` | hide the selected column, for you, on this project's board everywhere | board |
+| `Z` | hide the selected column, for you, on this project's board everywhere; restricts the project, or opens it to the tenant again, on project | board, project |
 | `+` | star the selected column, or unstar it; starred columns lead | board |
 | `z` | collapse the selected column to its name and count, or expand it | board |
 | `<`, `>` | move the selected column left, right | board |
@@ -753,6 +753,15 @@ the workflow from their lists, and the name, the key, the description and the ic
 input seeded with the value it would replace. A new key renames every reference on the board at once; the
 old key stays an alias, so a reference written before the change still opens the task.
 
+A reader who may manage the project also sees its access: whether it is restricted, and every grant on it,
+a handle or `group:NAME` with its role (`none`, `viewer`, `member`, `maintainer` or `manager`). `A` grants
+one, on a form that takes the subject and picks the role; granting a subject that already holds one
+replaces its role. `U` picks a grant to remove and asks before removing it. `Z` restricts the project to
+tenant admins and its grants, or opens it to the whole tenant again, after asking. When the read is refused
+the section says so and the three keys are not offered. A restricted project is marked `(restricted)` on the
+projects view, and a project you may not see is not listed at all. `tix project access`, `grant`, `ungrant`,
+`restrict` and `unrestrict` do the same from the command line.
+
 ## The tenant screen
 
 `T` reads the tenant this session is pinned to and states it: its key, its name, the theme it presents
@@ -1068,7 +1077,7 @@ move files over SSH, since the listener never reads or writes a path on your mac
 ## What the terminal does not do
 
 The registry records, for every operation, either a terminal binding or a reason there is none, and marks
-a reason as a gap when the binding ought to exist. As of this writing there are 0 such gaps against 214
+a reason as a gap when the binding ought to exist. As of this writing there are 0 such gaps against 218
 operations: everything the terminal ought to do, it does, and what it does only in part is recorded as a
 limitation on the binding. A test asserts the exact number, so a new operation that arrives without a
 binding or a written reason fails it rather than growing the count quietly. Treat

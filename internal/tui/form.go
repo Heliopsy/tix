@@ -58,6 +58,8 @@ const (
 	formRotateToken
 	formTransfer
 	formNewProject
+	formGrant
+	formUngrant
 )
 
 // FieldKind says what a form field gathers. A field drawn from a fixed set is
