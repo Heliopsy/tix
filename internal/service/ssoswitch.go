@@ -29,11 +29,14 @@ type ssoRoute struct {
 }
 
 // errSSOSessionConfined refuses a switch from a session signed in through
-// single sign-on that no provider of the target would have let in.
+// single sign-on that no provider of the target would have let in. It names
+// how to sign in to the target instead, and carries the target's key so a
+// client can start that sign-in itself.
 func errSSOSessionConfined(key string) error {
 	return core.Forbidden("a session signed in through single sign-on moves only to a tenant that signs people in "+
-		"through the same identity provider and client; sign in to %q on its own sign-in screen", key).
-		WithDetail("reason", ReasonSSOSessionConfined)
+		"through the same identity provider and client; sign in to %q itself, in the browser on its sign-in screen "+
+		"or with tix login --tenant %s", key, key).
+		WithDetail(core.DetailReason, ReasonSSOSessionConfined).WithDetail(DetailTenant, key)
 }
 
 // ssoSwitch finds the route a session signed in through method in tenant

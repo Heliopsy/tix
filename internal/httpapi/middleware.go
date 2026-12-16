@@ -460,9 +460,10 @@ func (rt *Router) tenantFor(r *http.Request) (servedTenant, error) {
 }
 
 // namedTenant sets the tenant the header or, failing that, the credential
-// names on a shared host. A header naming a tenant served at an address of
-// its own is refused; a credential of one is ignored, so it is looked up in
-// the host's own tenant, finds nothing there, and the visitor can sign in.
+// names on a shared host, and for a browser presenting neither on a sign-in
+// screen, the tenant its sign-in cookie names. A header naming a tenant served
+// at an address of its own is refused; a credential or cookie naming one is
+// ignored, so the visitor signs in at the host's own tenant.
 func (rt *Router) namedTenant(ctx context.Context, hosts SharedHosts, r *http.Request, header string,
 	served *servedTenant,
 ) error {
@@ -479,6 +480,10 @@ func (rt *Router) namedTenant(ctx context.Context, hosts SharedHosts, r *http.Re
 			return err
 		}
 		tenantID = id
+	} else if key := auth.SignInTenantFrom(r); key != "" {
+		if t, err := hosts.TenantForKey(ctx, key); err == nil && t != nil {
+			tenantID = t.ID
+		}
 	}
 	if tenantID == "" {
 		return nil

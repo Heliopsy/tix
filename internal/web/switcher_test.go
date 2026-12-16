@@ -243,8 +243,11 @@ func TestASwitchReplacesTheSessionCookie(t *testing.T) {
 		t.Errorf("the old session after a switch = %d to %q, want sent to sign in", resp.StatusCode, resp.Header.Get("Location"))
 	}
 
-	if resp, _ := pat.do(http.MethodPost, web.RouteSwitch, url.Values{"to": {"away"}}); resp.StatusCode == http.StatusSeeOther {
-		t.Error("a switch to a tenant served at its own address went through")
+	kept := pat.cookie(auth.SessionCookieName)
+	if resp, _ := pat.do(http.MethodPost, web.RouteSwitch, url.Values{"to": {"away"}}); resp.StatusCode != http.StatusSeeOther ||
+		resp.Header.Get("Location") != "http://away.example.test/login" || pat.cookie(auth.SessionCookieName) != kept {
+		t.Errorf("a switch to a tenant served at its own address = %d to %q, want sent to its own sign-in page "+
+			"with this session kept", resp.StatusCode, resp.Header.Get("Location"))
 	}
 }
 
@@ -349,11 +352,15 @@ func TestTheSwitcherOffersAnSSOSessionOnlyTheTenantsItReaches(t *testing.T) {
 
 	_, page := pat.do(http.MethodGet, web.RouteProjects+"?dialog=tenants", nil)
 	test := switcherRowOf(t, page, "test")
-	if strings.Contains(test, "<form") || strings.Contains(test, `action="/switch"`) {
+	if strings.Contains(test, ">Switch</button>") || strings.Contains(test, `aria-label="Switch to`) {
 		t.Errorf("test's row = %s, want no Switch for a tenant the SSO session cannot reach", test)
 	}
 	if !strings.Contains(test, `<span class="muted tenantswitch-confined">Your single sign-on does not reach this tenant</span>`) {
 		t.Errorf("test's row = %s, want the reason", test)
+	}
+	if !strings.Contains(test, `action="/switch"`) || !strings.Contains(test, `name="to" value="test"`) ||
+		!strings.Contains(test, ">Sign in there</button>") {
+		t.Errorf("test's row = %s, want Sign in there posting the switch for test", test)
 	}
 	if away := switcherRowOf(t, page, "away"); !strings.Contains(away, `href="http://away.example.test/login"`) {
 		t.Errorf("away's row = %s, want its sign-in link kept", away)
@@ -362,7 +369,7 @@ func TestTheSwitcherOffersAnSSOSessionOnlyTheTenantsItReaches(t *testing.T) {
 	w.addProvider(core.TenantScope{TenantID: w.test.ID}, "corp")
 	_, page = pat.do(http.MethodGet, web.RouteProjects+"?dialog=tenants", nil)
 	test = switcherRowOf(t, page, "test")
-	if !strings.Contains(test, `name="to" value="test"`) || strings.Contains(test, "tenantswitch-confined") {
+	if !strings.Contains(test, ">Switch</button>") || strings.Contains(test, "tenantswitch-confined") {
 		t.Fatalf("test's row = %s, want a Switch form once test trusts the same identity provider", test)
 	}
 	resp, body := pat.do(http.MethodPost, web.RouteSwitch, url.Values{"to": {"test"}})
