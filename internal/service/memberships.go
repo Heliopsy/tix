@@ -290,5 +290,5 @@ func (l *Local) describeAccount(ctx context.Context, out *core.Actor) error {
 		return err
 	}
 	out.Memberships = found
-	return nil
+	return l.markConfined(ctx, out, account)
 }

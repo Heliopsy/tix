@@ -1278,7 +1278,8 @@
 {{end}}{{end}}{{end}}
 
 {{/* tenant-rows lists the reader's tenants: the current one marked, one this
-     host serves with a Switch button, one at an address of its own with a
+     host serves with a Switch button, or with the reason when the session's
+     single sign-on does not reach it, one at an address of its own with a
      link to its sign-in page. Takes the switcher. */}}
 {{define "tenant-rows"}}
 <ul class="rows tenantswitch-list">
@@ -1289,6 +1290,7 @@
     <span class="chip">{{.Role}}</span>
     {{if .Current}}<span class="tenantswitch-current" aria-current="true">{{t "Current"}}</span>
     {{else if .Switch}}<form method="post" action="/switch" class="tenantswitch-form">{{template "csrf" $.CSRF}}<input type="hidden" name="to" value="{{.Key}}"><button type="submit" class="secondary" aria-label="{{t "Switch to %s" $row.Name}}">{{t "Switch"}}</button></form>
+    {{else if .Confined}}<span class="muted tenantswitch-confined">{{t "Your single sign-on does not reach this tenant"}}</span>
     {{else if .Link}}<a class="btn secondary" href="{{.Link}}" aria-label="{{t "Sign in to %s" $row.Name}}">{{t "Sign in there"}}</a>
     {{else}}<span class="muted">{{t "Served at another address"}}</span>{{end}}
   </li>

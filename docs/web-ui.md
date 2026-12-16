@@ -30,7 +30,8 @@ On a host that serves several tenants (see [tenancy.md](tenancy.md#switching-ten
 the account, and somebody who belongs to more than one tenant there lands on Choose a tenant (`/switch`)
 after the password and any code: one row per tenant with its role, the current one marked, a Switch button
 for each other tenant this host serves, a link to the sign-in page of a tenant at its own address, and
-Continue here.
+Continue here. After a single sign-on, a tenant the session cannot switch to is listed with the reason in
+place of the button ([sso.md](sso.md#security-notes)).
 
 ## The sidebar
 

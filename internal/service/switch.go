@@ -23,7 +23,10 @@ const ReasonSecondFactorRequired = "second_factor_required"
 // sent again with the request. A tenant the person is not a member of reads
 // as not found, like one that does not exist. The switch is recorded in the
 // target as a sign-in with method switch, and nothing is recorded in the
-// tenant left.
+// tenant left. A session signed in through single sign-on switches only to a
+// tenant with an enabled provider of the same identity provider and client
+// that admits the person, and is refused with reason sso_session_confined
+// otherwise.
 func (l *Local) SwitchTenant(ctx context.Context, in core.SwitchTenantInput) (*core.LoginResult, error) {
 	actor, err := core.RequireActor(ctx)
 	if err != nil {
@@ -58,11 +61,8 @@ func (l *Local) SwitchTenant(ctx context.Context, in core.SwitchTenantInput) (*c
 	if err != nil {
 		return nil, err
 	}
-	if core.IsSSOMethod(origin.Method) {
-		return nil, core.Forbidden("a session signed in through single sign-on stays in its tenant; sign in to %q "+
-			"on its own sign-in screen", key).WithDetail("reason", ReasonSSOSessionConfined)
-	}
-	if err := l.passwordSignInAllowed(ctx, scope, target.user, origin.Method); err != nil {
+	method, err := l.switchMethod(ctx, actor, sessionActor, target, key, &origin)
+	if err != nil {
 		return nil, err
 	}
 	ctx = withSignedIn(withRemember(ctx, origin.Remembered), origin.SignedInAt)
@@ -80,14 +80,14 @@ func (l *Local) SwitchTenant(ctx context.Context, in core.SwitchTenantInput) (*c
 			if core.IsTOTPLocked(verifyErr) {
 				return nil, verifyErr
 			}
-			return l.switchWithRecoveryCode(ctx, scope, actor, sessionActor, target.user, hash, in.Code, verifyErr)
+			return l.switchWithRecoveryCode(ctx, scope, actor, sessionActor, target.user, hash, method, in.Code, verifyErr)
 		}
 		attempt = &state
 		origin.SecondFactor = true
 	}
 
 	minted, err := l.mintSession(switchContext(ctx), scope, sessionActor, target.user, "",
-		core.SessionOrigin{Method: core.LoginMethodSwitch, SecondFactor: origin.SecondFactor},
+		core.SessionOrigin{Method: method, SecondFactor: origin.SecondFactor, Switched: true},
 		func(m *mutation) error {
 			if attempt == nil {
 				return nil
@@ -110,6 +110,33 @@ func switchContext(ctx context.Context) context.Context {
 	via := core.ViaFrom(ctx)
 	via.Session = ""
 	return core.WithVia(ctx, via)
+}
+
+// switchMethod is the sign-in method the switched session keeps. A session
+// signed in through single sign-on moves only along a route a fresh sign-in
+// to the target would take, keeps an sso: method naming the target's
+// provider, and keeps its second factor only when the target would accept
+// the same proof. Any other session takes method switch and the target's
+// password policy.
+func (l *Local) switchMethod(ctx context.Context, from, to *core.Actor, target candidate, key string,
+	origin *core.SessionOrigin,
+) (string, error) {
+	if !core.IsSSOMethod(origin.Method) {
+		scope := core.TenantScope{TenantID: target.tenant}
+		return core.LoginMethodSwitch, l.passwordSignInAllowed(ctx, scope, target.user, origin.Method)
+	}
+	route, err := l.ssoSwitch(ctx, from.TenantID, target.tenant, origin.Method, target.user)
+	if err != nil {
+		return "", err
+	}
+	if route == nil {
+		return "", errSSOSessionConfined(key)
+	}
+	if err := l.linkSwitchedIdentity(switchContext(ctx), to, route, target.user.ID); err != nil {
+		return "", err
+	}
+	origin.SecondFactor = origin.SecondFactor && route.factor
+	return core.LoginMethodSSO(route.provider.Key), nil
 }
 
 // switchTarget finds the caller's membership in the tenant a key names and
@@ -211,9 +238,10 @@ func (l *Local) switchFactor(ctx context.Context, actor, target *core.Actor, use
 // code, as sign-in does, and ends the presented session once the new one is
 // minted.
 func (l *Local) switchWithRecoveryCode(ctx context.Context, scope core.TenantScope, from, to *core.Actor,
-	user *core.User, hash, submitted string, codeErr error,
+	user *core.User, hash, method, submitted string, codeErr error,
 ) (*core.LoginResult, error) {
-	result, err := l.loginWithRecoveryCode(switchContext(ctx), scope, to, user, core.LoginMethodSwitch, submitted, codeErr)
+	result, err := l.loginWithRecoveryCode(switchContext(ctx), scope, to, user,
+		core.SessionOrigin{Method: method, Switched: true}, submitted, codeErr)
 	if err != nil {
 		return nil, err
 	}
