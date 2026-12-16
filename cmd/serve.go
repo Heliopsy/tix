@@ -68,6 +68,18 @@ func serveConfigFlags(cmd *cobra.Command) map[string]string {
 		out["artifacts.allowed_types"] = strings.Join(types, ",")
 	}
 	for flag, key := range map[string]string{
+		"signup": "auth.signup.mode", "signup-tenant": "auth.signup.tenant", "signup-role": "auth.signup.role",
+	} {
+		if f.Changed(flag) {
+			v, _ := f.GetString(flag)
+			out[key] = v
+		}
+	}
+	if f.Changed("signup-domains") {
+		domains, _ := f.GetStringSlice("signup-domains")
+		out["auth.signup.domains"] = strings.Join(domains, ",")
+	}
+	for flag, key := range map[string]string{
 		"session-ttl": "session.ttl", "session-idle-timeout": "session.idle_timeout",
 		"session-remember-ttl": "session.remember_ttl", "session-max-lifetime": "session.max_lifetime",
 		"session-remember-max-lifetime": "session.remember_max_lifetime",
@@ -139,6 +151,13 @@ func newServeCmd(g *globals) *cobra.Command {
 		"how long after sign-in use may keep a keep me signed in session alive (session.remember_max_lifetime)")
 	f.StringSliceVar(&o.artifactTypes, "artifact-allowed-types", core.DefaultArtifactTypes,
 		"media types and patterns such as image/* an artifact blob may carry (artifacts.allowed_types)")
+	f.String("signup", string(core.SignUpOff),
+		"let people create their own accounts: off, open or domains (auth.signup.mode)")
+	f.String("signup-tenant", "", "the key of the one tenant sign-up accounts join (auth.signup.tenant)")
+	f.String("signup-role", string(core.RoleViewer),
+		"the role sign-up accounts get, viewer or member (auth.signup.role)")
+	f.StringSlice("signup-domains", nil,
+		"the only address domains --signup domains accepts, matched exactly (auth.signup.domains)")
 	f.DurationVar(&o.requestTimeout, "request-timeout", 0, "per-request timeout")
 	f.DurationVar(&o.shutdownTimeout, "shutdown-timeout", 0,
 		"how long shutdown waits for in-flight requests")

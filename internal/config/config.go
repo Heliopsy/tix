@@ -245,6 +245,36 @@ type Auth struct {
 	// provider may hand its result to, matched exactly; empty turns signing
 	// in from an app off.
 	SSOAppRedirects []string `yaml:"sso_app_redirects"`
+	// Signup lets people create their own accounts; off unless set.
+	Signup Signup `yaml:"signup"`
+}
+
+// Signup is self-service account creation, an operator decision for the
+// whole server. Off by default, and when on it opens exactly one tenant.
+type Signup struct {
+	// Mode is off, open or domains.
+	Mode string `yaml:"mode"`
+	// Tenant is the key of the tenant new accounts join. It has no default:
+	// on a server hosting several tenants the default one is often the
+	// operator's own, and opening it by accident is what this guards.
+	Tenant string `yaml:"tenant"`
+	// Role is viewer or member; admin is refused.
+	Role string `yaml:"role"`
+	// Domains are the address domains domains mode accepts, matched exactly.
+	Domains []string `yaml:"domains"`
+}
+
+// Policy is the sign-up policy these settings describe.
+func (s Signup) Policy() core.SignUpPolicy {
+	domains := make([]string, 0, len(s.Domains))
+	for _, d := range s.Domains {
+		if d = strings.ToLower(strings.TrimSpace(d)); d != "" {
+			domains = append(domains, d)
+		}
+	}
+	return core.SignUpPolicy{Mode: core.SignUpMode(strings.ToLower(strings.TrimSpace(s.Mode))),
+		Tenant: strings.ToLower(strings.TrimSpace(s.Tenant)), Role: core.Role(strings.ToLower(strings.TrimSpace(s.Role))),
+		Domains: domains}
 }
 
 // PasswordParams is the argon2id policy these settings ask for: the built-in
@@ -705,7 +735,8 @@ func Defaults() Config {
 		Database: Database{DSN: DefaultDSN, ConnectTimeout: mustDuration(DefaultDatabaseConnectTimeout)},
 		Server:   Server{Listen: DefaultListen, CookieSecurity: DefaultCookieSecurity, MaxImportBytes: DefaultMaxImportBytes},
 		Auth: Auth{Mode: DefaultAuthMode, SAMLMetadataRefresh: core.DefaultSAMLMetadataRefresh,
-			SSOAppRedirects: slices.Clone(core.DefaultSSOAppRedirects)},
+			SSOAppRedirects: slices.Clone(core.DefaultSSOAppRedirects),
+			Signup:          Signup{Mode: string(core.SignUpOff), Role: string(core.RoleViewer)}},
 		Artifacts: Artifacts{
 			MaxBytes: core.DefaultArtifactMaxBytes, AllowedTypes: slices.Clone(core.DefaultArtifactTypes)},
 		CalDAV: CalDAV{Enabled: true, CompletedWindow: core.Duration(DefaultCalDAVCompletedWindow),
