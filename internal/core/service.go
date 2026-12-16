@@ -505,7 +505,12 @@ type AuthService interface {
 	// pass, the answer is a code challenge instead, and the same request sent
 	// again with the code completes the switch. A tenant the caller is not a
 	// member of is not found, the same answer as one that does not exist. A
-	// token cannot switch: tokens stay in the tenant they were minted for.
+	// token cannot switch: tokens stay in the tenant they were minted for. A
+	// session signed in through single sign-on is refused as forbidden with
+	// reason sso_session_confined and the target's key in detail tenant: sign
+	// in to that tenant itself, with X-Tix-Tenant naming it. A tenant served at
+	// its own address is refused with reason served_elsewhere and the address
+	// in detail host.
 	SwitchTenant(ctx context.Context, in SwitchTenantInput) (*LoginResult, error)
 	// ListSessions lists the caller's own unexpired sessions in this tenant,
 	// browser and terminal sign-ins, newest first and keyset paginated. Each

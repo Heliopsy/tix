@@ -2,6 +2,7 @@
 <a class="authbrand" href="/"><img class="logo" src="/assets/tix.svg" alt="" width="40" height="40"><span>{{.Brand.Title}}</span></a>
 <div class="card authcard">
 <div class="headtip"><h1>{{t "Sign in"}}</h1>{{template "help" $}}</div>
+{{if .Data.Switched}}<p class="note" role="status">{{t "You signed in through single sign-on, and that sign-in stays in the tenant it was made for. Sign in to this tenant to continue."}}</p>{{end}}
 {{/* One button per enabled provider of this tenant. Each is a GET to
      /login/sso/KEY, which seals the flow into a cookie and sends the browser
      to the provider; Keep me signed in and the screen to return to ride

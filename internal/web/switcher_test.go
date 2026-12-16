@@ -243,8 +243,11 @@ func TestASwitchReplacesTheSessionCookie(t *testing.T) {
 		t.Errorf("the old session after a switch = %d to %q, want sent to sign in", resp.StatusCode, resp.Header.Get("Location"))
 	}
 
-	if resp, _ := pat.do(http.MethodPost, web.RouteSwitch, url.Values{"to": {"away"}}); resp.StatusCode == http.StatusSeeOther {
-		t.Error("a switch to a tenant served at its own address went through")
+	kept := pat.cookie(auth.SessionCookieName)
+	if resp, _ := pat.do(http.MethodPost, web.RouteSwitch, url.Values{"to": {"away"}}); resp.StatusCode != http.StatusSeeOther ||
+		resp.Header.Get("Location") != "http://away.example.test/login" || pat.cookie(auth.SessionCookieName) != kept {
+		t.Errorf("a switch to a tenant served at its own address = %d to %q, want sent to its own sign-in page "+
+			"with this session kept", resp.StatusCode, resp.Header.Get("Location"))
 	}
 }
 

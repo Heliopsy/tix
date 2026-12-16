@@ -410,9 +410,20 @@ Switch posts to `/switch` (`POST /api/v1/auth/switch` with `{"tenant": "KEY"}` o
 for the person's actor in the target and ends the one presented. When the target requires a second factor on
 the web and the current session was signed in without one, a code is asked for first; an account with no
 second factor set up is refused with reason `second_factor_required` and sets one up under Settings; a target
-whose second factor policy is still inside its grace lets them in unasked. The
-switch is recorded in the target as `user.login` with method `switch`, and nothing is recorded in the tenant
-left. Only a browser session switches: a token stays in the tenant it was minted for.
+whose second factor policy is still inside its grace lets them in unasked. A session signed in through single
+sign-on is refused with reason `sso_session_confined` and detail `tenant` ([sso.md](sso.md#security-notes)); the
+browser is signed out and sent to the target's sign-in. A tenant served at its own address is refused with
+reason `served_elsewhere` and detail `host`, and the browser is sent to that address's sign-in page.
+
+The switch is recorded in the target as `user.login` with method `switch`, and nothing is recorded in the
+tenant left. Only a browser session switches: a token stays in the tenant it was minted for.
+
+A browser cannot send `X-Tix-Tenant`, so on a shared host the refused switch names the target in the
+`tix_signin_tenant` cookie instead. It travels only to `/login` and the sign-in routes under it, lasts 15
+minutes, is cleared once a sign-in lands, and counts only when the request carries no header and no
+credential. Like the header it grants nothing: it picks whose sign-in screen and providers are drawn. A cookie
+naming a tenant that does not exist or is served at its own address is ignored, and the host's own tenant is
+served.
 
 `GET /api/v1/whoami` reports `tenant_key`, `tenant_name` and `theme` (the tenant's resolved palette, see
 [theming.md](theming.md#reading-the-theme-from-a-client)) for every credential, an agent's token included.

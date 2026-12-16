@@ -78,6 +78,9 @@ type loginView struct {
 	// BreakGlass draws the password form on a tenant that turned passwords
 	// off, for the global admin who is the one exception.
 	BreakGlass bool
+	// Switched says the reader came from a switch their single sign-on
+	// session could not make, and so signs in to this tenant afresh.
+	Switched bool
 }
 
 // showLogin renders the sign-in screen.
@@ -94,6 +97,14 @@ func (h *handler) showLogin(w http.ResponseWriter, r *http.Request) error {
 	v.Options = core.SignInOptions{PasswordLogin: core.PasswordLoginAllowed}
 	if options, err := h.svc.SignInOptions(r.Context()); err == nil {
 		v.Options = *options
+	}
+	v.Switched = r.URL.Query().Get("switched") == SwitchSignInNotice
+	if v.Switched && len(v.Options.Providers) == 1 && !v.BreakGlass {
+		start := &url.URL{Path: strings.Replace(RouteSSOStart, "{key}", url.PathEscape(v.Options.Providers[0].Key), 1),
+			RawQuery: url.Values{"next": {v.Next}}.Encode()}
+		// #nosec G710 -- the tenant's own provider key on this origin, not an address from the request.
+		http.Redirect(w, r, start.String(), http.StatusSeeOther)
+		return nil
 	}
 	return h.render(w, r, "login.html", "Sign in", v)
 }
@@ -195,6 +206,7 @@ func (h *handler) finishSignIn(w http.ResponseWriter, r *http.Request, result *c
 	}
 	session := result.Session
 	http.SetCookie(w, auth.SessionCookie(*session, h.secureCookie(r)))
+	forgetSignInTenant(w, r, h.secureCookie(r))
 	r = h.rotateCSRF(w, r, session.Token)
 	if len(result.RecoveryCodes) > 0 {
 		// A sign-in that completed by enrolling issues the codes, and nothing

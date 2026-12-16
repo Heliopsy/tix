@@ -519,6 +519,11 @@ A global admin cannot sign in through a provider at all: see below.
   provider can assert any email. So an SSO session is confined to its tenant: it cannot switch to another
   tenant, existing accounts of other tenants are never adopted, and an account that is a global admin is refused
   provider sign-in, because its authority reaches every tenant.
+  A refused switch is forbidden with reason `sso_session_confined` and the target's key as detail `tenant`;
+  its message names the way in, the browser sign-in or `tix login --tenant KEY`. The browser signs the session
+  out and lands on the target's own sign-in screen, or on its provider when it has exactly one, and the person
+  signs in there afresh: nothing the first provider asserted is carried over. A tenant the person is not a
+  member of still answers not found.
 - **Email is only trusted verified.** Linking and creation use an address only when the provider says it is
   verified. A provider that does not send `email_verified` links nobody by email; people can still be invited
   and then linked once the provider vouches for their address, or the provider can be configured to send it.

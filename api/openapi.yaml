@@ -1435,7 +1435,7 @@ paths:
   /api/v1/auth/switch:
     post:
       description: |-
-        SwitchTenant moves the caller's browser session to another tenant they are a member of, served on the same host. The answer carries a session for the person's actor there, and the session presented stops working. When the target requires a second factor the presented session did not pass, the answer is a code challenge instead, and the same request sent again with the code completes the switch. A tenant the caller is not a member of is not found, the same answer as one that does not exist. A token cannot switch: tokens stay in the tenant they were minted for.
+        SwitchTenant moves the caller's browser session to another tenant they are a member of, served on the same host. The answer carries a session for the person's actor there, and the session presented stops working. When the target requires a second factor the presented session did not pass, the answer is a code challenge instead, and the same request sent again with the code completes the switch. A tenant the caller is not a member of is not found, the same answer as one that does not exist. A token cannot switch: tokens stay in the tenant they were minted for. A session signed in through single sign-on is refused as forbidden with reason sso_session_confined and the target's key in detail tenant: sign in to that tenant itself, with X-Tix-Tenant naming it. A tenant served at its own address is refused with reason served_elsewhere and the address in detail host.
 
         Specified in [`http-api`](openspec/specs/http-api/spec.md).
       operationId: session.switch
