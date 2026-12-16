@@ -5,7 +5,7 @@
 A fixed ladder of project roles, each holding everything the one before it holds:
 
 | Role | Adds |
-|---|---|
+| --- | --- |
 | `none` | nothing: the project is hidden |
 | `viewer` | `task:read`, `project:read`, `workflow:read`, `event:subscribe` |
 | `member` | `task:write`, `task:transition`, `task:claim`, `comment:write`, `artifact:write`, `export` |
