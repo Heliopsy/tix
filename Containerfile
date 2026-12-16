@@ -12,7 +12,7 @@ ARG GO_VERSION=1.27.5
 # QEMU, which turns a forty-second build into ten minutes for no gain: the
 # binary is CGO_ENABLED=0, so the toolchain already produces it directly.
 # hadolint ignore=DL3029
-FROM --platform=${BUILDPLATFORM} docker.io/library/golang:${GO_VERSION}-alpine AS builder
+FROM --platform=${BUILDPLATFORM} mirror.gcr.io/library/golang:${GO_VERSION}-alpine AS builder
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
