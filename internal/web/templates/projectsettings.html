@@ -89,6 +89,73 @@
   </form>
 </section>
 
+{{/* Who may use the project beyond what their tenant role says. Drawn only
+     to a reader who may manage the project; anybody else's screen goes
+     without it. Adding opens a dialog from the button beside the heading,
+     and each removal asks first in a dialog of its own. */}}
+{{with .Data.Access}}
+<section class="projset" id="access" aria-labelledby="projset-access">
+  <div class="sechead"><div class="headtip"><h2 id="projset-access">{{t "People and access"}}</h2>{{template "tip" (tip "People and access" "A grant gives one person, or every member of a group, a role in this project in place of what their tenant role gives them here: none, viewer, member, maintainer or manager. A grant can raise a tenant viewer as well as narrow a member." "docs/tenancy.md")}}</div>{{template "dlg-open" (opener "grant-new" (t "Add access") "plus" "" $.Here)}}</div>
+  <form method="post" class="cform accessform" data-form action="/projects/{{$p.Key}}/restriction">
+    {{template "csrf" $.CSRF}}
+    <div class="cfield">
+      <div class="cfield-label"><label class="accessform-check"><input type="checkbox" name="restricted" value="1"{{if .Restricted}} checked{{end}}> {{t "Restricted"}}</label>{{template "tip" (tip "Restricted" "Only tenant admins and the people and groups holding a grant on a restricted project see it. Everybody else in the tenant no longer finds it in lists, searches or the sidebar." "docs/tenancy.md")}}</div>
+      <p class="cfield-hint">{{if .Restricted}}{{t "Only tenant admins and the people and groups below see this project."}}{{else}}{{t "Everybody in the tenant sees this project, with what their tenant role allows unless a grant below says otherwise."}}{{end}}</p>
+    </div>
+    <div class="cform-foot">
+      <div class="cform-actions"><button type="submit">{{t "Save restriction"}}</button></div>
+    </div>
+  </form>
+  <table class="rows accessrows">
+    <thead><tr><th>{{t "Person or group"}}</th><th>{{t "Role"}}</th><th><span class="sr-only">{{t "Actions"}}</span></th></tr></thead>
+    <tbody>
+    {{range $i, $g := .Grants}}
+      <tr>
+        <td>{{$g.Subject}}</td><td>{{$g.Role}}</td>
+        <td class="accessrows-act">{{template "dlg-open" ((opener ($.Data.Access.UngrantDialog $i) (t "Remove") "trash" "danger" $.Here).Named (t "Remove the grant of %s" $g.Subject))}}</td>
+      </tr>
+    {{else}}
+      <tr><td colspan="3"><div class="empty-action"><span>{{t "Nobody holds a grant on this project. Everybody's tenant role applies."}}</span>{{template "dlg-open" (opener "grant-new" (t "Add access") "plus" "" $.Here)}}</div></td></tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+{{$d := $.Dialog.For "grant-new"}}
+{{$sh := shell "grant-new" (t "Add access to %s" $p.Name) "" $.Dialog $.Here}}
+{{template "dlg-start" $sh}}
+<form method="post" class="grantform" action="/projects/{{$p.Key}}/grants">
+  {{template "csrf" $.CSRF}}
+  {{with $d.Errors.On ""}}{{template "field-error" .}}{{end}}
+  <div class="cfield">
+    <div class="cfield-label"><label for="grant-subject">{{t "Person or group"}}</label>{{template "required-mark"}}</div>
+    <input id="grant-subject" name="subject" value="{{$d.Value "subject"}}" autocomplete="off" spellcheck="false" required aria-describedby="grant-subject-hint"{{$d.Errors.Attrs "subject"}}>
+    <p class="cfield-hint" id="grant-subject-hint">{{t "A handle, or group:NAME for every member of a group."}}</p>
+    {{with $d.Errors.On "subject"}}{{template "field-error" .}}{{end}}
+  </div>
+  <div class="cfield">
+    <div class="cfield-label"><label for="grant-role">{{t "Role"}}</label></div>
+    <select id="grant-role" name="role"{{$d.Errors.Attrs "role"}}>
+      {{range .Roles}}<option value="{{.}}"{{if $d.Refused}}{{if $d.Chose "role" (print .)}} selected{{end}}{{else if eq (print .) "member"}} selected{{end}}>{{.}}</option>{{end}}
+    </select>
+    {{with $d.Errors.On "role"}}{{template "field-error" .}}{{end}}
+  </div>
+  <div class="actiondlg-foot">{{template "dlg-cancel" $sh.Back}}<button type="submit">{{t "Save access"}}</button></div>
+</form>
+{{template "dlg-end"}}
+{{range $i, $g := .Grants}}
+{{$id := $.Data.Access.UngrantDialog $i}}
+{{$sh := shell $id (t "Remove the grant of %s?" $g.Subject) "confirm" $.Dialog $.Here}}
+{{template "dlg-start" $sh}}
+<form method="post" action="/projects/{{$p.Key}}/grants/remove">
+  {{template "csrf" $.CSRF}}
+  <input type="hidden" name="subject" value="{{$g.Subject}}">
+  <p>{{t "%s goes back to what their tenant role allows in %s, or loses sight of it while the project is restricted." $g.Subject $p.Name}}</p>
+  <div class="actiondlg-foot">{{template "dlg-cancel" $sh.Back}}<button class="danger" type="submit">{{t "Remove access"}}</button></div>
+</form>
+{{template "dlg-end"}}
+{{end}}
+{{end}}
+
 {{with .Data.Housekeeping}}
 <section class="projset" id="housekeeping" aria-labelledby="projset-housekeeping">
   <h2 id="projset-housekeeping">{{t "Housekeeping"}}</h2>
