@@ -1097,7 +1097,7 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		h.logger.Error("serving page", "path", r.URL.Path, "error", err)
 	}
 	data := errorView{Heading: headingFor(kind), Message: message,
-		Hint: hintFor(kind), Back: h.wayBack(r)}
+		Hint: hintFor(err), Back: h.wayBack(r)}
 	status := kind.HTTPStatus()
 	if over := (*tooLarge)(nil); errors.As(err, &over) {
 		status = http.StatusRequestEntityTooLarge
@@ -1107,16 +1107,36 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	}
 }
 
+// Hints the error screen draws under a refusal's message.
+const (
+	hintReload = "Somebody, or an agent, changed this while the page was open. Reload it and apply your change to the current version."
+	hintScope  = "Ask an administrator of this tenant for the scope the message names."
+)
+
+// errorHints are every hint the error screen can draw, for the translation
+// checks.
+var errorHints = []string{hintReload, hintScope}
+
 // hintFor says what to do next, for the failures where the answer is not
 // obvious from the message. A refused save is the one that needs it: two forms
 // on a screen carry the same version, so the second submission is refused and
-// the reader has to be told that reloading is the way out.
-func hintFor(kind core.Kind) string {
-	switch kind {
+// the reader has to be told that reloading is the way out. A forbidden answer
+// points at an administrator only when the policy named the scope it lacked;
+// a refusal for another reason, such as a single sign-on session that stays
+// in its tenant or a missing second factor, says what to do in its message,
+// and an administrator granting a scope would not help.
+func hintFor(err error) string {
+	switch core.KindOf(err) {
 	case core.KindConflict, core.KindLeaseExpired:
-		return "Somebody, or an agent, changed this while the page was open. Reload it and apply your change to the current version."
+		return hintReload
 	case core.KindForbidden:
-		return "Ask an administrator of this tenant for the scope the message names."
+		var domain *core.Error
+		if errors.As(err, &domain) {
+			if scope, _ := domain.Details["scope"].(string); scope != "" {
+				return hintScope
+			}
+		}
+		return ""
 	default:
 		return ""
 	}

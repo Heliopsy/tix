@@ -162,6 +162,7 @@ func (h *handler) signedInThroughSSO(w http.ResponseWriter, r *http.Request, res
 		return h.renderTOTP(w, r, http.StatusOK, v)
 	}
 	http.SetCookie(w, auth.SessionCookie(*result.Session, h.secureCookie(r)))
+	forgetSignInTenant(w, r, h.secureCookie(r))
 	r = h.rotateCSRF(w, r, result.Session.Token)
 	if len(result.RecoveryCodes) > 0 {
 		return h.renderRecoveryCodes(w, r, result.RecoveryCodes, next,
@@ -486,4 +487,12 @@ func newSSOForm(d dialogState, id string, roles []core.Role, row any) ssoFormVie
 		out.Provider, out.Mapping, out.Certificates = r.SSOProvider, r.Mapping, r.Certificates
 	}
 	return out
+}
+
+// forgetSignInTenant drops the tenant a sign-in was aimed at once the sign-in
+// has landed, so a later visit to the sign-in screen starts from the host.
+func forgetSignInTenant(w http.ResponseWriter, r *http.Request, secure bool) {
+	if _, err := r.Cookie(auth.SignInTenantCookieName); err == nil {
+		http.SetCookie(w, auth.ClearSignInTenantCookie(secure))
+	}
 }

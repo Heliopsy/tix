@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.74.0](https://github.com/Heliopsy/tix/compare/v0.73.0...v0.74.0) (2026-12-16)
+
+
+### Features
+
+* **auth:** self-service sign-up behind auth.signup, off by default ([977964a](https://github.com/Heliopsy/tix/commit/977964ad4295515e68aa3bfe0a8911f811192ae7))
+* **sso:** let an SSO session switch to a tenant on the same identity provider ([#435](https://github.com/Heliopsy/tix/issues/435)) ([cfc47fc](https://github.com/Heliopsy/tix/commit/cfc47fcc7fc831d761b0b4eb49cabe3bc1e9f3f0))
+
+
+### Bug Fixes
+
+* **status:** report server uptime in whole seconds ([#441](https://github.com/Heliopsy/tix/issues/441)) ([553b564](https://github.com/Heliopsy/tix/commit/553b56498c05f4b4309ad08a4bf232e19646f734))
+* **store:** fold case beyond ASCII in SQLite text search ([#439](https://github.com/Heliopsy/tix/issues/439)) ([8aeada1](https://github.com/Heliopsy/tix/commit/8aeada13300a2f5f625ed6e6fce45d1e632b6f38))
+* **web:** keep the single sign-on form out of hx-boost ([#432](https://github.com/Heliopsy/tix/issues/432)) ([110a5de](https://github.com/Heliopsy/tix/commit/110a5de93d1972f8d89aceae38f19c143a5f7d22))
+* **web:** send a refused single sign-on switch to the target's sign-in ([#438](https://github.com/Heliopsy/tix/issues/438)) ([5d05ac3](https://github.com/Heliopsy/tix/commit/5d05ac3937e0eb67545c8a834a7d645cc03040b0))
+
 ## [0.73.0](https://github.com/Heliopsy/tix/compare/v0.72.0...v0.73.0) (2026-12-14)
 
 

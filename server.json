@@ -3,7 +3,7 @@
   "name": "io.github.Heliopsy/tix",
   "title": "tix task tracker",
   "description": "Task tracker for humans and AI agents: claim, lease and update tasks on a tix server",
-  "version": "0.73.0",
+  "version": "0.74.0",
   "websiteUrl": "https://tix.red",
   "repository": {
     "url": "https://github.com/Heliopsy/tix",
