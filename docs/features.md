@@ -43,6 +43,12 @@ me, one list per project, or both, chosen per app password. A client signs in wi
 off finishes the task through its workflow, edits and new reminders reach tix, and deleting one cancels the
 task rather than trashing it. A password can be made read-only. [docs/caldav.md](caldav.md).
 
+**The mobile app from a QR code.** `tix pair`, Settings, an agent's actor screen or the account view in the
+terminal draws a code the tix mobile app scans to connect, with no address, tenant or password typed on the
+phone. The code works once, for ten minutes, and holds no credential: the app trades it for its own sign-in,
+which still asks for your second factor, or for a token with the scopes chosen when pairing.
+[docs/web-ui.md](web-ui.md#pairing-the-mobile-app).
+
 **Project keys that can change.** A project's key starts every task reference, and it can be changed with
 `tix project edit --key`, `PATCH /projects/{ref}`, the project's settings in the browser or the terminal's
 project screen. Every reference changes with it, and the old key stays an alias, so old references, filters
