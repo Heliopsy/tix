@@ -118,6 +118,16 @@ Reading a project's grants, setting or removing a grant, and restricting or open
 - **WHEN** the tenant member bob grants himself manager on ops
 - **THEN** he is refused as forbidden and nothing is written
 
+### Requirement: A manager cannot delete the project
+
+Deleting a project SHALL need the tenant-wide `project:write` that a tenant admin holds; a manager grant SHALL NOT be enough. A token pinned to the project SHALL keep deleting it as before.
+
+#### Scenario: A manager is refused deleting the project
+
+- **GIVEN** the tenant member ada holds manager on ops
+- **WHEN** she deletes ops
+- **THEN** she is refused as forbidden and ops remains
+
 ### Requirement: A grant names an actor or a group
 
 A grant subject SHALL be an actor's handle or identifier, or group:NAME. An unknown actor SHALL be not found, the system actor SHALL be refused as invalid, and removing a grant the subject does not hold SHALL be not found.
