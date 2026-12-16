@@ -189,6 +189,9 @@ type Actor struct {
 	Handle string `json:"handle" yaml:"handle"`
 	// DisplayName is the human-readable name, when one is set.
 	DisplayName string `json:"display_name,omitempty" yaml:"display_name,omitempty"`
+	// AvatarImage is the digest of the actor's picture, when one is set; the
+	// picture is read from GET /api/v1/actors/{id}/avatar.
+	AvatarImage string `json:"avatar_image,omitempty" yaml:"avatar_image,omitempty"`
 	// Scopes are the scopes granted directly, as an API token's are; empty
 	// when authority comes from Role alone.
 	Scopes []Scope `json:"scopes,omitempty" yaml:"scopes,omitempty"`
