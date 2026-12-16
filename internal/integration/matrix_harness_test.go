@@ -90,7 +90,10 @@ func newMatrixHarness(t *testing.T) *matrixHarness {
 		service.WithTOTPKey(matrixTOTPKey),
 		// The operator's escape hatch, opened for loopback only, so the
 		// scenarios can deliver to and sync from an httptest server.
-		service.WithEgress(loopbackEgress))
+		service.WithEgress(loopbackEgress),
+		// Sign-up offered on the bootstrap tenant, so its scenario compares
+		// the accounts both transports create rather than two refusals.
+		service.WithSignUp(core.SignUpPolicy{Mode: core.SignUpOpen, Tenant: service.DefaultTenantKey, Role: core.RoleViewer}))
 
 	tenant, err := svc.EnsureDefaults(ctx)
 	if err != nil {
