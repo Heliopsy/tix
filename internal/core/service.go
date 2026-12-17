@@ -601,22 +601,37 @@ type AuthService interface {
 	ClearUserTOTP(ctx context.Context, userID string) error
 
 	// CreateToken mints an API token with the given scopes, optionally pinned to
-	// one project, and returns its secret value exactly once. A token cannot
-	// carry scopes its creator lacks, and a name already in use is a conflict.
+	// one project, and returns its secret value exactly once. Anybody signed
+	// in may mint their own, and an agent's owner the agent's; any other actor's
+	// needs token:admin. A token cannot carry scopes its creator lacks, and a
+	// name already in use is a conflict.
 	CreateToken(ctx context.Context, in CreateTokenInput) (*IssuedToken, error)
 	// ListTokens lists an actor's API tokens as metadata only, never their
-	// values. An empty actor means the caller.
+	// values. An empty actor means the caller; an agent the caller owns needs
+	// nothing more, and anybody else's needs token:admin.
 	ListTokens(ctx context.Context, actorID string) ([]APIToken, error)
 	// RevokeToken revokes an API token of this tenant. Revoking a revoked token
-	// changes nothing.
+	// changes nothing. Without token:admin a token that is neither the
+	// caller's nor its agent's is not found.
 	RevokeToken(ctx context.Context, id string) error
 	// RotateToken replaces a live API token, addressed by identifier or name,
 	// with a new one of the same name, scopes and project and the same
 	// lifetime counted from now, and returns its value once. The old token
 	// stops at once, or after a grace of up to 24h so whatever holds it can
-	// swap. A token's own actor may rotate it; another actor's needs
-	// token:admin, and the new token never carries a scope its rotator lacks.
+	// swap. A token's own actor may rotate it, a person their agent's, and
+	// anybody else's needs token:admin; the new token never carries a scope
+	// its rotator lacks.
 	RotateToken(ctx context.Context, id string, in RotateTokenInput) (*IssuedToken, error)
+
+	// CreateAgent adds an agent, a service account with no sign-in, owned by
+	// the caller. A member or admin may; a viewer may not. The owner manages
+	// the agent's tokens without token:admin, and every token acting as it is
+	// held on each request to what the owner may do now.
+	CreateAgent(ctx context.Context, in CreateAgentInput) (*Actor, error)
+	// SetAgentOwner gives an agent to another person of the tenant, or with
+	// an empty owner leaves it to the admins. It needs token:admin, and the
+	// agent's tokens answer to the new owner from the next request.
+	SetAgentOwner(ctx context.Context, ref string, in SetAgentOwnerInput) (*Actor, error)
 
 	// CreatePairing issues a one-time code the tix mobile app scans to
 	// connect, returned once with the tix://pair link a QR code draws. With

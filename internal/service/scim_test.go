@@ -575,9 +575,16 @@ func TestSCIMGroupLookupsAndRefusals(t *testing.T) {
 }
 
 func TestSCIMAgentHandleTakenByAPersonRefusesEnable(t *testing.T) {
-	l, _, _, admin := newLocal(t)
+	l, _, scope, admin := newLocal(t)
 	ctx := authContext(admin)
-	if _, err := l.CreateUser(ctx, core.CreateUserInput{Email: "scim@example.com"}); err != nil {
+	if _, err := l.CreateUser(ctx, core.CreateUserInput{Email: "scim@example.com"}); !core.IsKind(err, core.KindConflict) {
+		t.Fatalf("a person called scim = %v, want the reserved handle refused", err)
+	}
+	// One created before the handle was reserved still stands in the way.
+	bg := context.Background()
+	if err := l.store.Update(bg, scope, func(tx store.Tx) error {
+		return tx.CreateActor(bg, &core.Actor{Kind: core.ActorUser, Handle: core.SCIMAgentHandle})
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := l.EnableSCIM(ctx); !core.IsKind(err, core.KindConflict) {

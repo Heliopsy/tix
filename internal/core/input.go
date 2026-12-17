@@ -1305,3 +1305,41 @@ type PruneInput struct {
 	// Limit caps how many rows of each kind one run removes; 0 means 500.
 	Limit int `json:"limit,omitempty" yaml:"limit,omitempty"`
 }
+
+// CreateAgentInput is what an agent is created from.
+type CreateAgentInput struct {
+	// Handle is the agent's unique short name in the tenant, lowercased:
+	// letters, digits, '.', '_' and '-', starting with a letter or digit.
+	Handle string `json:"handle" yaml:"handle"`
+	// DisplayName is the name shown for the agent.
+	DisplayName string `json:"display_name,omitempty" yaml:"display_name,omitempty"`
+}
+
+// maxHandleLength bounds an agent's handle.
+const maxHandleLength = 64
+
+// Validate checks the input.
+func (in CreateAgentInput) Validate() error {
+	h := strings.ToLower(strings.TrimSpace(in.Handle))
+	if h == "" {
+		return Invalid("an agent needs a handle").WithDetail(DetailField, "handle")
+	}
+	if len(h) > maxHandleLength {
+		return Invalid("a handle is at most %d characters", maxHandleLength).WithDetail(DetailField, "handle")
+	}
+	for i, r := range h {
+		letter := r >= 'a' && r <= 'z' || r >= '0' && r <= '9'
+		if !letter && (i == 0 || !strings.ContainsRune("._-", r)) {
+			return Invalid("handle %q may hold only letters, digits, '.', '_' and '-', and starts with a letter or digit", in.Handle).
+				WithDetail(DetailField, "handle")
+		}
+	}
+	return nil
+}
+
+// SetAgentOwnerInput names an agent's new owner.
+type SetAgentOwnerInput struct {
+	// Owner is the person who will own the agent, by handle or identifier.
+	// Empty leaves the agent to the tenant's admins.
+	Owner string `json:"owner" yaml:"owner"`
+}

@@ -442,10 +442,15 @@ database and tokens without the setting behave exactly as before.
 
 ### Names and expiry
 
-A token's name has to identify one token, because the name is what you choose by when you revoke: two
-credentials called `ci` make "revoke the one that leaked" a guess. Within a tenant, no two tokens that are
-still live may share a name, on every surface: the command line, the API and the browser. A revoked token
+A token's name has to identify one token of its actor: two of your credentials called `ci` make "revoke the
+one that leaked" a guess. No actor may hold two live tokens of the same name, on every surface: the command
+line, the API and the browser. Names are per actor, not per tenant, so another person's `ci` is neither
+refused nor revealed to you, and the admin listing names each token's owner beside it. A revoked token
 keeps its name in the listing and releases it, which is what lets a rotated token keep its name.
+
+`tix token rotate NAME` looks for the name among the tokens you may manage: yours first, then your agents',
+and every token for `token:admin`. When several of those carry it, the command asks for the identifier or
+`--actor`.
 
 Give a token an expiry. It is the only control that bounds what a leaked token can do while nobody has
 noticed, and an agent's credential is by definition held somewhere you do not watch.
@@ -494,10 +499,14 @@ tix token rotate 01J000000000000000000A --actor ci-bot -o json
   the window is stored on the old token as its revocation time, so nothing has to run when it closes. Until
   then the listings show the old token as *retiring*; `tix token rm` on it, or disabling its user, ends the
   window at once. A retiring token cannot be rotated again: rotate its replacement.
-- **Who may.** A token's own actor may rotate it without `token:admin`, so an agent can rotate the token it
-  runs on. Anybody else's token needs `token:admin`. The new token never carries a scope the rotator does not
-  hold, by the same rules as `tix token create`, and a token pinned to a project rotates only tokens pinned to
-  the same project.
+- **Who may.** A token may rotate itself without `token:admin`, so an agent can rotate the token it runs
+  on, and a signed-in person (or their login token, which carries `account:read`) may rotate their own
+  tokens and their agents'. A script's token rotates only itself, not its siblings, and so does a token
+  pinned to a project unless it holds `token:admin` for that project. Anybody else's token
+  needs `token:admin`; without it, somebody else's token is answered exactly as a missing one.
+- **Expiry from a token.** When a token without `token:admin` rotates another token, the new one expires no
+  later than the rotating token, as a token it mints would. A token rotating itself keeps its lifetime. The
+  new token never carries a scope the rotator does not hold, by the same rules as `tix token create`.
 - **Trail.** The audit entry is `token.rotate`, or `token.rotate_other` for somebody else's token, naming the
   old and new token ids and never a value; the event is `token.rotated`.
 
@@ -514,6 +523,57 @@ tix ctx add work --server "$SERVER" --token "$new" --use   # or update TIX_TOKEN
 
 Store the new value before the window closes; it is not shown again.
 
+### Your own tokens and agents
+
+You do not need `token:admin` to run your own credentials. Any person signed in, a viewer as much as an admin
+and whether they signed in with a password or single sign-on, may create, list, rotate and revoke tokens that
+act as themselves, from the browser's Settings, `tix token create` and `POST /api/v1/tokens`:
+
+```sh
+tix token create laptop --scope task:read --scope task:write
+```
+
+The usual ceiling holds: a token never names a scope its creator does not hold, `account:read` is only for your
+own account, `global:admin` only for a global admin and `scim:provision` only for a tenant admin. A token
+pinned to a project needs that project to be visible to you; a project hidden from you is answered as not
+found. From a token rather than a sign-in, this needs the `account:read` your `tix login` token carries: a
+script's token cannot mint, list or revoke its person's other tokens, though it may still rotate itself.
+
+**Agents with an owner.** A member or admin may create an agent, a service account, and owns it:
+
+```sh
+tix actor create ci-bot --display-name "CI bot"
+tix token create ci --actor ci-bot --scope task:read --scope task:claim
+tix pair --actor ci-bot --scope task:read      # pair the app as the agent
+```
+
+The owner mints, lists, rotates and revokes the agent's tokens and pairs it, within the owner's own scopes. A
+viewer may not create agents. Agents created before owners existed, or by the shell holding the database,
+have no owner and stay with the tenant's admins.
+
+**The person decides at use time.** A token acting as you never does more than you may now: a demotion, a
+project grant or restriction, and a disable reach it on its next request, as for every token. An owned
+agent's tokens answer to its owner the same way, whoever issued them: an admin's `*` token for a member's agent
+holds no more than the member, the owner's grants narrow it project by project, and the owner being
+disabled, deleted or removed from the tenant stops it. An agent has no role of its own to raise, so an owner
+cannot give it more than they have.
+
+**Handing an agent over.** Only `token:admin` changes an agent's owner, to another enabled member or to
+nobody, from the agent's screen or the command line; the agent's tokens follow the new owner at once:
+
+```sh
+tix actor transfer ci-bot --owner carol
+tix actor transfer ci-bot --none                # back to the tenant's admins
+```
+
+Without `token:admin`, the listing shows your tokens and your agents', and nobody else's; a token that is
+neither yours nor your agent's is answered as not found when you try to revoke or rotate it. Token names are
+per actor, so a name somebody else uses is free for you. The audit trail records the issuer as before, and
+`agent.create` and `agent.owner` for the agents.
+
+A person without `token:admin` owns at most 20 agents. The handles `local`, `visitor`, `system` and `scim`
+belong to tix's own actors and are refused to every person and agent.
+
 ### Revoking somebody else's token
 
 `token:admin` reaches every token of the tenant, not only your own, on every surface: `tix token ls --actor
@@ -521,10 +581,10 @@ carol` lists hers and `tix token rm ID` ends it.
 
 In the browser, `/admin/tokens` lists the whole tenant's tokens to a reader holding `tenant:admin`, with an
 Owner column saying whose each one is, and offers the same confirming disclosure to revoke them. A reader
-without `tenant:admin` sees their own by default, and the Actor box above the table lists anybody else's on
-`token:admin` alone, as `--actor` does: `/admin/tokens?actor=carol`. The own-tokens-only view was decided
-before anybody considered incident response, and it was useless for the case the browser has to serve:
-somebody else's token leaking and needing to be dead now.
+without `tenant:admin` sees their own and their agents' by default, and the Actor box above the table lists
+anybody else's on `token:admin` alone, as `--actor` does: `/admin/tokens?actor=carol`. The own-tokens-only
+view was decided before anybody considered incident response, and it was useless for the case the browser has
+to serve: somebody else's token leaking and needing to be dead now.
 
 Revoking a token that is not yours is recorded in the audit trail as `token.revoke_other` rather than
 `token.revoke`, against the actor who performed it, so an operator reading the trail afterwards can tell the

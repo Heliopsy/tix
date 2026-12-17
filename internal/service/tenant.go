@@ -313,6 +313,9 @@ func (l *Local) seedTenant(ctx context.Context, tenant *core.Tenant, admins []pe
 func createAdmin(ctx context.Context, m *mutation, id string, a pendingAdmin) (core.CreatedAdmin, error) {
 	// A generated password has been read by whoever created the tenant, so
 	// its owner is asked to replace it at the first sign-in.
+	if err := handleFree(ctx, m.tx, a.handle); err != nil {
+		return core.CreatedAdmin{}, err
+	}
 	u := &core.User{ID: id, Email: a.email, DisplayName: a.displayName, RequirePasswordChange: a.generated != ""}
 	if err := m.tx.CreateUser(ctx, u, a.hash); err != nil {
 		return core.CreatedAdmin{}, err

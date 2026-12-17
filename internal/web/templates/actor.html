@@ -14,7 +14,7 @@
     <div class="headtip">{{template "avatar" $v.Avatar}}<h1>{{if $a.Handle}}{{$a.Handle}}{{else}}{{$a.ID}}{{end}}</h1>{{template "tip" (tip "Actor" "A person or an agent of this tenant, by the name others use for it. What it may do is not shown here." "docs/web-ui.md")}}</div>
     <p class="lede summary">{{if $a.DisplayName}}{{$a.DisplayName}} &middot; {{end}}<span class="chip">{{$a.Kind}}</span>{{if $v.Self}} <span class="muted">{{t "(you)"}}</span>{{end}}</p>
   </div>
-  {{if $v.CanPair}}<div class="pagehead-tools">{{template "dlg-open" (opener "actor-pair" (t "Pair the mobile app") "plus" "" .Here)}}</div>{{end}}
+  {{if or $v.CanPair $v.Transfer}}<div class="pagehead-tools">{{if $v.Transfer}}{{template "dlg-open" (opener "agent-transfer" (t "Hand over") "" "secondary" .Here)}}{{end}}{{if $v.CanPair}}{{template "dlg-open" (opener "actor-pair" (t "Pair the mobile app") "plus" "" .Here)}}{{end}}</div>{{end}}
   {{template "help" $}}
 </div>
 
@@ -24,14 +24,13 @@
     <div><dt>{{t "Handle"}}</dt><dd>{{if $a.Handle}}{{$a.Handle}}{{else}}<span class="muted">&mdash;</span>{{end}}</dd></div>
     <div><dt>{{t "Name"}}</dt><dd>{{if $a.DisplayName}}{{$a.DisplayName}}{{else}}<span class="muted">{{t "Not set"}}</span>{{end}}</dd></div>
     <div><dt>{{t "Kind"}}</dt><dd>{{$a.Kind}}</dd></div>
+    {{if eq (print $a.Kind) "agent"}}<div><dt>{{t "Owner"}}</dt><dd>{{if $a.OwnerID}}<a href="{{actorHref $a.OwnerID}}">{{$v.Owner}}</a>{{else}}<span class="muted">{{t "Nobody: the tenant's admins manage it"}}</span>{{end}}</dd></div>{{end}}
     <div><dt>{{t "Actor id"}}</dt><dd class="actor-id"><code id="actor-id-value">{{$a.ID}}</code> <button type="button" class="ghost small" data-copy-target="actor-id-value" aria-label="{{t "Copy the actor id"}}">{{t "Copy"}}</button></dd></div>
   </dl>
   <ul class="plain actorlinks">
     {{if $a.Handle}}<li><a href="{{$v.TasksHref}}">{{template "icon" "tasks"}}<span>{{t "Tasks assigned to %s" $a.Handle}}</span></a></li>{{end}}
-    {{if $v.CanCredentials}}
-    <li><a href="{{$v.TokensHref}}">{{template "icon" "tokens"}}<span>{{t "API tokens"}}</span></a></li>
-    <li><a href="{{$v.KeysHref}}">{{template "icon" "keys"}}<span>{{t "SSH keys"}}</span></a></li>
-    {{end}}
+    {{if $v.CanTokens}}<li><a href="{{$v.TokensHref}}">{{template "icon" "tokens"}}<span>{{t "API tokens"}}</span></a></li>{{end}}
+    {{if $v.CanCredentials}}<li><a href="{{$v.KeysHref}}">{{template "icon" "keys"}}<span>{{t "SSH keys"}}</span></a></li>{{end}}
     {{if $v.Self}}<li><a href="/settings#profile">{{template "icon" "settings"}}<span>{{t "Your profile"}}</span></a></li>{{end}}
   </ul>
 </section>
@@ -56,6 +55,28 @@
   <p class="empty quiet">{{t "No recorded activity."}}</p>
   {{end}}
 </section>
+
+{{with $v.Transfer}}
+{{/* Handing an agent over moves whose rights its tokens are held to, from
+     the next request, without rewriting any of them. Nobody leaves it to
+     the tenant's admins. */}}
+{{$d := $.Dialog.For "agent-transfer"}}
+{{$sh := shell "agent-transfer" (t "Hand over %s" $a.Handle) "" $.Dialog $.Here}}
+{{template "dlg-start" $sh}}
+<form method="post" action="/actors/{{$a.ID}}/owner">
+  {{template "csrf" $.CSRF}}
+  <p>{{t "The agent's tokens answer to the new owner from their next request: they never do more than that person may, and they stop while that person is disabled or leaves."}}</p>
+  {{with $d.Errors.On ""}}{{template "field-error" .}}{{end}}
+  <label for="agent-owner">{{t "Owner"}}</label>
+  <select id="agent-owner" name="owner"{{$d.Errors.Attrs "owner"}}>
+    <option value=""{{if not .Current}} selected{{end}}>{{t "Nobody: the tenant's admins manage it"}}</option>
+    {{range .People}}<option value="{{.ID}}"{{if eq .ID $.Data.Transfer.Current}} selected{{end}}>{{if .Handle}}{{.Handle}}{{else}}{{.ID}}{{end}}{{if .DisplayName}} ({{.DisplayName}}){{end}}</option>{{end}}
+  </select>
+  {{with $d.Errors.On "owner"}}{{template "field-error" .}}{{end}}
+  <div class="actiondlg-foot">{{template "dlg-cancel" $sh.Back}}<button type="submit">{{t "Hand over %s" $a.Handle}}</button></div>
+</form>
+{{template "dlg-end"}}
+{{end}}
 
 {{if $v.CanPair}}
 {{/* A token for this service account, handed to the tix app as a one-time

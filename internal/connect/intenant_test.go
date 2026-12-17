@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/heliopsy/tix/internal/core"
+	"github.com/heliopsy/tix/internal/store"
 )
 
 func TestInTenantActsAsTheLocalOwnerOfThatTenant(t *testing.T) {
@@ -69,5 +70,43 @@ func TestInTenantRefusals(t *testing.T) {
 	hosted := Hosted(conn.Service, conn.Actor, core.Via{Kind: core.ViaSSH}, "default")
 	if _, err := hosted.InTenant(ctx, "default"); !core.IsKind(err, core.KindInvalid) {
 		t.Fatalf("hosted connection: %v", err)
+	}
+}
+
+// A member who took the local handle before the shell first opened a tenant,
+// as an agent or a person, is refused rather than adopted: adopting it would
+// run the operator as an actor somebody else owns.
+func TestInTenantRefusesASquattedLocalActor(t *testing.T) {
+	for name, squatter := range map[string]core.Actor{
+		"an owned agent":   {Kind: core.ActorAgent, Handle: LocalHandle, OwnerID: "someone"},
+		"a person":         {Kind: core.ActorUser, Handle: LocalHandle, UserID: "person"},
+		"an unowned agent": {Kind: core.ActorAgent, Handle: LocalHandle},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			ctx := context.Background()
+			conn, err := Dial(ctx, load(t, home, nil), Overrides{Home: home})
+			if err != nil {
+				t.Fatalf("Dial: %v", err)
+			}
+			defer func() { _ = conn.Close() }()
+			tenant, err := conn.Service.CreateTenant(conn.Context(ctx), core.CreateTenantInput{Key: "acme", Name: "Acme"})
+			if err != nil {
+				t.Fatalf("CreateTenant: %v", err)
+			}
+			if err := conn.Store.Update(ctx, core.TenantScope{TenantID: tenant.ID}, func(tx store.Tx) error {
+				if squatter.UserID != "" {
+					if err := tx.CreateUser(ctx, &core.User{ID: squatter.UserID, Email: "p@example.com"}, ""); err != nil {
+						return err
+					}
+				}
+				return tx.CreateActor(ctx, &squatter)
+			}); err != nil {
+				t.Fatalf("squatting: %v", err)
+			}
+			if acme, err := conn.InTenant(ctx, "acme"); !core.IsKind(err, core.KindConflict) {
+				t.Fatalf("InTenant over a squatted local actor = %+v, %v; want a conflict", acme, err)
+			}
+		})
 	}
 }

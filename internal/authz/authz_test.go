@@ -80,6 +80,7 @@ func TestRoleActionMatrix(t *testing.T) {
 	member := append([]Action{
 		ActionTaskCreate, ActionTaskUpdate, ActionTaskTransition, ActionTaskClaim,
 		ActionCommentWrite, ActionArtifactWrite, ActionExport, ActionTaskExport, ActionTemplateTenantWrite,
+		ActionAgentCreate,
 	}, viewer...)
 
 	allowedByRole := map[core.Role][]Action{
@@ -550,22 +551,25 @@ func TestCanRotateToken(t *testing.T) {
 	agent := scopeActor(core.ScopeTaskRead)
 	pinned := scopeActor(core.ScopeTaskRead)
 	pinned.ProjectID = projA
+	member := roleActor(core.RoleMember)
 	for _, tc := range []struct {
-		name           string
-		actor          *core.Actor
-		owner, project string
-		want           bool
+		name   string
+		actor  *core.Actor
+		holder TokenHolder
+		want   bool
 	}{
-		{"own token without token:admin", agent, agent.ID, "", true},
-		{"another actor's token without token:admin", agent, "someone", "", false},
-		{"another actor's token with token:admin", scopeActor(core.ScopeTokenAdmin), "someone", "", true},
-		{"admin role on another actor's token", roleActor(core.RoleAdmin), "someone", "", true},
-		{"member role on another actor's token", roleActor(core.RoleMember), "someone", "", false},
-		{"pinned caller, sibling pinned to the same project", pinned, pinned.ID, projA, true},
-		{"pinned caller, unpinned sibling", pinned, pinned.ID, "", false},
-		{"pinned caller, sibling pinned elsewhere", pinned, pinned.ID, projB, false},
+		{"own token without token:admin", agent, TokenHolder{ActorID: agent.ID}, true},
+		{"another actor's token without token:admin", agent, TokenHolder{ActorID: "someone"}, false},
+		{"another actor's token with token:admin", scopeActor(core.ScopeTokenAdmin), TokenHolder{ActorID: "someone"}, true},
+		{"admin role on another actor's token", roleActor(core.RoleAdmin), TokenHolder{ActorID: "someone"}, true},
+		{"member role on another actor's token", member, TokenHolder{ActorID: "someone"}, false},
+		{"member on an agent they own", member, TokenHolder{ActorID: "bot", OwnerID: member.ID}, true},
+		{"member on an agent somebody else owns", member, TokenHolder{ActorID: "bot", OwnerID: "else"}, false},
+		{"pinned caller, sibling pinned to the same project", pinned, TokenHolder{ActorID: pinned.ID, ProjectID: projA}, true},
+		{"pinned caller, unpinned sibling", pinned, TokenHolder{ActorID: pinned.ID}, false},
+		{"pinned caller, sibling pinned elsewhere", pinned, TokenHolder{ActorID: pinned.ID, ProjectID: projB}, false},
 	} {
-		err := p.CanRotateToken(tc.actor, tc.owner, tc.project)
+		err := p.CanRotateToken(tc.actor, tc.holder)
 		if (err == nil) != tc.want {
 			t.Errorf("%s: CanRotateToken = %v, want allowed=%v", tc.name, err, tc.want)
 		}
@@ -573,8 +577,115 @@ func TestCanRotateToken(t *testing.T) {
 			t.Errorf("%s: refusal %v is not forbidden", tc.name, err)
 		}
 	}
-	if err := p.CanRotateToken(nil, "x", ""); !core.IsKind(err, core.KindUnauthenticated) {
+	if err := p.CanRotateToken(nil, TokenHolder{ActorID: "x"}); !core.IsKind(err, core.KindUnauthenticated) {
 		t.Errorf("nil actor: %v, want unauthenticated", err)
+	}
+}
+
+// TestCanManageToken: token:admin reaches every token; anybody else their own
+// and their agents', and only on a credential that speaks for the person.
+func TestCanManageToken(t *testing.T) {
+	p := New()
+	token := func(a *core.Actor, scopes ...core.Scope) *core.Actor {
+		out := *a
+		out.TokenID, out.Scopes, out.Role = "tok", scopes, ""
+		return &out
+	}
+	viewer := roleActor(core.RoleViewer)
+	member := roleActor(core.RoleMember)
+	// A person's token reaches the policy narrowed to their role, so a
+	// member's "*" token holds the member's scopes and not token:admin.
+	login := token(member, append(core.RoleMember.Scopes(), core.ScopeAccountRead)...)
+	script := token(member, core.RoleMember.Scopes()...)
+	pinnedLogin := token(member, core.ScopeTaskRead, core.ScopeAccountRead)
+	pinnedLogin.ProjectID = projA
+	adminScript := token(roleActor(core.RoleAdmin), core.ScopeAll)
+	pinnedAdmin := token(roleActor(core.RoleAdmin), core.ScopeAll)
+	pinnedAdmin.ProjectID = projA
+	self := func(a *core.Actor) TokenHolder { return TokenHolder{ActorID: a.ID} }
+	own := TokenHolder{ActorID: "bot", OwnerID: member.ID}
+	theirs := TokenHolder{ActorID: "bot", OwnerID: "else"}
+	unowned := TokenHolder{ActorID: "bot"}
+	person := TokenHolder{ActorID: "bob"}
+	for _, tc := range []struct {
+		name   string
+		actor  *core.Actor
+		holder TokenHolder
+		want   bool
+		scope  core.Scope
+	}{
+		{"viewer session, own", viewer, self(viewer), true, ""},
+		{"member session, own", member, self(member), true, ""},
+		{"member session, own agent", member, own, true, ""},
+		{"member session, somebody else's agent", member, theirs, false, core.ScopeTokenAdmin},
+		{"member session, unowned agent", member, unowned, false, core.ScopeTokenAdmin},
+		{"member session, another person", member, person, false, core.ScopeTokenAdmin},
+		{"login token, own", login, self(login), true, ""},
+		{"login token, own agent", login, own, true, ""},
+		{"script token, own", script, self(script), false, core.ScopeAccountRead},
+		{"script token, own agent", script, own, false, core.ScopeAccountRead},
+		{"pinned login token, own", pinnedLogin, self(pinnedLogin), false, core.ScopeTokenAdmin},
+		{"admin session, another person", roleActor(core.RoleAdmin), person, true, ""},
+		{"admin script token, another person", adminScript, person, true, ""},
+		{"pinned admin token, another person", pinnedAdmin, person, false, core.ScopeTokenAdmin},
+		{"token:admin delegate, unowned agent", scopeActor(core.ScopeTokenAdmin), unowned, true, ""},
+	} {
+		err := p.CanManageToken(tc.actor, tc.holder)
+		if (err == nil) != tc.want {
+			t.Errorf("%s: CanManageToken = %v, want allowed=%v", tc.name, err, tc.want)
+			continue
+		}
+		if err == nil {
+			continue
+		}
+		var e *core.Error
+		if !errors.As(err, &e) || e.Kind != core.KindForbidden || e.Details["scope"] != string(tc.scope) {
+			t.Errorf("%s: refusal %v, want forbidden naming %s", tc.name, err, tc.scope)
+		}
+	}
+	if err := p.CanManageToken(nil, unowned); !core.IsKind(err, core.KindUnauthenticated) {
+		t.Errorf("nil actor: %v, want unauthenticated", err)
+	}
+}
+
+// TestCanCreateAgent: a member or admin speaking for themselves may, a viewer
+// and a script token may not.
+func TestCanCreateAgent(t *testing.T) {
+	p := New()
+	member := roleActor(core.RoleMember)
+	script := *member
+	script.TokenID, script.Scopes, script.Role = "tok", core.RoleMember.Scopes(), ""
+	login := script
+	login.Scopes = append(core.RoleMember.Scopes(), core.ScopeAccountRead)
+	pinned := login
+	pinned.ProjectID = projA
+	for _, tc := range []struct {
+		name  string
+		actor *core.Actor
+		want  bool
+	}{
+		{"viewer", roleActor(core.RoleViewer), false},
+		{"member", member, true},
+		{"admin", roleActor(core.RoleAdmin), true},
+		{"member's login token", &login, true},
+		{"member's script token", &script, false},
+		{"pinned login token", &pinned, false},
+		{"token:admin delegate", scopeActor(core.ScopeTokenAdmin), true},
+	} {
+		err := p.CanCreateAgent(tc.actor)
+		if (err == nil) != tc.want {
+			t.Errorf("%s: CanCreateAgent = %v, want allowed=%v", tc.name, err, tc.want)
+		}
+		if err != nil && !core.IsKind(err, core.KindForbidden) {
+			t.Errorf("%s: refusal %v is not forbidden", tc.name, err)
+		}
+	}
+	var e *core.Error
+	if err := p.CanCreateAgent(roleActor(core.RoleViewer)); !errors.As(err, &e) || e.Details["scope"] != string(core.ScopeTaskWrite) {
+		t.Errorf("a viewer's refusal %v does not name task:write", err)
+	}
+	if ActionAgentCreate.ProjectConfinable() {
+		t.Error("creating an agent is confinable to a project")
 	}
 }
 

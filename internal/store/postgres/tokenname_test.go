@@ -11,13 +11,13 @@ import (
 )
 
 // nameInUse asks one tenant's transaction whether a token name is taken.
-func nameInUse(t *testing.T, s *Store, scope core.TenantScope, name string) bool {
+func nameInUse(t *testing.T, s *Store, scope core.TenantScope, actorID, name string) bool {
 	t.Helper()
 	ctx := context.Background()
 	var taken bool
 	if err := s.View(ctx, scope, func(tx store.Tx) error {
 		var err error
-		taken, err = tx.TokenNameInUse(ctx, name)
+		taken, err = tx.TokenNameInUse(ctx, actorID, name)
 		return err
 	}); err != nil {
 		t.Fatalf("TokenNameInUse: %v", err)
@@ -54,12 +54,12 @@ func TestTokenNameInUseOnPostgres(t *testing.T) {
 	// suite is where dropping the scope is observable. Here it says the two
 	// engines agree on the answer, not that the predicate carries the tenant.
 	putToken(t, s, theirs.scope, theirs.actor.ID, "01PGAAAAAAAAAAAAAAAAAAAAAA", "ci")
-	if nameInUse(t, s, mine.scope, "ci") {
+	if nameInUse(t, s, mine.scope, mine.actor.ID, "ci") {
 		t.Error("another tenant's token name reads as taken here")
 	}
 
 	putToken(t, s, mine.scope, mine.actor.ID, "01PGBBBBBBBBBBBBBBBBBBBBBB", "ci")
-	if !nameInUse(t, s, mine.scope, "ci") {
+	if !nameInUse(t, s, mine.scope, mine.actor.ID, "ci") {
 		t.Error("this tenant's own token name does not read as taken")
 	}
 
@@ -68,7 +68,7 @@ func TestTokenNameInUseOnPostgres(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("RevokeToken: %v", err)
 	}
-	if nameInUse(t, s, mine.scope, "ci") {
+	if nameInUse(t, s, mine.scope, mine.actor.ID, "ci") {
 		t.Error("a revoked token still holds its name")
 	}
 
@@ -83,4 +83,15 @@ func TestTokenNameInUseOnPostgres(t *testing.T) {
 	if err == nil {
 		t.Error("the database accepted a second live token named ci")
 	}
+
+	// Another actor of the same tenant may use the name: names are unique per
+	// actor, so a name somebody else holds is neither refused nor disclosed.
+	other := core.Actor{Kind: core.ActorAgent, Handle: "other-bot"}
+	if err := s.Update(ctx, mine.scope, func(tx store.Tx) error { return tx.CreateActor(ctx, &other) }); err != nil {
+		t.Fatal(err)
+	}
+	if nameInUse(t, s, mine.scope, other.ID, "ci") {
+		t.Error("another actor's token name reads as taken")
+	}
+	putToken(t, s, mine.scope, other.ID, "01PGEEEEEEEEEEEEEEEEEEEEEE", "ci")
 }

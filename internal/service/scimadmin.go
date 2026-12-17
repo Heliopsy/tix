@@ -125,7 +125,7 @@ func (l *Local) mintSCIMToken(ctx context.Context, m *mutation, agent *core.Acto
 		return "", err
 	}
 	withholdReplay(ctx)
-	if err := checkTokenName(ctx, m.tx, core.SCIMTokenName); err != nil {
+	if err := checkTokenName(ctx, m.tx, agent.ID, core.SCIMTokenName); err != nil {
 		return "", err
 	}
 	minted, err := auth.MintAPIToken(l.clock, m.actor.TenantID, core.CreateTokenInput{

@@ -65,7 +65,8 @@ tix tenant scim enable
 
 The first time, this creates an agent with the handle `scim` and mints a token named `scim` for it, printed
 once. Copy it into the provider straight away. Running `enable` again while that token is live mints nothing.
-If a person already holds the handle `scim`, enabling is refused (exit 4) until they are renamed.
+The handle `scim` is reserved, so nobody can take it now; if a person created before that holds it, enabling
+is refused (exit 4) until they are renamed.
 
 ```sh
 tix tenant scim show                 # on or off, endpoint, live tokens, counts, last change, mappings
@@ -124,6 +125,8 @@ A new user needs an email: the one in `emails`, or the `userName` when it is an 
   tenant never adds somebody else's account to their tenant without that person accepting, so invite them
   with `tix user invite` first, then let the provider retry.
 - Otherwise a new account is created with no password, a handle taken from the address, and the `viewer` role.
+  When that handle is taken, the first free number of the first twenty is appended (`ada2`), and after that a
+  random suffix, so a run of taken handles never refuses the person.
 
 An account's email is global across tenants, so a later update from the provider never changes it. The address
 the provider sends is kept with its SCIM record and read back in `emails`.

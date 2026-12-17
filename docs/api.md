@@ -148,6 +148,7 @@ the routes the server registers. The areas are the first segment of each operati
 | --- | --- |
 | account | `GET /account/log`, `GET /accounts`, `GET /accounts/{email}/log` |
 | actor | `GET /actors`, `GET /actors/{id}`, `GET /actors/{id}/avatar`, `PUT /actors/{id}/avatar`, `DELETE /actors/{id}/avatar` |
+| agent | `POST /actors`, `PUT /actors/{id}/owner` |
 | api | `GET /openapi.json` |
 | artifact | `GET /artifact-limits`, `GET /tasks/{ref}/artifacts`, `PUT /tasks/{ref}/artifacts` |
 | audit | `GET /audit` |
@@ -228,6 +229,12 @@ their current role, and are recorded on the `caldav` access channel.
 The `/api/v1/dav` routes in the table manage the caller's own app passwords and need `task:read` and a
 person caller; an agent is `403`. They work from a session and from a personal API token, without
 `token:admin`. `POST /api/v1/tokens` refuses the `caldav` scope.
+
+The token routes need no `token:admin` for the caller's own tokens and those of the agents it owns, from a
+session or a token carrying `account:read`; somebody else's token answers `403` when listed and `404` when
+revoked or rotated. `POST /api/v1/actors` creates an agent owned by the caller and needs `task:write`;
+`PUT /api/v1/actors/{id}/owner` hands one over and needs `token:admin`. See
+[agents.md](agents.md#your-own-tokens-and-agents).
 
 | Route | Does |
 | --- | --- |

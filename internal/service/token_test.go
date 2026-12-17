@@ -357,19 +357,34 @@ func TestListTokensIsTenantScoped(t *testing.T) {
 	}
 }
 
-func TestTokenAdminIsDeniedToNonAdmins(t *testing.T) {
-	l, _, _, admin := newLocal(t)
+// Without token:admin a member manages their own tokens and nobody else's,
+// and somebody else's token reads as missing.
+func TestAMemberManagesOnlyTheirOwnTokens(t *testing.T) {
+	l, _, scope, admin := newLocal(t)
 	member := &core.Actor{ID: admin.ID, TenantID: admin.TenantID, Kind: core.ActorUser, Role: core.RoleMember}
 	ctx := authContext(member)
+	agent := seedAgent(t, l, scope, "ci-bot")
 
-	if _, err := l.CreateToken(ctx, core.CreateTokenInput{Name: "agent", Scopes: []core.Scope{core.ScopeTaskRead}}); !core.IsKind(err, core.KindForbidden) {
-		t.Errorf("CreateToken as a member = %v, want forbidden", err)
+	if _, err := l.CreateToken(ctx, core.CreateTokenInput{Name: "agent", Scopes: []core.Scope{core.ScopeTaskRead}}); err != nil {
+		t.Errorf("CreateToken for themselves as a member = %v", err)
 	}
-	if _, err := l.ListTokens(ctx, ""); !core.IsKind(err, core.KindForbidden) {
-		t.Errorf("ListTokens as a member = %v, want forbidden", err)
+	if listed, err := l.ListTokens(ctx, ""); err != nil || len(listed) != 1 {
+		t.Errorf("ListTokens of their own as a member = %v, %v", listed, err)
 	}
-	if err := l.RevokeToken(ctx, "whatever"); !core.IsKind(err, core.KindForbidden) {
-		t.Errorf("RevokeToken as a member = %v, want forbidden", err)
+	if _, err := l.CreateToken(ctx, core.CreateTokenInput{Name: "bot", ActorID: agent.ID,
+		Scopes: []core.Scope{core.ScopeTaskRead}}); !core.IsKind(err, core.KindForbidden) {
+		t.Errorf("CreateToken for an agent the member does not own = %v, want forbidden", err)
+	}
+	if _, err := l.ListTokens(ctx, agent.ID); !core.IsKind(err, core.KindForbidden) {
+		t.Errorf("ListTokens of an agent the member does not own = %v, want forbidden", err)
+	}
+	theirs, err := l.CreateToken(authContext(admin), core.CreateTokenInput{Name: "bot", ActorID: agent.ID,
+		Scopes: []core.Scope{core.ScopeTaskRead}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.RevokeToken(ctx, theirs.ID); !core.IsKind(err, core.KindNotFound) {
+		t.Errorf("RevokeToken of the agent's token as a member = %v, want not found", err)
 	}
 }
 

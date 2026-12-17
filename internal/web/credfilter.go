@@ -39,12 +39,15 @@ func (f actorFilter) Handles() []string {
 func (f actorFilter) Active() bool { return f.Value != "" }
 
 // actorFilterOf reads the filter out of a screen request. A refused form
-// draws its screen from a POST, which names no actor, so it lists the
-// reader's own as the screen does by default.
+// draws its screen from a POST, which names the actor only when the form was
+// issuing for one, so it lists that actor's or, as the screen does by
+// default, the reader's own.
 func (h *handler) actorFilterOf(r *http.Request, action string) actorFilter {
 	out := actorFilter{Action: action, handles: h.actorHandles(r)}
 	if r.Method == http.MethodGet {
 		out.Value = strings.TrimSpace(r.URL.Query().Get(actorFilterParam))
+	} else {
+		out.Value = strings.TrimSpace(r.PostFormValue(actorFilterParam))
 	}
 	return out
 }

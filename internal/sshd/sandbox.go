@@ -22,7 +22,7 @@ import (
 const sandboxPrefix = "sandbox-"
 
 // visitorHandle names the single actor inside a sandbox.
-const visitorHandle = "visitor"
+const visitorHandle = core.VisitorActorHandle
 
 // visitorScopes is what a visitor may do inside their own tenant. It is
 // generous on purpose: alone in a sandbox there is nobody else's work to
@@ -165,6 +165,9 @@ func (p *provisioner) visitor(ctx context.Context, tenantID string) (*core.Actor
 		return err
 	}); err != nil {
 		return nil, err
+	}
+	if found != nil && !core.BuiltInActor(found) {
+		return nil, core.Conflict("the actor %q in this sandbox is not the visitor tix created", visitorHandle)
 	}
 	if found == nil {
 		created := &core.Actor{

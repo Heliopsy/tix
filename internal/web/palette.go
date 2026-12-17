@@ -235,6 +235,7 @@ var paletteScreens = []paletteScreen{
 	{RouteSettings + "#dates", "Dates and times", "Settings", false, false},
 	{RouteSettings + "#second-factor", "Second factor", "Settings", false, false},
 	{RouteSettings + "#sessions", "Sessions", "Settings", false, false},
+	{RouteSettings + "#tokens", "API tokens", "Settings", false, false},
 	{Href: RouteSettings + "#database", Label: "Database", Hint: "Settings", Admin: true},
 }
 

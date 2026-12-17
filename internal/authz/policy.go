@@ -166,24 +166,88 @@ func (p Policy) ownAccount(actor *core.Actor, missing string) error {
 	return nil
 }
 
-// CanRotateToken decides whether the actor may rotate a token held by owner
-// and pinned to project, which is empty for an unpinned token. The token's own
-// actor may, so an agent rotates its credential without token:admin; a pinned
-// caller only a token pinned to its own project, or it could mint itself an
-// unpinned one through a sibling. Anybody else needs token:admin. Which scopes
-// the new token may carry is the caller's ceiling, decided by the service.
-func (p Policy) CanRotateToken(actor *core.Actor, owner, project string) error {
+// TokenHolder is whose a token is, as the service found it, since the policy
+// holds no state and cannot look: the actor it acts as, that actor's owner
+// when it is an agent somebody owns, and the project it is pinned to.
+type TokenHolder struct {
+	ActorID   string
+	OwnerID   string
+	ProjectID string
+	// TokenID is the token in question, when there is one, so a rotation can
+	// tell a token rotating itself from one rotating a sibling.
+	TokenID string
+}
+
+// Speaks reports whether the token's holder is the actor itself or an agent
+// the actor owns, the tokens a person manages without token:admin.
+func (h TokenHolder) Speaks(actor *core.Actor) bool {
+	return actor != nil && (h.ActorID == actor.ID || (h.OwnerID != "" && h.OwnerID == actor.ID))
+}
+
+// CanManageToken decides whether the actor may mint, list, revoke or pair a
+// token held as h. token:admin reaches every token of the tenant. Without it
+// a person manages their own tokens and those of the agents they own, and
+// only while speaking for themselves: a session, or a token naming
+// account:read that is not pinned to a project. A token handed to a script
+// does not name it, so it cannot mint itself a wider or longer-lived sibling
+// or revoke its person's sign-in. Which scopes a token may carry is the
+// caller's ceiling, decided by the service.
+func (p Policy) CanManageToken(actor *core.Actor, h TokenHolder) error {
 	if actor == nil {
 		return core.Unauthenticated("no authenticated actor")
 	}
-	if owner != actor.ID {
-		return p.Can(actor, ActionTokenAdmin, Resource{ProjectID: project, OwnerID: owner})
+	res := Resource{ProjectID: h.ProjectID, OwnerID: h.ActorID}
+	admin := p.Can(actor, ActionTokenAdmin, res)
+	if admin == nil {
+		return nil
 	}
-	if actor.ScopedToProject() && project != actor.ProjectID {
-		return p.deny(ActionTokenAdmin, Resource{ProjectID: project, OwnerID: owner},
+	if !h.Speaks(actor) {
+		return admin
+	}
+	if actor.ScopedToProject() {
+		return admin
+	}
+	return p.ownAccount(actor, "managing your own tokens with a token needs the account:read scope")
+}
+
+// CanRotateToken decides whether the actor may rotate a token held as h. A
+// token may rotate itself, so an agent renews its credential without
+// token:admin, and a signed-in person their own tokens. Any other rotation,
+// a script's token rotating a sibling included, is decided by CanManageToken,
+// which asks for a credential that speaks for the person.
+func (p Policy) CanRotateToken(actor *core.Actor, h TokenHolder) error {
+	if actor == nil {
+		return core.Unauthenticated("no authenticated actor")
+	}
+	if h.ActorID != actor.ID || actor.TokenID != "" && h.TokenID != actor.TokenID {
+		return p.CanManageToken(actor, h)
+	}
+	if actor.ScopedToProject() && h.ProjectID != actor.ProjectID {
+		return p.deny(ActionTokenAdmin, Resource{ProjectID: h.ProjectID, OwnerID: h.ActorID},
 			"a token pinned to a project may rotate only a token pinned to the same project")
 	}
 	return nil
+}
+
+// CanCreateAgent decides whether the actor may add an agent. token:admin
+// may. Otherwise the actor needs task:write, which a member holds and a
+// viewer does not, and has to speak for itself, as CanManageToken asks: the
+// agent it creates is its own, and a token handed to a script must not breed
+// actors.
+func (p Policy) CanCreateAgent(actor *core.Actor) error {
+	if actor == nil {
+		return core.Unauthenticated("no authenticated actor")
+	}
+	if p.Can(actor, ActionTokenAdmin, Resource{}) == nil {
+		return nil
+	}
+	if err := p.Can(actor, ActionAgentCreate, Resource{}); err != nil {
+		return err
+	}
+	if actor.ScopedToProject() {
+		return p.deny(ActionAgentCreate, Resource{}, "token is pinned to a project and this action is not confined to one")
+	}
+	return p.ownAccount(actor, "creating an agent with a token needs the account:read scope")
 }
 
 // CanReviseComment decides whether the actor may rewrite, or with removing
@@ -382,6 +446,32 @@ func (p Policy) ProjectScopes(actor *core.Actor, st ProjectStanding) core.Projec
 	}
 	if len(out) == 0 {
 		return nil
+	}
+	return out
+}
+
+// NarrowProjects holds the actor's project scopes to a person it answers to,
+// such as the owner of the agent a token acts as. In a project both decide,
+// the actor keeps what both hold; in one only the person's grant or
+// restriction decides, the actor keeps what it holds of the person's role
+// there; elsewhere the actor's own answer stands.
+func (p Policy) NarrowProjects(actor *core.Actor, own, person core.ProjectScopes) core.ProjectScopes {
+	if len(person) == 0 {
+		return own
+	}
+	out := core.ProjectScopes{}
+	for id, held := range own {
+		out[id] = held
+	}
+	for id, theirs := range person {
+		mine, decided := own[id]
+		kept := []core.Scope{}
+		for _, s := range theirs {
+			if decided && slices.Contains(mine, s) || !decided && actor.HasScope(s) {
+				kept = append(kept, s)
+			}
+		}
+		out[id] = kept
 	}
 	return out
 }

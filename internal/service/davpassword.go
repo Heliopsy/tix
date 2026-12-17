@@ -166,7 +166,7 @@ func (l *Local) CreateDAVPassword(ctx context.Context, in core.CreateDAVPassword
 		if err := checkDAVPasswordName(ctx, m.tx, owner.ID, in.Name, m.now); err != nil {
 			return err
 		}
-		tokenName, err := davTokenName(ctx, m.tx, owner.Handle, in.Name, m.now)
+		tokenName, err := davTokenName(ctx, m.tx, owner.ID, owner.Handle, in.Name, m.now)
 		if err != nil {
 			return err
 		}
@@ -302,14 +302,13 @@ func checkDAVPasswordName(ctx context.Context, tx store.Tx, actorID, name string
 const maxDAVTokenSlug = 40
 
 // davTokenName is the name of the token behind an app password, dav-HANDLE-NAME,
-// unique among the tenant's live tokens. Token names are unique per tenant and
-// two people may both call theirs iPhone, so the person's name alone would
-// collide; a short suffix settles what is left.
-func davTokenName(ctx context.Context, tx store.Tx, handle, name string, now time.Time) (string, error) {
+// unique among the person's live tokens; a short suffix settles a collision
+// with one of their own.
+func davTokenName(ctx context.Context, tx store.Tx, actorID, handle, name string, now time.Time) (string, error) {
 	base := "dav-" + davSlug(handle) + "-" + davSlug(name)
 	candidate := base
 	for i := 0; ; i++ {
-		taken, err := tx.TokenNameInUse(ctx, candidate)
+		taken, err := tx.TokenNameInUse(ctx, actorID, candidate)
 		if err != nil {
 			return "", err
 		}

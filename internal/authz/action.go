@@ -84,9 +84,14 @@ const (
 	ActionEventSubscribe Action = "event.subscribe"
 	ActionAuditRead      Action = "audit.read"
 
-	ActionUserAdmin    Action = "user.admin"
-	ActionTOTPAdmin    Action = "totp.admin"
-	ActionTokenAdmin   Action = "token.admin"
+	ActionUserAdmin  Action = "user.admin"
+	ActionTOTPAdmin  Action = "totp.admin"
+	ActionTokenAdmin Action = "token.admin"
+	// ActionAgentCreate adds an agent the caller then owns. It needs the
+	// scope that writes tasks, so a member may and a viewer may not: an agent
+	// exists to do work. It reaches the tenant's directory, so it is not
+	// confinable.
+	ActionAgentCreate  Action = "agent.create"
 	ActionWebhookAdmin Action = "webhook.admin"
 	ActionTenantAdmin  Action = "tenant.admin"
 	ActionSyncAdmin    Action = "sync.admin"
@@ -164,6 +169,7 @@ var actionScopes = map[Action]core.Scope{
 	ActionUserAdmin:    core.ScopeUserAdmin,
 	ActionTOTPAdmin:    core.ScopeTOTPAdmin,
 	ActionTokenAdmin:   core.ScopeTokenAdmin,
+	ActionAgentCreate:  core.ScopeTaskWrite,
 	ActionWebhookAdmin: core.ScopeWebhookAdmin,
 	ActionTenantAdmin:  core.ScopeTenantAdmin,
 	ActionSyncAdmin:    core.ScopeSyncAdmin,
@@ -254,7 +260,8 @@ var allActions = []Action{
 	ActionWorkflowRead, ActionWorkflowWrite,
 	ActionFieldWrite, ActionCommentWrite, ActionArtifactWrite,
 	ActionEventSubscribe, ActionAuditRead,
-	ActionUserAdmin, ActionTOTPAdmin, ActionTokenAdmin, ActionWebhookAdmin, ActionTenantAdmin, ActionSyncAdmin,
+	ActionUserAdmin, ActionTOTPAdmin, ActionTokenAdmin, ActionAgentCreate, ActionWebhookAdmin, ActionTenantAdmin,
+	ActionSyncAdmin,
 	ActionSSOAdmin,
 	ActionGlobalAdmin, ActionAccountRead, ActionSCIMProvision, ActionDAVSync,
 	ActionExport, ActionImport, ActionRetentionWrite,

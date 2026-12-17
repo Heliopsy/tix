@@ -166,8 +166,8 @@ and reads are unaffected. `tix token rotate` keeps the setting.
 as `-p`/`--project` everywhere else (`--project infra` works); an unknown key
 or id is a clean `not_found`, exit `3`.
 
-Two live tokens of one tenant cannot share a name, since the name is what you
-pick by when you revoke:
+Two of your live tokens cannot share a name, since the name is what you pick
+by when you revoke (another person's token may use it):
 
 ```console
 $ tix token create ci-agent --scope task:read
@@ -204,6 +204,20 @@ expire, and the browser form proposes the same ninety days.
 tix token create ci-agent --expires 2027-01-01 --scope task:read
 tix token create ci-agent --expires never --scope task:read
 ```
+
+Your own tokens need no `token:admin`: any person, a viewer included, may
+create, list, rotate and revoke tokens acting as themselves, within their own
+scopes. A member may also create an agent and run its tokens:
+
+```sh
+tix actor create ci-bot
+tix token create ci --actor ci-bot --scope task:read --scope task:claim
+```
+
+The agent's tokens never do more than its owner may at the time they are
+used. Only `token:admin` hands an agent to somebody else
+(`tix actor transfer ci-bot --owner carol`), or back to the tenant's admins
+with `--none`.
 
 `token:admin` reaches the whole tenant's tokens, not only yours:
 `tix token ls --actor carol` lists hers, and `tix token rm ID` revokes any of

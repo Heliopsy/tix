@@ -1122,3 +1122,11 @@ func (f *fakeService) CreatePairing(context.Context, core.CreatePairingInput) (*
 func (f *fakeService) RedeemPairing(context.Context, core.RedeemPairingInput) (*core.PairingResult, error) {
 	return nil, nil
 }
+
+func (f *fakeService) CreateAgent(context.Context, core.CreateAgentInput) (*core.Actor, error) {
+	return nil, core.Invalid("not supported by the fake")
+}
+
+func (f *fakeService) SetAgentOwner(context.Context, string, core.SetAgentOwnerInput) (*core.Actor, error) {
+	return nil, core.Invalid("not supported by the fake")
+}

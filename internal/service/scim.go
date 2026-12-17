@@ -4,7 +4,6 @@ package service
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -371,20 +370,7 @@ func freeHandle(ctx context.Context, tx store.Tx, base string) (string, error) {
 	if base == "" {
 		base = "user"
 	}
-	for n := 1; n < 1000; n++ {
-		handle := base
-		if n > 1 {
-			handle = fmt.Sprintf("%s%d", base, n)
-		}
-		_, err := tx.GetActorByHandle(ctx, handle)
-		if core.IsKind(err, core.KindNotFound) {
-			return handle, nil
-		}
-		if err != nil {
-			return "", err
-		}
-	}
-	return "", core.Conflict("no free handle starts with %q", base)
+	return pickHandle(ctx, tx, base, "")
 }
 
 // scimDisplayName is the name a user gets: the one sent, else the name parts.

@@ -45,7 +45,7 @@ const syncSourceSubject = "sync_source"
 const syncEntityTask = "task"
 
 // systemHandle is the handle of the actor imports are attributed to.
-const systemHandle = "system"
+const systemHandle = core.SystemActorHandle
 
 // maxSyncPages bounds one run, so a source that keeps offering a next page
 // cannot spin forever.

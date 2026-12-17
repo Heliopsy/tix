@@ -86,11 +86,8 @@ func pairingPayload(p *store.Pairing) map[string]any {
 // tokenPairing checks a token pairing exactly as CreateToken checks the token
 // it stands for, and answers the row to store and the caller.
 func (l *Local) tokenPairing(ctx context.Context, in core.CreatePairingInput) (*store.Pairing, *core.Actor, error) {
-	actor, err := l.authorize(ctx, authz.ActionTokenAdmin, authz.Resource{ProjectID: in.ProjectID})
+	actor, err := l.tokenCaller(ctx, authz.TokenHolder{ProjectID: in.ProjectID})
 	if err != nil {
-		return nil, nil, err
-	}
-	if err := l.requireFactor(ctx, actor); err != nil {
 		return nil, nil, err
 	}
 	tok := in.Token(l.clock.Now().UTC().Format(pairingTokenName))
@@ -109,17 +106,23 @@ func (l *Local) tokenPairing(ctx context.Context, in core.CreatePairingInput) (*
 		if err != nil {
 			return err
 		}
+		if err := l.mayManageTokensOf(ctx, actor, target, tok.ProjectID); err != nil {
+			return err
+		}
 		if err := checkMintTarget(ctx, tx, actor, target, tok.Scopes); err != nil {
 			return err
 		}
 		if strings.TrimSpace(tok.ProjectID) != "" {
-			project, err := lookupProject(ctx, tx, tok.ProjectID)
+			project, err := pinnableProject(ctx, tx, tok.ProjectID)
 			if err != nil {
 				return err
 			}
 			row.ProjectID = project.ID
 		}
-		if err := checkTokenName(ctx, tx, tok.Name); err != nil {
+		if err := checkTokenName(ctx, tx, target.ID, tok.Name); err != nil {
+			return err
+		}
+		if row.TokenExpiresAt, err = l.selfServiceExpiry(ctx, tx, actor, row.TokenExpiresAt); err != nil {
 			return err
 		}
 		row.ActorID, row.ActorHandle = target.ID, target.Handle
@@ -273,7 +276,7 @@ func (l *Local) redeemToken(ctx context.Context, scope core.TenantScope, hash st
 		if err != nil {
 			return err
 		}
-		if err := checkTokenName(ctx, m.tx, p.TokenName); err != nil {
+		if err := checkTokenName(ctx, m.tx, p.ActorID, p.TokenName); err != nil {
 			return err
 		}
 		minted, err := auth.MintAPIToken(l.clock, scope.TenantID, core.CreateTokenInput{

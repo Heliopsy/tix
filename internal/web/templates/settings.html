@@ -39,6 +39,7 @@
   <a href="#notifications">{{t "Notifications"}}</a>
   <a href="#second-factor">{{t "Second factor"}}</a>
   <a href="#sessions">{{t "Sessions"}}</a>
+  <a href="#tokens">{{t "API tokens"}}</a>
   <a href="#mobile">{{t "Mobile app"}}</a>
   <a href="#calendar">{{t "Calendar feed"}}</a>
   <a href="#dav">{{t "Tasks in other apps"}}</a>
@@ -655,6 +656,22 @@
 </form>
 {{template "dlg-end"}}
 {{end}}
+
+{{/* Everybody issues their own tokens, and those of the agents they own,
+     on the Tokens screen; this is the way there for a reader who does not
+     see the Manage navigation. */}}
+<section class="setgroup" id="tokens">
+  <div class="sechead"><h2>{{t "API tokens"}}</h2>{{template "setscope" "account"}}</div>
+  <div class="setlist">
+    <div class="setrow">
+      <div class="setrow-text">
+        <div class="setname-line"><span class="setname">{{t "Your API tokens"}}</span>{{template "field-info" "A token lets a script, the command line or an agent act as you, with the scopes you choose and never more than you may do yourself. Your agents' tokens are listed beside yours."}}</div>
+        <span class="sethelp">{{t "Issue, rotate and revoke your tokens and your agents' tokens."}}</span>
+      </div>
+      <div class="setrow-ctl"><a class="btn secondary" href="/admin/tokens">{{t "Manage tokens"}}</a></div>
+    </div>
+  </div>
+</section>
 
 {{/* Pairing the tix app signs this person in on a phone by a code it scans.
      The button only creates the code; the answer to it is the one screen

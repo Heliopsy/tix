@@ -42,3 +42,68 @@ func actorLsCmd(g *globals) *cobra.Command {
 	cmd.Flags().StringVar(&cursor, "cursor", "", "continue from a previous page")
 	return cmd
 }
+
+func actorCreateCmd(g *globals) *cobra.Command {
+	var name string
+	cmd := &cobra.Command{
+		Use:   "create HANDLE",
+		Short: "Create an agent you own",
+		Long: "Create an agent: a service account with no sign-in, for a script or an AI agent. You own it, so you " +
+			"issue, rotate and revoke its tokens with tix token --actor HANDLE and pair the mobile app as it with " +
+			"tix pair --actor HANDLE, never above your own scopes. Its tokens stop when you are disabled or leave, " +
+			"and never do more than you may now. A member or an admin may create one; a viewer may not.\n\n" +
+			"Exit codes: 2 invalid handle, 4 handle already in use, 5 permission denied.",
+		Example: "  tix actor create ci-bot --display-name \"CI bot\"\n" +
+			"  tix token create runner --actor ci-bot --scope task:read --scope task:claim",
+		Args: exactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			in := core.CreateAgentInput{Handle: args[0], DisplayName: name}
+			if err := in.Validate(); err != nil {
+				return err
+			}
+			conn, ctx, err := g.dial(cmd)
+			if err != nil {
+				return err
+			}
+			agent, err := conn.Service.CreateAgent(ctx, in)
+			if err != nil {
+				return err
+			}
+			return g.render(cmd, agent)
+		},
+	}
+	cmd.Flags().StringVar(&name, "display-name", "", "the name shown for the agent")
+	return cmd
+}
+
+func actorTransferCmd(g *globals) *cobra.Command {
+	var owner string
+	var none bool
+	cmd := &cobra.Command{
+		Use:   "transfer HANDLE",
+		Short: "Hand an agent to another person, or to the admins",
+		Long: "Give an agent to another person of the tenant with --owner, or leave it to the tenant's admins with " +
+			"--none. Its tokens answer to the new owner from their next request. Needs token:admin.\n\n" +
+			"Exit codes: 2 neither or both of --owner and --none, or an owner who cannot own an agent, " +
+			"3 unknown agent or person, 5 permission denied.",
+		Example: "  tix actor transfer ci-bot --owner ada\n  tix actor transfer ci-bot --none",
+		Args:    exactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if none == (owner != "") {
+				return core.Invalid("pass exactly one of --owner PERSON and --none")
+			}
+			conn, ctx, err := g.dial(cmd)
+			if err != nil {
+				return err
+			}
+			agent, err := conn.Service.SetAgentOwner(ctx, args[0], core.SetAgentOwnerInput{Owner: owner})
+			if err != nil {
+				return err
+			}
+			return g.render(cmd, agent)
+		},
+	}
+	cmd.Flags().StringVar(&owner, "owner", "", "the person who will own the agent, by handle or identifier")
+	cmd.Flags().BoolVar(&none, "none", false, "leave the agent to the tenant's admins")
+	return cmd
+}

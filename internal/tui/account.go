@@ -660,13 +660,33 @@ const (
 )
 
 // mayAdd is mayPerform for the add form, which also leaves out pairing the
-// app for a session running on an API token: the service refuses a token
-// signing its person in elsewhere.
+// app for a session running on an API token, since the service refuses a
+// token signing its person in elsewhere, and issuing a token on a token that
+// does not speak for its person: one that is pinned to a project or does not
+// name account:read, unless it holds token:admin.
 func (m Model) mayAdd(method string) bool {
 	if method == "CreatePairing" && (m.actor == nil || m.actor.TokenID != "") {
 		return false
 	}
+	if method == "CreateToken" && !mayIssueTokens(m.actor) {
+		return false
+	}
 	return m.mayPerform(method)
+}
+
+// mayIssueTokens reports whether the reader's credential may issue tokens:
+// a session, a token that speaks for its person, or one holding token:admin.
+// The service decides; this only decides what the form offers.
+func mayIssueTokens(a *core.Actor) bool {
+	switch {
+	case a == nil:
+		return false
+	case a.TokenID == "":
+		return true
+	case a.ScopedToProject():
+		return false
+	}
+	return a.HasScope(core.ScopeAccountRead) || a.HasScope(core.ScopeTokenAdmin)
 }
 
 // AccountAddForm asks what the add key meant, offering only what this reader

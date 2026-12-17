@@ -358,6 +358,12 @@ func (f *fixture) actorFor(name string) *core.Actor {
 		// clear anybody's second factor, which is the pair the enrolment
 		// control on that screen is drawn from.
 		return copyActor(f.actorA, []core.Scope{core.ScopeUserAdmin}, core.Role(""))
+	case "script":
+		// alice's member scopes on a token without account:read, as a
+		// script holds: it acts as her and may not issue her tokens.
+		out := copyActor(f.actorA, core.RoleMember.Scopes(), core.RoleMember)
+		out.TokenID, out.TokenName = "token-script", "alice-script"
+		return out
 	case "tokenkeeper":
 		// token:admin, and task:read so it can mint a token of its own
 		// (a creator cannot grant a scope it does not hold). Short of the

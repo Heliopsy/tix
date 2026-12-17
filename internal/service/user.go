@@ -204,10 +204,7 @@ func (l *Local) CreateUser(ctx context.Context, in core.CreateUserInput) (*core.
 
 	var out *core.User
 	err = l.write(ctx, actor, func(m *mutation) error {
-		switch _, err := m.tx.GetActorByHandle(ctx, handle); {
-		case err == nil:
-			return core.Conflict("handle %q is already in use", handle)
-		case !core.IsKind(err, core.KindNotFound):
+		if err := handleFree(ctx, m.tx, handle); err != nil {
 			return err
 		}
 

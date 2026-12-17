@@ -21,12 +21,12 @@ import (
 func newActorCmd(g *globals) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "actor",
-		Short:   "Resolve actor identifiers",
+		Short:   "Resolve actor identifiers and create agents",
 		GroupID: "admin",
 		Args:    noArgs,
 		RunE:    helpRunner,
 	}
-	cmd.AddCommand(actorLsCmd(g), actorShowCmd(g), actorAvatarCmd(g))
+	cmd.AddCommand(actorLsCmd(g), actorShowCmd(g), actorAvatarCmd(g), actorCreateCmd(g), actorTransferCmd(g))
 	return cmd
 }
 
@@ -285,6 +285,8 @@ func tokenCreateCmd(g *globals) *cobra.Command {
 		Use:   "create NAME",
 		Short: "Mint an API token",
 		Long: "Mint a token whose secret is shown exactly once.\n\n" +
+			"Anybody signed in mints their own tokens, and with --actor those of an agent they own " +
+			"(tix actor create), never with a scope they do not hold. Any other actor needs token:admin.\n\n" +
 			"The token expires after " + DefaultTokenExpiry + " unless --expires says otherwise, " +
 			"matching the browser form. Pass --expires never for a token that does not expire; " +
 			"nothing else produces one.\n\n" +
@@ -346,7 +348,8 @@ func tokenLsCmd(g *globals) *cobra.Command {
 		Use:     "ls",
 		Aliases: []string{"list"},
 		Short:   "List API tokens",
-		Long:    "List tokens, optionally for one actor.\n\nExit codes: 5 permission denied.",
+		Long: "List your tokens, or with --actor an agent's you own. Another actor's tokens need token:admin.\n\n" +
+			"Exit codes: 3 unknown actor, 5 permission denied.",
 		Example: "  tix token ls",
 		Args:    noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -371,7 +374,9 @@ func tokenRmCmd(g *globals) *cobra.Command {
 		Use:     "rm ID",
 		Aliases: []string{"revoke", "delete"},
 		Short:   "Revoke an API token",
-		Long:    "Revoke a token so it can no longer authenticate.\n\nExit codes: 3 unknown token.",
+		Long: "Revoke a token so it can no longer authenticate: your own, an agent's you own, or with token:admin " +
+			"anybody's. Without token:admin a token that is not yours or your agent's is reported unknown.\n\n" +
+			"Exit codes: 3 unknown token, 5 permission denied.",
 		Example: "  tix token rm 01J000000000000000000A",
 		Args:    exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -403,7 +408,8 @@ func tokenRotateCmd(g *globals) *cobra.Command {
 			"the old one. The new secret is shown exactly once.\n\n" +
 			"--grace keeps the old token working for up to 24h beside the new one, so whatever holds it can " +
 			"swap without a failed request; the default stops it at once. A token may rotate itself, so an " +
-			"agent can replace its own credential; another actor's token needs token:admin.\n\n" +
+			"agent can replace its own credential, and a person may rotate their agents' tokens; any other " +
+			"actor's token needs token:admin, and without it is reported unknown.\n\n" +
 			"Exit codes: 2 invalid grace, 3 unknown token, 4 token already rotated or no longer working, " +
 			"5 permission denied.",
 		Example: "  tix token rotate ci-agent --grace 10m\n  tix token rotate 01J000000000000000000A -o json",

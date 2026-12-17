@@ -173,11 +173,35 @@ func mayBeNarrowed(actor *core.Actor) bool {
 		actor.TenantID != ""
 }
 
-// projectScopesIn reads the actor's project scopes through tx.
+// projectScopesIn reads the actor's project scopes through tx. A token is
+// also held to the project access of each person it answers to, its issuer
+// and its agent's owner, so an agent cannot reach a project, or do more in
+// one, than the person behind it.
 func projectScopesIn(ctx context.Context, tx store.Tx, actor *core.Actor) (core.ProjectScopes, error) {
 	if !mayBeNarrowed(actor) {
 		return nil, nil
 	}
+	out, err := ownProjectScopes(ctx, tx, actor)
+	if err != nil || actor.TokenID == "" {
+		return out, err
+	}
+	people, err := tokenPeople(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range people {
+		theirs, err := personProjectScopes(ctx, tx, id)
+		if err != nil {
+			return nil, err
+		}
+		out = authz.New().NarrowProjects(actor, out, theirs)
+	}
+	return out, nil
+}
+
+// ownProjectScopes is what the actor's own grants and the tenant's
+// restrictions let it do in each project.
+func ownProjectScopes(ctx context.Context, tx store.Tx, actor *core.Actor) (core.ProjectScopes, error) {
 	found, err := tx.ProjectStanding(ctx, actor.ID)
 	if err != nil {
 		return nil, err
@@ -192,6 +216,41 @@ func projectScopesIn(ctx context.Context, tx store.Tx, actor *core.Actor) (core.
 		}
 	}
 	return authz.New().ProjectScopes(actor, standing), nil
+}
+
+// tokenPeople are the people the token the actor authenticated with answers
+// to besides its own actor.
+func tokenPeople(ctx context.Context, tx store.Tx, actor *core.Actor) ([]string, error) {
+	tok, err := tx.GetToken(ctx, actor.TokenID)
+	if core.IsKind(err, core.KindNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	holder, err := tx.GetActor(ctx, tok.ActorID)
+	if err != nil {
+		return nil, err
+	}
+	return tokenAnswersTo(holder, tok), nil
+}
+
+// personProjectScopes is what a person's session would hold in each project
+// a grant or a restriction decides. A tenant admin, and anybody who is no
+// longer a member, narrows nothing here: TokenStanding has already stopped
+// the token of a person who left.
+func personProjectScopes(ctx context.Context, tx store.Tx, personID string) (core.ProjectScopes, error) {
+	role, err := memberRole(ctx, tx, personID)
+	if err != nil || role == "" || role == core.RoleAdmin {
+		return nil, err
+	}
+	found, err := tx.ProjectStanding(ctx, personID)
+	if err != nil {
+		return nil, err
+	}
+	session := &core.Actor{ID: personID, Role: role}
+	return authz.New().ProjectScopes(session, authz.ProjectStanding{
+		Restricted: found.Restricted, Direct: found.Direct, Groups: found.Groups}), nil
 }
 
 // tokenStanding fills in what a token's owner adds to the standing: a tenant

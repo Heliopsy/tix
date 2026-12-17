@@ -29,7 +29,7 @@ func newPairCmd(g *globals) *cobra.Command {
 			"phone where the tenant requires one or you have one. A context's API token cannot sign its " +
 			"person in elsewhere, so run it over ssh (ssh KEY@HOST pair) or use the browser's settings. " +
 			"With --scope it gives the app a token " +
-			"instead, for you or for the actor --actor names, such as a service account, and needs what " +
+			"instead, for you or for the actor --actor names, such as an agent you own, and needs what " +
 			"tix token create needs. The code works once, for ten minutes, and holds no token or password.\n\n" +
 			"The link carries the address the command reached the server at, or server.public_url. " +
 			"--public-url names the address the phone reaches instead.\n\n" +

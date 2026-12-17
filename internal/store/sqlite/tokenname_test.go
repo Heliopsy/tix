@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/heliopsy/tix/internal/core"
 	"github.com/heliopsy/tix/internal/store"
 )
 
@@ -99,7 +100,7 @@ func TestTokenNameInUseIsScopedToTheTenant(t *testing.T) {
 	var taken bool
 	if err := s.View(ctx, mine.scope, func(tx store.Tx) error {
 		var err error
-		taken, err = tx.TokenNameInUse(ctx, "ci")
+		taken, err = tx.TokenNameInUse(ctx, mine.actor.ID, "ci")
 		return err
 	}); err != nil {
 		t.Fatalf("TokenNameInUse: %v", err)
@@ -111,7 +112,7 @@ func TestTokenNameInUseIsScopedToTheTenant(t *testing.T) {
 	insertToken(t, s, mine, "01EEEEEEEEEEEEEEEEEEEEEEEE", "ci")
 	if err := s.View(ctx, mine.scope, func(tx store.Tx) error {
 		var err error
-		taken, err = tx.TokenNameInUse(ctx, "ci")
+		taken, err = tx.TokenNameInUse(ctx, mine.actor.ID, "ci")
 		return err
 	}); err != nil {
 		t.Fatalf("TokenNameInUse: %v", err)
@@ -139,7 +140,7 @@ func TestRevokedTokenNamesDoNotBlockTheIndex(t *testing.T) {
 	var taken bool
 	if err := s.View(ctx, f.scope, func(tx store.Tx) error {
 		var err error
-		taken, err = tx.TokenNameInUse(ctx, "ci")
+		taken, err = tx.TokenNameInUse(ctx, f.actor.ID, "ci")
 		return err
 	}); err != nil {
 		t.Fatalf("TokenNameInUse: %v", err)
@@ -153,5 +154,44 @@ func TestRevokedTokenNamesDoNotBlockTheIndex(t *testing.T) {
 		f.tenant.ID, f.actor.ID,
 	); err == nil {
 		t.Error("the database accepted a third live token named ci")
+	}
+}
+
+// TestTokenNamesAreUniquePerActor pins the index the per-actor migration
+// builds: another actor may hold a live name, the same actor may not hold two.
+func TestTokenNamesAreUniquePerActor(t *testing.T) {
+	ctx := context.Background()
+	s, clk := newStore(t)
+	f := seed(t, s, clk, "acme")
+	insertToken(t, s, f, "01JJJJJJJJJJJJJJJJJJJJJJJJ", "ci")
+	other := core.Actor{Kind: core.ActorAgent, Handle: "other-bot"}
+	if err := s.Update(ctx, f.scope, func(tx store.Tx) error { return tx.CreateActor(ctx, &other) }); err != nil {
+		t.Fatal(err)
+	}
+	var taken bool
+	if err := s.View(ctx, f.scope, func(tx store.Tx) error {
+		var err error
+		taken, err = tx.TokenNameInUse(ctx, other.ID, "ci")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if taken {
+		t.Error("another actor's token name reads as taken")
+	}
+	if _, err := s.writer.ExecContext(ctx,
+		`INSERT INTO api_tokens (id, tenant_id, actor_id, name, token_hash, scopes, created_at)
+		 VALUES ('01KKKKKKKKKKKKKKKKKKKKKKKK', ?, ?, 'ci', 'hash-k', '[]', '2026-01-01T00:00:00Z')`,
+		f.tenant.ID, other.ID,
+	); err != nil {
+		t.Errorf("the database refused another actor's live token named ci: %v", err)
+	}
+	var named []core.APIToken
+	if err := s.View(ctx, f.scope, func(tx store.Tx) error {
+		var err error
+		named, err = tx.ListLiveTokensByName(ctx, "ci")
+		return err
+	}); err != nil || len(named) != 2 {
+		t.Errorf("ListLiveTokensByName = %d tokens, %v; want both", len(named), err)
 	}
 }

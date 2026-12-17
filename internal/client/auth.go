@@ -161,6 +161,16 @@ func (c *Client) RevokeToken(ctx context.Context, id string) error {
 	return callVoid(ctx, c, http.MethodDelete, routePath(wire.RouteToken, "id", id), nil, nil)
 }
 
+// CreateAgent adds an agent owned by the caller.
+func (c *Client) CreateAgent(ctx context.Context, in core.CreateAgentInput) (*core.Actor, error) {
+	return call[core.Actor](ctx, c, http.MethodPost, wire.RouteActors, nil, in)
+}
+
+// SetAgentOwner gives an agent to another person, or to nobody.
+func (c *Client) SetAgentOwner(ctx context.Context, ref string, in core.SetAgentOwnerInput) (*core.Actor, error) {
+	return call[core.Actor](ctx, c, http.MethodPut, routePath(wire.RouteActorOwner, "id", ref), nil, in)
+}
+
 // CreatePairing issues a one-time code for the mobile app.
 func (c *Client) CreatePairing(ctx context.Context, in core.CreatePairingInput) (*core.IssuedPairing, error) {
 	return call[core.IssuedPairing](ctx, c, http.MethodPost, wire.RoutePairings, nil, in)

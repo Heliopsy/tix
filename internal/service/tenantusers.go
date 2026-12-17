@@ -170,11 +170,7 @@ func createMemberActor(ctx context.Context, m *mutation, account *core.User, ema
 	if handle == "" {
 		return nil, core.Invalid("a user needs a handle").WithDetail(core.DetailField, "handle")
 	}
-	switch _, err := m.tx.GetActorByHandle(ctx, handle); {
-	case err == nil:
-		return nil, core.Conflict("handle %q is already in use in this tenant; pass another handle", handle).
-			WithDetail(core.DetailField, "handle")
-	case !core.IsKind(err, core.KindNotFound):
+	if err := handleFree(ctx, m.tx, handle); err != nil {
 		return nil, err
 	}
 	actor := &core.Actor{UserID: account.ID, Kind: core.ActorUser, Handle: handle, DisplayName: account.DisplayName}

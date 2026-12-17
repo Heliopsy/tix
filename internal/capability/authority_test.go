@@ -28,10 +28,15 @@ var scopeVariesByInput = map[string]string{
 		"project:write; the registry cannot name one scope for both",
 	"BulkTasks": "checks the scope of the action it is asked to apply, so a bulk move needs " +
 		"task:transition and a bulk delete task:delete; no one scope describes the operation",
-	"RotateToken": "lets a token's own actor rotate it on the scopes it holds and needs token:admin only " +
-		"for another actor's, so which scope it asks for depends on whose token it is handed",
+	"RotateToken": "lets a token's own actor, or its agent's owner, rotate it on the scopes it holds and needs " +
+		"token:admin only for any other actor's, so which scope it asks for depends on whose token it is handed",
+	"CreateToken": "mints the caller's own token, or one for an agent the caller owns, on the scopes it holds, " +
+		"and needs token:admin only for any other actor, so which scope it asks for depends on whose token it is",
+	"RevokeToken": "revokes the caller's own token, or one of an agent the caller owns, without token:admin, " +
+		"which it needs only for any other actor's",
 	"CreatePairing": "pairs the caller's own sign-in on no scope at all and needs token:admin only for a " +
-		"token pairing, so which scope it asks for depends on whether the input names scopes",
+		"token pairing of an actor that is neither the caller nor its agent, so which scope it asks for depends on " +
+		"its input",
 }
 
 // validArgs supplies the least input that gets past a method's own validation,
