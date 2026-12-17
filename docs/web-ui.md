@@ -1870,6 +1870,11 @@ ordinary one: it is listed, rotated and revoked with the rest, and the audit tra
 browser reached, or `server.public_url` on a shared host. [api.md](api.md#pairing-the-mobile-app) describes
 the link and the redemption for the app.
 
+Each code, like each token, belongs to the tenant it was made in, so a person in several tenants pairs the app
+once per tenant: sign in to each, or switch to it, and make its code there. The app keeps one server and lists a
+connection per tenant under it. A domain bound to one tenant serves that tenant alone, so a token or code from
+another tenant is refused there; pair through the shared address or that tenant's own one.
+
 ### Rotating a token
 
 On the API tokens screen every live token has a Rotate button beside Revoke, on the whole-tenant listing, on
