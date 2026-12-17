@@ -88,7 +88,10 @@ func (u *syncUsers) add(ctx context.Context, tx store.Tx, a core.Actor) error {
 			return err
 		}
 	}
-	if account == nil && strings.HasPrefix(handle, placeholderPrefix) {
+	if a.Kind == core.ActorAgent && a.OwnerID != "" {
+		return nil
+	}
+	if a.Kind == core.ActorUser && account == nil && strings.HasPrefix(handle, placeholderPrefix) {
 		u.placeholders[handle] = a.ID
 		return nil
 	}

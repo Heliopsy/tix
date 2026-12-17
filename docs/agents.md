@@ -574,7 +574,8 @@ per actor, so a name somebody else uses is free for you. The audit trail records
 `agent.create` and `agent.owner` for the agents.
 
 A person without `token:admin` owns at most 20 agents. The handles `local`, `visitor`, `system` and `scim`
-belong to tix's own actors and are refused to every person and agent.
+belong to tix's own actors and are refused to every person and agent, and so is any handle starting `ext-`,
+which names the placeholders an import creates. A person signing in with such a name gets `ext_` instead.
 
 ### Revoking somebody else's token
 

@@ -295,7 +295,8 @@ users:
 - `unknown: unassigned`, the default, leaves the task unassigned and keeps the source value in the `<prefix>assignee`
   custom field. `unknown: placeholder` creates a person with handle `ext-<name>`, no account, no role and no
   scopes, and assigns the task to it, reusing the same placeholder for every task and every later run. The
-  `ext-` handle stays taken.
+  `ext-` handle stays taken, and nothing but an import may create a handle starting `ext-`. An agent a person
+  owns is never matched by handle, name or as a placeholder: it acts for its owner, not as a directory entry.
 
 Everyone nothing matched is listed in the result's `unmatched_users`, and named in one warning, on a dry run as
 well as a real one. Dry-run first, then add the stragglers to `map` or invite them. Once a person matches, the

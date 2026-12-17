@@ -334,8 +334,13 @@ func freeHandleNear(ctx context.Context, tx store.Tx, preferred, email string) (
 const handleTries = 20
 
 // pickHandle returns base, else base with the first free number after it,
-// else base with a random suffix. Reserved handles count as taken.
+// else base with a random suffix. Reserved handles count as taken, and a base
+// in the placeholder prefix is moved out of it, so a person whose name starts
+// ext- still gets a handle near it.
 func pickHandle(ctx context.Context, tx store.Tx, base, sep string) (string, error) {
+	if rest, ok := strings.CutPrefix(base, placeholderPrefix); ok {
+		base = strings.TrimSuffix(placeholderPrefix, "-") + "_" + rest
+	}
 	for n := 1; n <= handleTries; n++ {
 		handle := base
 		if n > 1 {
