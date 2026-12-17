@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.76.0](https://github.com/Heliopsy/tix/compare/v0.75.0...v0.76.0) (2026-12-17)
+
+
+### Features
+
+* let people issue their own tokens and own agents ([#446](https://github.com/Heliopsy/tix/issues/446)) ([c4278dd](https://github.com/Heliopsy/tix/commit/c4278dd3c9fcb4d1a180ad0828186c4b24b91503))
+
 ## [0.75.0](https://github.com/Heliopsy/tix/compare/v0.74.0...v0.75.0) (2026-12-17)
 
 
