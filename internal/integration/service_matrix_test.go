@@ -2371,6 +2371,35 @@ var serviceScenarios = []svcScenario{
 		},
 	},
 	{
+		name:   "an agent is created, given a token and handed over",
+		covers: []string{"CreateAgent", "SetAgentOwner", "CreateToken"},
+		run: func(t *testing.T, tg target, h *matrixHarness) (sig, error) {
+			agent, err := tg.svc.CreateAgent(tg.ctx, core.CreateAgentInput{Handle: "matrix-bot", DisplayName: "Matrix bot"})
+			if err != nil {
+				return nil, err
+			}
+			_, taken := tg.svc.CreateAgent(tg.ctx, core.CreateAgentInput{Handle: "matrix-bot"})
+			_, badHandle := tg.svc.CreateAgent(tg.ctx, core.CreateAgentInput{Handle: "Matrix Bot"})
+			issued, err := tg.svc.CreateToken(tg.ctx, core.CreateTokenInput{
+				Name: "matrix-bot-run", ActorID: agent.Handle, Scopes: []core.Scope{core.ScopeTaskRead},
+			})
+			mustf(t, tg, err, "minting the agent's token")
+			given, err := tg.svc.SetAgentOwner(tg.ctx, agent.Handle, core.SetAgentOwnerInput{Owner: h.adminActor.ID})
+			mustf(t, tg, err, "handing the agent to the admin")
+			released, err := tg.svc.SetAgentOwner(tg.ctx, agent.ID, core.SetAgentOwnerInput{})
+			mustf(t, tg, err, "leaving the agent to the admins")
+			_, notAgent := tg.svc.SetAgentOwner(tg.ctx, h.adminActor.ID, core.SetAgentOwnerInput{})
+			_, unknown := tg.svc.SetAgentOwner(tg.ctx, "no-such-agent", core.SetAgentOwnerInput{})
+			return sig{
+				"kind": agent.Kind, "handle": agent.Handle, "display_name": agent.DisplayName,
+				"token_actor_is_agent": issued.ActorID == agent.ID,
+				"given_to_admin":       given.OwnerID == h.adminActor.ID, "released": released.OwnerID == "",
+				"taken": core.KindOf(taken), "bad_handle": core.KindOf(badHandle),
+				"not_agent": core.KindOf(notAgent), "unknown": core.KindOf(unknown),
+			}, nil
+		},
+	},
+	{
 		name:   "revoking a token stops it authenticating",
 		covers: []string{"CreateToken", "RevokeToken", "ListTokens"},
 		run: func(t *testing.T, tg target, h *matrixHarness) (sig, error) {

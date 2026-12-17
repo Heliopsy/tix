@@ -214,9 +214,9 @@ included, so demoting somebody narrows the tokens they minted at once, and remov
 their sessions and revokes their tokens there. A token somebody mints for an agent is held to the same person:
 demoting them narrows it and removing them ends it, so rotate an agent's token as another admin before
 offboarding the person who issued it. An agent with an owner answers to the owner too, whoever issued its
-tokens, so hand it over with `tix actor transfer` before the owner leaves. Tokens minted from before the issuer was recorded take it from their
-audit entry. The token `tix tenant scim enable` mints belongs to the tenant and names no issuer, so
-provisioning keeps working when that admin leaves.
+tokens, so hand it over with `tix actor transfer` before the owner leaves. Tokens minted from before the
+issuer was recorded take it from their audit entry. The token `tix tenant scim enable` mints belongs to the
+tenant and names no issuer, so provisioning keeps working when that admin leaves.
 
 Giving somebody a role needs every scope that role carries: only a caller holding `*` makes an admin, and a
 token holding `user:admin` or `tenant:admin` without `*` cannot create, invite, promote, demote, reset the
