@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* People and access on a project's settings (templates/projectsettings.html):
+   the Restricted checkbox reads as the field's label, and each grant's red
+   Remove sits at the end of its row. */
+.accessform-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+.accessrows { margin-top: var(--space-4); }
+.accessrows-act { text-align: end; }
+.grantform .cfield + .cfield { margin-top: var(--space-3); }

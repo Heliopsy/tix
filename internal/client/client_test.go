@@ -75,6 +75,18 @@ func TestMethodsIssueExpectedRequest(t *testing.T) {
 			return err
 		}, http.MethodPut, wire.RouteSCIMGroups},
 		{"unmap scim group", func(c *Client) error { return c.UnmapSCIMGroup(ctx, "Eng") }, http.MethodDelete, "/api/v1/scim/groups/Eng"},
+		{"project access", func(c *Client) error { _, err := c.GetProjectAccess(ctx, "ops"); return err },
+			http.MethodGet, "/api/v1/projects/ops/access"},
+		{"project grant", func(c *Client) error {
+			_, err := c.PutProjectGrant(ctx, "ops", core.ProjectGrantInput{Subject: "ada", Role: core.ProjectRoleViewer})
+			return err
+		}, http.MethodPut, "/api/v1/projects/ops/grants"},
+		{"project ungrant", func(c *Client) error { return c.RemoveProjectGrant(ctx, "ops", "group:eng") },
+			http.MethodDelete, "/api/v1/projects/ops/grants/group:eng"},
+		{"project restrict", func(c *Client) error {
+			_, err := c.SetProjectRestricted(ctx, "ops", core.ProjectRestrictionInput{Restricted: true})
+			return err
+		}, http.MethodPut, "/api/v1/projects/ops/restriction"},
 		{"create tenant", func(c *Client) error {
 			_, err := c.CreateTenant(ctx, core.CreateTenantInput{Key: "acme"})
 			return err

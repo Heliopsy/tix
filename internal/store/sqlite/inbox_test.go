@@ -83,14 +83,14 @@ func TestInboxPagesCountsMarksAndCascades(t *testing.T) {
 		if _, err := tx.GetInboxItem(ctx, other.ID, ids[1]); !core.IsKind(err, core.KindNotFound) {
 			t.Errorf("another recipient read the item: err = %v", err)
 		}
-		n, err := tx.CountUnreadInbox(ctx, f.actor.ID)
+		n, err := tx.CountUnreadInbox(ctx, f.actor.ID, nil)
 		if err != nil || n != 2 {
 			t.Errorf("unread = %d, err = %v, want 2", n, err)
 		}
 		if n, err := tx.ReadAllInbox(ctx, f.actor.ID, at); err != nil || n != 2 {
 			t.Errorf("read all marked %d, err = %v, want 2", n, err)
 		}
-		if n, err := tx.CountUnreadInbox(ctx, other.ID); err != nil || n != 1 {
+		if n, err := tx.CountUnreadInbox(ctx, other.ID, nil); err != nil || n != 1 {
 			t.Errorf("other's unread = %d, err = %v, want 1", n, err)
 		}
 		if err := tx.SetInboxMutes(ctx, f.actor.ID, []core.InboxKind{core.InboxComment, core.InboxStatus}); err != nil {

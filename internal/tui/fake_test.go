@@ -125,6 +125,17 @@ type fakeService struct {
 	fieldsGone     [][2]string
 	fieldErr       error
 
+	// what the project screen's access section reads, and what its actions
+	// recorded. access is keyed by project key; accessErr refuses the read and
+	// grantErr every write.
+	access       map[string]*core.ProjectAccess
+	accessAsked  []string
+	accessErr    error
+	grantErr     error
+	grantsPut    []core.ProjectGrantInput
+	grantsGone   []string
+	restrictions []bool
+
 	// what the tenant screen reads, what each of its reads can be refused
 	// with, and what its actions recorded. adminErr refuses every write, so a
 	// failure path is scripted once rather than per call.
@@ -641,6 +652,90 @@ func (f *fakeService) StarProject(_ context.Context, ref string) error {
 
 func (f *fakeService) UnstarProject(_ context.Context, ref string) error {
 	return f.markProject(ref, false)
+}
+
+// GetProjectAccess answers the project's access as the grant and restriction
+// calls left it, or accessErr.
+func (f *fakeService) GetProjectAccess(_ context.Context, ref string) (*core.ProjectAccess, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.accessAsked = append(f.accessAsked, ref)
+	if f.accessErr != nil {
+		return nil, f.accessErr
+	}
+	a := f.accessOf(ref)
+	out := *a
+	out.Grants = slices.Clone(a.Grants)
+	return &out, nil
+}
+
+// PutProjectGrant sets or replaces one subject's grant.
+func (f *fakeService) PutProjectGrant(_ context.Context, ref string, in core.ProjectGrantInput) (*core.ProjectGrant, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.grantsPut = append(f.grantsPut, in)
+	if f.grantErr != nil {
+		return nil, f.grantErr
+	}
+	a := f.accessOf(ref)
+	g := core.ProjectGrant{Subject: in.Subject, Role: in.Role}
+	if i := slices.IndexFunc(a.Grants, func(g core.ProjectGrant) bool { return g.Subject == in.Subject }); i >= 0 {
+		a.Grants[i] = g
+	} else {
+		a.Grants = append(a.Grants, g)
+	}
+	return &g, nil
+}
+
+// RemoveProjectGrant drops one subject's grant.
+func (f *fakeService) RemoveProjectGrant(_ context.Context, ref, subject string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.grantsGone = append(f.grantsGone, subject)
+	if f.grantErr != nil {
+		return f.grantErr
+	}
+	a := f.accessOf(ref)
+	before := len(a.Grants)
+	a.Grants = slices.DeleteFunc(a.Grants, func(g core.ProjectGrant) bool { return g.Subject == subject })
+	if len(a.Grants) == before {
+		return core.NotFound("grant %q", subject)
+	}
+	return nil
+}
+
+// SetProjectRestricted records the restriction on the access and on the
+// listed project, as the next listing would read it back.
+func (f *fakeService) SetProjectRestricted(_ context.Context, ref string, in core.ProjectRestrictionInput) (*core.Project, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.restrictions = append(f.restrictions, in.Restricted)
+	if f.grantErr != nil {
+		return nil, f.grantErr
+	}
+	f.accessOf(ref).Restricted = in.Restricted
+	for i := range f.projects {
+		if f.projects[i].Key == ref || f.projects[i].ID == ref {
+			f.projects[i].Restricted = in.Restricted
+			p := f.projects[i]
+			return &p, nil
+		}
+	}
+	return &core.Project{Key: ref, Restricted: in.Restricted}, nil
+}
+
+// accessOf is the project's access record, made on first use. The caller
+// holds the lock.
+func (f *fakeService) accessOf(ref string) *core.ProjectAccess {
+	if f.access == nil {
+		f.access = map[string]*core.ProjectAccess{}
+	}
+	if a, ok := f.access[ref]; ok {
+		return a
+	}
+	a := &core.ProjectAccess{Project: ref, Grants: []core.ProjectGrant{}}
+	f.access[ref] = a
+	return a
 }
 
 // markProject sets a listed project's star, as the service's would be read

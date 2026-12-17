@@ -34,6 +34,7 @@ func (l *Local) ListAudit(ctx context.Context, f core.AuditFilter) ([]core.Audit
 		return nil, "", err
 	}
 	f.Page = page
+	f.HiddenProjectIDs = hiddenAuditProjects(actor)
 	for _, v := range f.Vias {
 		if !v.Valid() {
 			return nil, "", core.Invalid("unknown access channel %q; try one of %s", v, viaNames())
@@ -131,6 +132,13 @@ func (l *Local) Subscribe(ctx context.Context, f core.EventFilter) (<-chan core.
 		defer close(out)
 		defer subscribers.remove(actor.TenantID, sub)
 		for e := range src {
+			if e.Type == core.EventProjectAccessChanged {
+				actor = l.refreshProjects(ctx, actor)
+			}
+			if actor.Projects.Hides(e.ProjectID) {
+				sub.advance(e.Seq)
+				continue
+			}
 			e = l.confineOne(ctx, actor, e)
 			select {
 			case out <- e:
@@ -326,4 +334,19 @@ func viaNames() string {
 		out[i] = string(k)
 	}
 	return strings.Join(out, ", ")
+}
+
+// unknownAuditProject marks an audit entry about a task, comment or artifact
+// whose project could not be found when entries began recording one, because
+// the record was purged before. Only a reader who sees every project reads it.
+const unknownAuditProject = "?"
+
+// hiddenAuditProjects are the projects whose audit entries the reader may
+// not see, with the entries whose project is unknown when there are any.
+func hiddenAuditProjects(actor *core.Actor) []string {
+	hidden := actor.Projects.Hidden()
+	if actor.ScopedToProject() || len(hidden) == 0 {
+		return hidden
+	}
+	return append(hidden, unknownAuditProject)
 }

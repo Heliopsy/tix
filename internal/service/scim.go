@@ -647,6 +647,7 @@ func (l *Local) scimApplyUser(ctx context.Context, m *mutation, subject *core.Ac
 // they leave every SCIM group. The account and the actor stay, so history
 // still names them, even when this was their only tenant.
 func (l *Local) SCIMDeleteUser(ctx context.Context, id string) error {
+	defer l.access.forget()
 	ctx, actor, err := l.provisioning(ctx)
 	if err != nil {
 		return err
@@ -872,6 +873,7 @@ func validSCIMGroup(ctx context.Context, tx store.Tx, g core.SCIMGroup, self str
 // SCIMCreateGroup stores a provider's group and gives its members the role
 // the group's name is mapped to.
 func (l *Local) SCIMCreateGroup(ctx context.Context, in core.SCIMGroup) (*core.SCIMGroup, error) {
+	defer l.access.forget()
 	ctx, actor, err := l.provisioning(ctx)
 	if err != nil {
 		return nil, err
@@ -918,6 +920,7 @@ func (l *Local) SCIMCreateGroup(ctx context.Context, in core.SCIMGroup) (*core.S
 // SCIMUpdateGroup applies a provider's change to a group in one transaction,
 // and settles the roles of everybody whose groups it changed.
 func (l *Local) SCIMUpdateGroup(ctx context.Context, id string, apply func(*core.SCIMGroup) error) (*core.SCIMGroup, error) {
+	defer l.access.forget()
 	ctx, actor, err := l.provisioning(ctx)
 	if err != nil {
 		return nil, err
@@ -982,6 +985,7 @@ func (l *Local) SCIMUpdateGroup(ctx context.Context, id string, apply func(*core
 // SCIMDeleteGroup removes a provider's group; its members who were left in no
 // mapped group drop to viewer.
 func (l *Local) SCIMDeleteGroup(ctx context.Context, id string) error {
+	defer l.access.forget()
 	ctx, actor, err := l.provisioning(ctx)
 	if err != nil {
 		return err

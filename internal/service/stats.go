@@ -42,7 +42,7 @@ func (l *Local) Stats(ctx context.Context, in core.StatsInput) (*core.Stats, err
 		LeaderboardMeasure: core.StatsLeaderboardMeasure,
 	}
 	err = l.read(ctx, actor, func(tx store.Tx) error {
-		q := store.StatsQuery{Since: since, Until: until, Oldest: statsOldest(in)}
+		q := store.StatsQuery{Since: since, Until: until, Oldest: statsOldest(in), HiddenProjectIDs: actor.Projects.Hidden()}
 		workflowID := ""
 		project, err := l.statsProject(ctx, tx, actor, in.ProjectRef)
 		if err != nil {

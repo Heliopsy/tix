@@ -79,6 +79,21 @@ type EventStream struct {
 	// recheckEvery is how stale the credential check may be before an event
 	// is written: an event older than that re-checks it first.
 	recheckEvery time.Duration
+	// scoper puts a connection's project scopes on its actor, when the
+	// service behind the stream reads grants.
+	scoper ProjectScoper
+}
+
+// ProjectScoper puts on an actor what its grants and the tenant's restricted
+// projects let it see, which the stream filters every event by.
+type ProjectScoper interface {
+	ActorWithProjects(ctx context.Context, actor *core.Actor) (*core.Actor, error)
+}
+
+// WithProjectScoper makes the stream filter by project grants.
+func (s *EventStream) WithProjectScoper(p ProjectScoper) *EventStream {
+	s.scoper = p
+	return s
 }
 
 // NewEventStream builds a stream fanning out over hub and replaying from log.
@@ -112,6 +127,15 @@ func (s *EventStream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if s.scoper != nil {
+		scoped, err := s.scoper.ActorWithProjects(r.Context(), actor)
+		if err != nil {
+			WriteError(w, err)
+			return
+		}
+		actor = scoped
+	}
+
 	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{CompressionMode: websocket.CompressionDisabled})
 	if err != nil {
 		return
@@ -123,7 +147,22 @@ func (s *EventStream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.hub.Register(c)
 	defer s.hub.Unregister(c)
 	revalidate, _ := RevalidateFrom(r.Context())
-	s.run(r.Context(), ws, c, revalidate)
+	s.run(r.Context(), ws, c, s.scoped(revalidate))
+}
+
+// scoped makes a revalidation read the actor's project scopes too, so a grant
+// removed after the upgrade closes the stream as a revoked token does.
+func (s *EventStream) scoped(revalidate Revalidate) Revalidate {
+	if revalidate == nil || s.scoper == nil {
+		return revalidate
+	}
+	return func(ctx context.Context) (*core.Actor, error) {
+		fresh, err := revalidate(ctx)
+		if err != nil || fresh == nil {
+			return fresh, err
+		}
+		return s.scoper.ActorWithProjects(ctx, fresh)
+	}
 }
 
 // stillValid reports whether the credential the stream was opened with still
@@ -155,7 +194,8 @@ func sameAuthority(a, b *core.Actor) bool {
 		a.Role == b.Role &&
 		a.TokenID == b.TokenID &&
 		a.ProjectID == b.ProjectID &&
-		slices.Equal(a.Scopes, b.Scopes)
+		slices.Equal(a.Scopes, b.Scopes) &&
+		a.Projects.Equal(b.Projects)
 }
 
 // run pairs the read loop with a single writer and tears both down together.
@@ -338,7 +378,7 @@ func (s *EventStream) writeLoop(ctx context.Context, ws *websocket.Conn, c *wsCo
 	for {
 		select {
 		case m := <-c.send:
-			if m.Type == MsgEvent && time.Since(checked) >= s.recheckEvery {
+			if m.Type == MsgEvent && (c.recheck.Swap(false) || time.Since(checked) >= s.recheckEvery) {
 				if !stillValid(ctx, c, revalidate) {
 					gone()
 					return

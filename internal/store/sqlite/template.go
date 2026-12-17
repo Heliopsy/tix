@@ -104,6 +104,7 @@ func (t *tx) ListTemplates(ctx context.Context, f store.TemplateQuery) ([]core.T
 	if f.ProjectID != "" {
 		b.Where("(task_templates.project_id = ? OR task_templates.project_id IS NULL)", f.ProjectID)
 	}
+	b.WhereNotIn("task_templates.project_id", f.HiddenProjectIDs)
 	rows, err := t.query(ctx, spec.apply(b, "task_templates.id"), "listing task templates")
 	if err != nil {
 		return nil, err

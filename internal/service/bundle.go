@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/heliopsy/tix/internal/authz"
@@ -156,6 +157,9 @@ func (l *Local) bundleProjects(ctx context.Context, tx store.Tx, actor *core.Act
 	projects, err := exportProjects(ctx, tx, refs)
 	if err != nil {
 		return nil, err
+	}
+	if len(refs) == 0 {
+		projects = slices.DeleteFunc(projects, func(p core.Project) bool { return actor.HidesProject(p.ID) })
 	}
 	for _, p := range projects {
 		for _, kind := range kinds {
@@ -330,7 +334,7 @@ func exportWebhooks(ctx context.Context, tx store.Tx, ids []string) ([]bundle.Co
 
 // authorizeComponentKinds checks the caller may act on every kind involved.
 func (l *Local) authorizeComponentKinds(ctx context.Context, kinds []core.ComponentKind, actions map[core.ComponentKind]authz.Action) (*core.Actor, error) {
-	actor, err := core.RequireActor(ctx)
+	actor, err := l.caller(ctx)
 	if err != nil {
 		return nil, err
 	}

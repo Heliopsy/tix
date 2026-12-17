@@ -779,6 +779,12 @@ func (k KeyMap) projectBindings() []viewAction {
 		{gatedAction{binding: k.New, methods: []string{"PutFieldDef"}}, "new field"},
 		{gatedAction{binding: k.Fields, methods: []string{"PutFieldDef", "DeleteFieldDef"},
 			needs: []string{"ListFieldDefs"}}, "custom fields"},
+		{gatedAction{binding: k.Assign, methods: []string{"PutProjectGrant"},
+			needs: []string{"GetProjectAccess"}}, descGrant},
+		{gatedAction{binding: k.Untag, methods: []string{"RemoveProjectGrant"},
+			needs: []string{"GetProjectAccess"}}, descUngrant},
+		{gatedAction{binding: k.HideColumn, methods: []string{"SetProjectRestricted"},
+			needs: []string{"GetProjectAccess"}}, descRestrict},
 	}
 }
 
@@ -880,6 +886,11 @@ type ActionContext struct {
 	// HasFields reports whether the open project defines custom fields, so the
 	// project screen does not advertise a picker with nothing to pick.
 	HasFields bool
+	// HasAccess reports that the project screen read the project's access, so
+	// it offers the keys that change it; HasGrants that there is a grant to
+	// remove.
+	HasAccess bool
+	HasGrants bool
 	// HasRows reports whether the tenant screen holds a domain or a member, so
 	// it does not advertise a removal with nothing under the cursor.
 	HasRows bool
@@ -994,6 +1005,9 @@ func (k KeyMap) projectShort(ctx ActionContext) []HelpEntry {
 			continue
 		}
 		if a.desc == "custom fields" && !ctx.HasFields {
+			continue
+		}
+		if isAccessDesc(a.desc) && !ctx.HasAccess || a.desc == descUngrant && !ctx.HasGrants {
 			continue
 		}
 		out = append(out, a.entry())

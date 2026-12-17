@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/heliopsy/tix/internal/authz"
@@ -91,6 +92,7 @@ func (l *Local) ListTags(ctx context.Context) ([]core.Tag, error) {
 			return err
 		}
 		out, err = tx.ListTags(ctx)
+		out = slices.DeleteFunc(out, func(t core.Tag) bool { return actor.Projects.Hides(t.ProjectID) })
 		return err
 	})
 	if err != nil {

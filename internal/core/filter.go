@@ -220,6 +220,11 @@ type TaskFilter struct {
 	// ParentIsNull: a task whose parent lies outside them is a root too. The
 	// service sets it from the reader's pin, never from the wire.
 	RootWithin []string `json:"-" yaml:"-"`
+	// HiddenProjectIDs are projects whose tasks the reader may not see. The
+	// store leaves them out of the page, its count and its cursor, and a task
+	// whose parent lies in one counts as a root. The service sets it from the
+	// reader's grants, never from the wire.
+	HiddenProjectIDs []string `json:"-" yaml:"-"`
 
 	Claimed TriState `json:"claimed,omitempty" yaml:"claimed,omitempty"`
 	Blocked TriState `json:"blocked,omitempty" yaml:"blocked,omitempty"`
@@ -462,6 +467,10 @@ type AuditFilter struct {
 	Text string `json:"text,omitempty" yaml:"text,omitempty"`
 
 	Page Page `json:"page,omitempty" yaml:"page,omitempty"`
+
+	// HiddenProjectIDs are projects whose entries the reader may not see.
+	// The service sets it from the reader's grants, never from the wire.
+	HiddenProjectIDs []string `json:"-" yaml:"-"`
 }
 
 // ProjectFilter selects projects.
@@ -469,6 +478,10 @@ type ProjectFilter struct {
 	Keys            []string `json:"keys,omitempty" yaml:"keys,omitempty"`
 	IncludeArchived bool     `json:"include_archived,omitempty" yaml:"include_archived,omitempty"`
 	Page            Page     `json:"page,omitempty" yaml:"page,omitempty"`
+	// HiddenIDs are projects the reader may not see, left out by the store
+	// so a page and its cursor hold only what the reader may see. The
+	// service sets it from the reader's grants, never from the wire.
+	HiddenIDs []string `json:"-" yaml:"-"`
 }
 
 // UserFilter selects the users a listing returns. People removed from the

@@ -57,7 +57,9 @@ var subjectScope = map[string]core.Scope{
 	"membership":    core.ScopeUserAdmin,
 	// An invite names an address and the role it was offered.
 	"user_invite": core.ScopeUserAdmin,
-	"session":     core.ScopeUserAdmin,
+	// A grant names a person or a group and what they may do in a project.
+	subjectProjectAccess: core.ScopeUserAdmin,
+	"session":            core.ScopeUserAdmin,
 
 	// A second-factor event names a user and says whether that account holds
 	// one, which is a list of who to attack first. The scope is the one that
@@ -98,7 +100,10 @@ func MayReceiveEvent(a *core.Actor, e core.Event) bool {
 	if need, ok := subjectScope[e.SubjectType]; ok && !a.HasScope(need) {
 		return false
 	}
-	return !a.ScopedToProject() || a.ProjectID == e.ProjectID
+	if a.ScopedToProject() {
+		return a.ProjectID == e.ProjectID
+	}
+	return !a.Projects.Hides(e.ProjectID)
 }
 
 // knownEventTypes is the closed set a filter may name. It is derived from the

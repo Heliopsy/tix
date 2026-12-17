@@ -103,7 +103,7 @@ func TestListingsRenderForAPerson(t *testing.T) {
 	t.Run("project ls", func(t *testing.T) {
 		out := s.mustRun("--db", db, "project", "ls").out
 		assertRendered(t, "project ls", out,
-			"KEY", "NAME", "WORKFLOW", "COLOR", "ICON", "ARCHIVED", "CREATED", "UPDATED")
+			"KEY", "NAME", "WORKFLOW", "COLOR", "ICON", "ARCHIVED", "RESTRICTED", "CREATED", "UPDATED")
 		if !strings.Contains(out, "MINE") {
 			t.Errorf("project ls did not list the project that was created:\n%s", out)
 		}

@@ -225,6 +225,62 @@ and tokens in the tenant stop working.
 A tenant always keeps an admin: removing, deleting or demoting the last enabled one is refused as a conflict
 with reason `last_admin`. Make somebody else an admin first, or ask a global admin to add one.
 
+### Project access
+
+A grant gives one person or agent (by handle), or every member of a group (`group:NAME`), a role in one
+project, in place of what their tenant role gives them there: `none`, `viewer`, `member`, `maintainer` or
+`manager`, each holding everything the one before it does. A restricted project is seen only by tenant admins
+and the subjects of its grants; everyone else finds it missing. Managers of the project and tenant admins
+change both.
+
+```sh
+tix project access ops                      # restricted or not, and the grants
+tix project grant ops bob member
+tix project grant ops group:platform maintainer
+tix project ungrant ops bob
+tix project restrict ops                    # tix project unrestrict ops opens it again
+```
+
+A project the caller cannot see exits 3, like one that does not exist; a caller who may see it but not manage
+it exits 5. `tix project ls` shows a `RESTRICTED` column, and `-o json` carries `restricted` and `your_role`.
+
+| Project role | Carries in that project |
+| --- | --- |
+| `none` | nothing: the project is hidden |
+| `viewer` | read the project, its tasks, workflow and events |
+| `member` | viewer, plus create, edit, transition and claim tasks, comment, attach and export |
+| `maintainer` | member, plus delete tasks and import into the project |
+| `manager` | maintainer, plus change the project and its fields, reclaim, approve, and manage its access |
+
+Which role decides, in order: a tenant admin is never narrowed; then a grant to the person or agent itself;
+then the highest grant to any group they are in; then `none` on a restricted project; otherwise the tenant
+role, exactly as before grants existed. A tenant with no grants and no restricted project behaves as it did.
+
+- **Sessions** (browser, terminal over SSH, `tix login`) hold the role's scopes, so a grant raises a tenant
+  viewer as well as narrowing a member.
+- **A person's own API token** holds the role's scopes that it was minted with: a `*` token follows the grant,
+  a read-only token stays read-only.
+- **An agent's token, a token somebody else issued, and app passwords** are only ever narrowed by a grant.
+- **Groups** are the tenant's SCIM groups and the groups a single sign-on provider names at sign-in, matched
+  by name, ignoring case. A change at the provider reaches tix at the person's next sign-in.
+- **Hidden means missing.** Listings, counts, search, statistics, tags, templates, trash, the inbox, the audit
+  log, the event stream, the poll, calendar feeds and exports leave a hidden project out, and naming it is
+  answered as not found. Audit entries written before the upgrade whose project cannot be told are hidden
+  from anyone a project is hidden from.
+- **Changes apply at once.** A removed grant takes effect on the next request; an open event stream is
+  closed before the next event so the client reconnects under what it may see now.
+- Operations that reach every project at once (webhooks, sync sources, snapshot import, retention, the
+  installation status) are refused to an actor any project is hidden from. A manager cannot delete the
+  project; that still needs the tenant-wide `project:write`. A project token (`--project`) cannot manage
+  access.
+
+Grant changes are audited as `project.grant`, `project.ungrant` and `project.restrict`, and emitted as the
+`project.access_changed` event, which only tenant admins receive. The same operations are
+`GET /api/v1/projects/{ref}/access`, `PUT /api/v1/projects/{ref}/grants`,
+`DELETE /api/v1/projects/{ref}/grants/{subject}` and `PUT /api/v1/projects/{ref}/restriction` in the
+[HTTP API](api.md), the People and access section of a project's settings in the browser, and the project
+screen of the terminal interface.
+
 User accounts are the one exception to "belongs to exactly one tenant": an account is global, with one email,
 one password and one second factor, and a person has an actor in each tenant they belong to, linked to the
 account. Listing users therefore filters by actor rather than by a `tenant_id` column. The listing pages the

@@ -14,6 +14,7 @@ import (
 var projectColumns = []string{
 	"id", "tenant_id", "key", "name", "description", "workflow_id",
 	"color", "icon", "icon_name", "icon_image", "lease_default", "lease_max", "archived_at", "created_at", "updated_at",
+	"restricted",
 }
 
 var projectSortColumns = map[string]string{
@@ -31,11 +32,13 @@ func scanProject(s scanner) (core.Project, error) {
 		leaseMax string
 		created  sql.NullString
 		updated  sql.NullString
+		limited  int64
 	)
 	if err := s.Scan(&p.ID, &p.TenantID, &p.Key, &p.Name, &p.Description, &p.WorkflowID,
-		&p.Color, &p.Icon, &p.IconName, &p.IconImage, &leaseDef, &leaseMax, &archived, &created, &updated); err != nil {
+		&p.Color, &p.Icon, &p.IconName, &p.IconImage, &leaseDef, &leaseMax, &archived, &created, &updated, &limited); err != nil {
 		return core.Project{}, mapErr(err, "scanning project")
 	}
+	p.Restricted = sqlb.Bool(limited)
 	var err error
 	if p.LeaseDefault, err = sqlb.ScanDuration(leaseDef, "project lease default"); err != nil {
 		return core.Project{}, err
@@ -79,6 +82,7 @@ func (t *tx) CreateProject(ctx context.Context, p *core.Project) error {
 		Set("lease_default", sqlb.DurationText(p.LeaseDefault)).
 		Set("lease_max", sqlb.DurationText(p.LeaseMax)).
 		Set("archived_at", sqlb.NullTimeText(p.ArchivedAt)).
+		Set("restricted", sqlb.BoolInt(p.Restricted)).
 		Set("created_at", sqlb.TimeText(p.CreatedAt)).
 		Set("updated_at", sqlb.TimeText(p.UpdatedAt))
 	_, err := t.execInsert(ctx, ins, "creating project %q", p.Key)
@@ -128,6 +132,9 @@ func (t *tx) ListProjects(ctx context.Context, f core.ProjectFilter) ([]core.Pro
 	if !f.IncludeArchived {
 		b.Where("archived_at IS NULL")
 	}
+	if len(f.HiddenIDs) > 0 {
+		b.WhereNotIn("id", f.HiddenIDs)
+	}
 	rows, err := t.query(ctx, spec.apply(b, "id"), "listing projects")
 	if err != nil {
 		return nil, err
@@ -161,6 +168,7 @@ func (t *tx) UpdateProject(ctx context.Context, p *core.Project) error {
 		Set("lease_default", sqlb.DurationText(p.LeaseDefault)).
 		Set("lease_max", sqlb.DurationText(p.LeaseMax)).
 		Set("archived_at", sqlb.NullTimeText(p.ArchivedAt)).
+		Set("restricted", sqlb.BoolInt(p.Restricted)).
 		Set("updated_at", sqlb.TimeText(p.UpdatedAt))
 	n, err := t.execUpdate(ctx, b, "updating project %q", p.ID)
 	if err != nil {

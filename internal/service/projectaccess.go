@@ -1,0 +1,250 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package service
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"github.com/heliopsy/tix/internal/authz"
+	"github.com/heliopsy/tix/internal/core"
+	"github.com/heliopsy/tix/internal/store"
+)
+
+// accessMemoFor is how long one actor's project scopes are reused, on the
+// second factor gate's reasoning: a request asks the policy many times, some
+// of them inside a transaction it holds, and those answer from what was read
+// before it opened. This process forgets every entry as soon as it changes a
+// grant, a restriction or a membership, so only a change made by another
+// server of the installation waits for it.
+const accessMemoFor = 5 * time.Second
+
+// accessMemoCap bounds the memo, as gateMemoCap bounds the gate's.
+const accessMemoCap = 4096
+
+// accessMemo remembers the project scopes each live actor was last read with.
+type accessMemo struct {
+	mu   sync.Mutex
+	memo map[*core.Actor]accessEntry
+}
+
+type accessEntry struct {
+	scopes core.ProjectScopes
+	at     time.Time
+}
+
+func (m *accessMemo) recall(a *core.Actor, now time.Time) (core.ProjectScopes, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	e, ok := m.memo[a]
+	if !ok || now.Sub(e.at) >= accessMemoFor || now.Before(e.at) {
+		return nil, false
+	}
+	return e.scopes, true
+}
+
+func (m *accessMemo) remember(a *core.Actor, s core.ProjectScopes, now time.Time) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.memo == nil {
+		m.memo = map[*core.Actor]accessEntry{}
+	}
+	if len(m.memo) >= accessMemoCap {
+		for k, e := range m.memo {
+			if now.Sub(e.at) >= accessMemoFor || now.Before(e.at) {
+				delete(m.memo, k)
+			}
+		}
+		if len(m.memo) >= accessMemoCap {
+			clear(m.memo)
+		}
+	}
+	m.memo[a] = accessEntry{scopes: s, at: now}
+}
+
+func (m *accessMemo) forget() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	clear(m.memo)
+}
+
+// projectScopesOf is the actor's project scopes, from the memo when it was
+// read a moment ago and otherwise from the store, outside any transaction.
+func (l *Local) projectScopesOf(ctx context.Context, actor *core.Actor) (core.ProjectScopes, error) {
+	if !mayBeNarrowed(actor) {
+		return nil, nil
+	}
+	now := l.clock.Now()
+	if s, ok := l.access.recall(actor, now); ok {
+		return s, nil
+	}
+	var out core.ProjectScopes
+	err := l.store.View(ctx, core.TenantScope{TenantID: actor.TenantID}, func(tx store.Tx) error {
+		var err error
+		out, err = projectScopesIn(ctx, tx, actor)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	l.access.remember(actor, out, now)
+	return out, nil
+}
+
+// warmAccess reads the project scopes of the actor and of the one the
+// context carries before a transaction opens, so the policy asked inside it
+// answers from memory.
+func (l *Local) warmAccess(ctx context.Context, actor *core.Actor) {
+	if actor != nil && actor.Projects == nil {
+		_, _ = l.projectScopesOf(ctx, actor)
+	}
+	if inCtx, ok := core.ActorFrom(ctx); ok && inCtx != actor {
+		_, _ = l.projectScopesOf(ctx, inCtx)
+	}
+}
+
+// withProjects returns a copy of the actor carrying its project scopes, or
+// the actor itself when nothing narrows it.
+func (l *Local) withProjects(ctx context.Context, actor *core.Actor) (*core.Actor, error) {
+	scopes, err := l.projectScopesOf(ctx, actor)
+	if err != nil || scopes == nil {
+		return actor, err
+	}
+	out := *actor
+	out.Projects = scopes
+	return &out, nil
+}
+
+// ActorWithProjects returns the actor carrying what its grants and the
+// tenant's restricted projects let it do in each project, for a transport
+// that holds an actor longer than one call, such as an event stream, and
+// filters what it sends by it.
+func (l *Local) ActorWithProjects(ctx context.Context, actor *core.Actor) (*core.Actor, error) {
+	if actor == nil {
+		return nil, core.Unauthenticated("no authenticated actor")
+	}
+	scopes, err := l.projectScopesOf(ctx, actor)
+	if err != nil {
+		return nil, err
+	}
+	out := *actor
+	out.Projects = scopes
+	return &out, nil
+}
+
+// refreshProjects re-reads the project scopes of a long-lived subscriber from
+// the store, past the memo, after a change to who may see a project. On a
+// failed read it hides every project, so a subscriber never sees more than
+// it did.
+func (l *Local) refreshProjects(ctx context.Context, actor *core.Actor) *core.Actor {
+	out := *actor
+	if !mayBeNarrowed(actor) {
+		return &out
+	}
+	err := l.store.View(ctx, core.TenantScope{TenantID: actor.TenantID}, func(tx store.Tx) error {
+		var err error
+		out.Projects, err = projectScopesIn(ctx, tx, actor)
+		return err
+	})
+	if err != nil {
+		out.ProjectID = hiddenEverywhere
+	}
+	return &out
+}
+
+// hiddenEverywhere pins an actor whose project scopes could not be read to
+// a project that cannot exist, so it sees none.
+const hiddenEverywhere = "\x00unreadable"
+
+// caller is the actor the context carries, with its project scopes.
+func (l *Local) caller(ctx context.Context) (*core.Actor, error) {
+	actor, err := core.RequireActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return l.withProjects(ctx, actor)
+}
+
+// mayBeNarrowed reports whether a grant or a restriction could decide
+// anything for the actor. The system and a tenant admin are never narrowed.
+func mayBeNarrowed(actor *core.Actor) bool {
+	return actor != nil && actor.Kind != core.ActorSystem && !actor.HasScope(core.ScopeTenantAdmin) &&
+		actor.TenantID != ""
+}
+
+// projectScopesIn reads the actor's project scopes through tx.
+func projectScopesIn(ctx context.Context, tx store.Tx, actor *core.Actor) (core.ProjectScopes, error) {
+	if !mayBeNarrowed(actor) {
+		return nil, nil
+	}
+	found, err := tx.ProjectStanding(ctx, actor.ID)
+	if err != nil {
+		return nil, err
+	}
+	if len(found.Restricted) == 0 && len(found.Direct) == 0 && len(found.Groups) == 0 {
+		return nil, nil
+	}
+	standing := authz.ProjectStanding{Restricted: found.Restricted, Direct: found.Direct, Groups: found.Groups}
+	if actor.TokenID != "" {
+		if err := tokenStanding(ctx, tx, actor, &standing); err != nil {
+			return nil, err
+		}
+	}
+	return authz.New().ProjectScopes(actor, standing), nil
+}
+
+// tokenStanding fills in what a token's owner adds to the standing: a tenant
+// admin behind it is never narrowed, and a person's own token may be raised
+// by a grant as far as the scopes it was minted with.
+func tokenStanding(ctx context.Context, tx store.Tx, actor *core.Actor, st *authz.ProjectStanding) error {
+	owner, err := tx.GetActor(ctx, actor.ID)
+	if core.IsKind(err, core.KindNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if owner.UserID == "" {
+		return nil
+	}
+	role, err := userRole(ctx, tx, owner.ID)
+	if err != nil {
+		return err
+	}
+	if role == core.RoleAdmin {
+		st.TenantAdmin = true
+		return nil
+	}
+	tok, err := tx.GetToken(ctx, actor.TokenID)
+	if core.IsKind(err, core.KindNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if tok.IssuedBy == "" || tok.IssuedBy == tok.ActorID {
+		st.Granted = append([]core.Scope{}, tok.Scopes...)
+	}
+	return nil
+}
+
+// callerHides reports whether the caller in ctx may not see the project,
+// reading its grants through tx when the caller does not carry them.
+func callerHides(ctx context.Context, tx store.Tx, projectID string) (bool, error) {
+	actor, ok := core.ActorFrom(ctx)
+	if !ok || projectID == "" {
+		return false, nil
+	}
+	if actor.ScopedToProject() && actor.ProjectID != projectID {
+		return true, nil
+	}
+	if actor.Projects != nil {
+		return actor.Projects.Hides(projectID), nil
+	}
+	scopes, err := projectScopesIn(ctx, tx, actor)
+	if err != nil {
+		return false, err
+	}
+	return scopes.Hides(projectID), nil
+}

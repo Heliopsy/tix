@@ -52,6 +52,7 @@ func (t *tx) ClaimNextTask(ctx context.Context, in store.ClaimNextRow) (string, 
 	if len(in.ProjectIDs) > 0 {
 		inner.WhereIn("tasks.project_id", in.ProjectIDs)
 	}
+	inner.WhereNotIn("tasks.project_id", in.HiddenProjectIDs)
 	if len(in.Statuses) > 0 {
 		inner.WhereIn("tasks.status", in.Statuses)
 	}

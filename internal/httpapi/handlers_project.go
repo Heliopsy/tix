@@ -22,6 +22,10 @@ func (rt *Router) registerProjectRoutes() {
 	rt.mux.HandleFunc("GET "+wire.RouteStarredProjects, rt.handleListStarredProjects)
 	rt.mux.HandleFunc("PUT "+wire.RouteProjectStar, rt.handleStarProject)
 	rt.mux.HandleFunc("DELETE "+wire.RouteProjectStar, rt.handleUnstarProject)
+	rt.mux.HandleFunc("GET "+wire.RouteProjectAccess, rt.handleGetProjectAccess)
+	rt.mux.HandleFunc("PUT "+wire.RouteProjectRestriction, rt.handleSetProjectRestricted)
+	rt.mux.HandleFunc("PUT "+wire.RouteProjectGrants, rt.handlePutProjectGrant)
+	rt.mux.HandleFunc("DELETE "+wire.RouteProjectGrant, rt.handleRemoveProjectGrant)
 
 	rt.mux.HandleFunc("GET "+wire.RouteProjectFields, rt.handleListFieldDefs)
 	rt.mux.HandleFunc("PUT "+wire.RouteProjectFields, rt.handlePutFieldDef)
@@ -78,6 +82,53 @@ func (rt *Router) handleStarProject(w http.ResponseWriter, r *http.Request) {
 // handleUnstarProject clears the caller's own star on a project.
 func (rt *Router) handleUnstarProject(w http.ResponseWriter, r *http.Request) {
 	if err := rt.cfg.Service.UnstarProject(r.Context(), r.PathValue("ref")); err != nil {
+		WriteError(w, err)
+		return
+	}
+	writeNoContent(w)
+}
+
+// handleGetProjectAccess returns whether a project is restricted and its grants.
+func (rt *Router) handleGetProjectAccess(w http.ResponseWriter, r *http.Request) {
+	access, err := rt.cfg.Service.GetProjectAccess(r.Context(), r.PathValue("ref"))
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, access)
+}
+
+// handleSetProjectRestricted restricts a project or opens it again.
+func (rt *Router) handleSetProjectRestricted(w http.ResponseWriter, r *http.Request) {
+	var in core.ProjectRestrictionInput
+	if !readJSON(w, r, &in) {
+		return
+	}
+	project, err := rt.cfg.Service.SetProjectRestricted(r.Context(), r.PathValue("ref"), in)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, project)
+}
+
+// handlePutProjectGrant sets one subject's role in a project.
+func (rt *Router) handlePutProjectGrant(w http.ResponseWriter, r *http.Request) {
+	var in core.ProjectGrantInput
+	if !readJSON(w, r, &in) {
+		return
+	}
+	grant, err := rt.cfg.Service.PutProjectGrant(r.Context(), r.PathValue("ref"), in)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, grant)
+}
+
+// handleRemoveProjectGrant removes one subject's grant on a project.
+func (rt *Router) handleRemoveProjectGrant(w http.ResponseWriter, r *http.Request) {
+	if err := rt.cfg.Service.RemoveProjectGrant(r.Context(), r.PathValue("ref"), r.PathValue("subject")); err != nil {
 		WriteError(w, err)
 		return
 	}
