@@ -18,17 +18,17 @@ const likeEscape = `\`
 // It lives here, shared by both engines, on purpose. core.TaskFilter.Query is
 // answered natively by each engine -- a tsquery on PostgreSQL, a LIKE on
 // SQLite -- and so already means two different things depending on where the
-// data sits. These terms are the opposite bargain: the same LOWER/LIKE SQL on
+// data sits. These terms are the opposite bargain: the same folded LIKE SQL on
 // both, so a weak match selects the same tasks whichever engine answers it.
-// The one residue is case folding outside ASCII, where SQLite's LOWER is
-// ASCII-only and PostgreSQL's is not; ASCII, which every status, tag and
-// English title is, folds identically.
+// Case is folded by Builder.Fold, which on SQLite is a Unicode fold rather
+// than the builtin LOWER, so Cyrillic or accented text folds as it does on
+// PostgreSQL and in query.Matches.
 func ApplyTextTerms(b *Builder, terms []core.TextTerm, titleCol, bodyCol string) error {
 	for _, term := range terms {
 		if err := term.Validate(); err != nil {
 			return err
 		}
-		cond, args := textPredicate(term, titleCol, bodyCol)
+		cond, args := textPredicate(b, term, titleCol, bodyCol)
 		if term.Negate {
 			cond = "NOT (" + cond + ")"
 		}
@@ -38,7 +38,7 @@ func ApplyTextTerms(b *Builder, terms []core.TextTerm, titleCol, bodyCol string)
 }
 
 // textPredicate renders one term over the columns it addresses.
-func textPredicate(term core.TextTerm, titleCol, bodyCol string) (string, []any) {
+func textPredicate(b *Builder, term core.TextTerm, titleCol, bodyCol string) (string, []any) {
 	cols := []string{titleCol}
 	switch term.Field {
 	case core.TextBody:
@@ -51,11 +51,11 @@ func textPredicate(term core.TextTerm, titleCol, bodyCol string) (string, []any)
 	args := make([]any, 0, len(cols))
 	for _, col := range cols {
 		if term.Mode == core.MatchContains {
-			parts = append(parts, "LOWER("+col+") LIKE LOWER(?)"+LikeEscape)
+			parts = append(parts, b.FoldedLike(col))
 			args = append(args, ContainsPattern(term.Value))
 			continue
 		}
-		parts = append(parts, "LOWER("+col+") = LOWER(?)")
+		parts = append(parts, b.Fold(col)+" = "+b.Fold("?"))
 		args = append(args, term.Value)
 	}
 	return "(" + strings.Join(parts, " OR ") + ")", args
@@ -70,10 +70,9 @@ const LikeEscape = " ESCAPE '" + likeEscape + "'"
 func ContainsPattern(v string) string { return "%" + escapeLike(v) + "%" }
 
 // ApplyContains narrows a statement to the rows where any of cols holds
-// value, case-insensitively. cols are column expressions rather than names, so
-// an engine storing one of them as a type LOWER does not accept passes the
-// cast it needs; the case folding carries the same ASCII-only residue
-// ApplyTextTerms documents.
+// value, case-insensitively, folding case the way ApplyTextTerms does. cols
+// are column expressions rather than names, so an engine storing one of them
+// as a type the fold does not accept passes the cast it needs.
 //
 // It builds its pattern with ContainsPattern rather than by hand, so the
 // package has one spelling of "match this as literal text" and an escaping
@@ -85,10 +84,30 @@ func ApplyContains(b *Builder, value string, cols ...string) {
 	parts := make([]string, 0, len(cols))
 	args := make([]any, 0, len(cols))
 	for _, col := range cols {
-		parts = append(parts, "LOWER("+col+") LIKE LOWER(?)"+LikeEscape)
+		parts = append(parts, b.FoldedLike(col))
 		args = append(args, ContainsPattern(value))
 	}
 	b.Where("("+strings.Join(parts, " OR ")+")", args...)
+}
+
+// FoldFunction is the SQL function the SQLite store registers to fold case
+// beyond ASCII. It is not named lower, so the builtin that any index
+// expression may use keeps its meaning.
+const FoldFunction = "tix_fold"
+
+// Fold wraps expr in the engine's case fold: LOWER on PostgreSQL, which folds
+// by locale, and FoldFunction on SQLite, whose LOWER folds ASCII alone.
+func (b *Builder) Fold(expr string) string {
+	if b.dialect == Postgres {
+		return "LOWER(" + expr + ")"
+	}
+	return FoldFunction + "(" + expr + ")"
+}
+
+// FoldedLike is a case-insensitive LIKE of col against one ContainsPattern
+// argument, carrying LikeEscape.
+func (b *Builder) FoldedLike(col string) string {
+	return b.Fold(col) + " LIKE " + b.Fold("?") + LikeEscape
 }
 
 // escapeLike neutralises the wildcards inside a user-supplied value.

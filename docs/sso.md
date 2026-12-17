@@ -532,14 +532,18 @@ A global admin cannot sign in through a provider at all: see below.
   account to another subject. The switch then proves no less than a fresh sign-in there, so it gives a
   provider's administrator nothing they did not already have. A GitHub provider names no issuer and never
   matches, and a global admin or disabled account never switches this way. Anything else is refused as
-  forbidden with reason `sso_session_confined`.
+  forbidden with reason `sso_session_confined` and the target's key as detail `tenant`; its message names the
+  way in, the browser sign-in or `tix login --tenant KEY`.
 
   The new session keeps an `sso:` method naming the target's provider, so it stays held to the same rule, and
   the switch links the subject there as a first sign-in would. The target's password policy does not apply
   to it, and its second factor policy does: a factor the origin session proved counts only when the origin
   provider does not trust the identity provider's multi-factor assertion (so the factor was the account's own
   code), or when the target provider trusts the same assertion values. The browser's tenant switcher offers
-  no Switch button for a tenant the switch would be refused, and says so instead.
+  no Switch button for a tenant the switch would be refused. It says so and offers Sign in there instead,
+  which signs the session out and lands on the target's own sign-in screen, or on its provider when it has
+  exactly one, where the person signs in afresh: nothing the first provider asserted is carried over. A
+  tenant the person is not a member of still answers not found.
 - **Email is only trusted verified.** Linking and creation use an address only when the provider says it is
   verified. A provider that does not send `email_verified` links nobody by email; people can still be invited
   and then linked once the provider vouches for their address, or the provider can be configured to send it.

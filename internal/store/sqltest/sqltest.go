@@ -29,8 +29,8 @@ type Task struct {
 
 // Corpus is the task set every conformance case selects from. The values are
 // deliberately awkward: a title holding LIKE wildcards, a body repeating a
-// word the title does not, and two decoy titles that a wildcard left
-// unescaped would wrongly match.
+// word the title does not, two decoy titles that a wildcard left unescaped
+// would wrongly match, and a Cyrillic task whose case folds outside ASCII.
 func Corpus() []Task {
 	return []Task{
 		{Title: "Deploy the API gateway", Body: "roll out the edge\n\n* [X] canary first\n", Status: "todo",
@@ -47,6 +47,10 @@ func Corpus() []Task {
 		{Title: "uptimeXgoal", Body: "decoy for the underscore wildcard", Status: "todo",
 			Priority: core.PriorityLowest},
 		{Title: "1000 things", Body: "decoy for the percent wildcard, [ ] is not a checklist", Status: "todo",
+			Priority: core.PriorityLowest},
+		// SQLite's builtin LOWER folds ASCII alone, so this is found in the
+		// case it was written in and, unless the engine folds Unicode, no other.
+		{Title: "Имейли за поемане", Body: "прехвърляне на ПОЩАТА", Status: "todo",
 			Priority: core.PriorityLowest},
 	}
 }
@@ -68,6 +72,7 @@ func Cases() []Case {
 	exact := func(field core.TextField, v string, negate bool) core.TextTerm {
 		return core.TextTerm{Field: field, Mode: core.MatchExact, Value: v, Negate: negate}
 	}
+	const bg = "Имейли за поемане"
 	return []Case{
 		{"weak title match is a substring", core.TaskFilter{Text: []core.TextTerm{contains(core.TextTitle, "api", false)}},
 			[]string{"Deploy the API gateway", "rotate API keys"}},
@@ -78,7 +83,7 @@ func Cases() []Case {
 		{"weak any match spans title and body", core.TaskFilter{Text: []core.TextTerm{contains(core.TextAny, "gateway", false)}},
 			[]string{"Deploy the API gateway", "write runbook"}},
 		{"negated weak match excludes", core.TaskFilter{Text: []core.TextTerm{contains(core.TextTitle, "api", true)}},
-			[]string{"write runbook", "100% uptime_goal", "uptimeXgoal", "1000 things"}},
+			[]string{"write runbook", "100% uptime_goal", "uptimeXgoal", "1000 things", bg}},
 		{"exact title match is the whole field", core.TaskFilter{Text: []core.TextTerm{exact(core.TextTitle, "rotate api keys", false)}},
 			[]string{"rotate API keys"}},
 		{"exact title match rejects a substring", core.TaskFilter{Text: []core.TextTerm{exact(core.TextTitle, "api", false)}}, nil},
@@ -86,6 +91,12 @@ func Cases() []Case {
 			[]string{"100% uptime_goal"}},
 		{"an underscore is a character, not a wildcard", core.TaskFilter{Text: []core.TextTerm{contains(core.TextTitle, "uptime_goal", false)}},
 			[]string{"100% uptime_goal"}},
+		{"weak match folds case beyond ASCII", core.TaskFilter{Text: []core.TextTerm{contains(core.TextTitle, "ИМЕЙЛИ", false)}},
+			[]string{bg}},
+		{"weak body match folds case beyond ASCII", core.TaskFilter{Text: []core.TextTerm{contains(core.TextBody, "пощата", false)}},
+			[]string{bg}},
+		{"exact match folds case beyond ASCII", core.TaskFilter{Text: []core.TextTerm{exact(core.TextTitle, "имейли за ПОЕМАНЕ", false)}},
+			[]string{bg}},
 		// core.TaskFilter.Query is answered natively per engine -- a substring
 		// LIKE on SQLite, a lexeme match on PostgreSQL -- so only values both
 		// engines agree on belong here. These two do, and they are the ones
@@ -95,6 +106,9 @@ func Cases() []Case {
 			core.TaskFilter{Query: "100%"}, []string{"100% uptime_goal"}},
 		{"a query's underscore is a character, not a wildcard",
 			core.TaskFilter{Query: "uptime_goal"}, []string{"100% uptime_goal"}},
+		// A whole word in another case is the one Cyrillic query both engines
+		// answer alike: a lexeme on PostgreSQL, a folded substring on SQLite.
+		{"a query folds case beyond ASCII", core.TaskFilter{Query: "ПОЕМАНЕ"}, []string{bg}},
 		{"two weak terms are ANDed", core.TaskFilter{Text: []core.TextTerm{
 			contains(core.TextAny, "api", false), contains(core.TextAny, "runbook", false)}},
 			[]string{"write runbook"}},
@@ -102,36 +116,36 @@ func Cases() []Case {
 			[]string{"rotate API keys"}},
 		{"excluded tag is dropped, and an untagged task is kept",
 			core.TaskFilter{Exclude: core.TaskExclude{Tags: []string{"ops"}}},
-			[]string{"rotate API keys", "100% uptime_goal", "uptimeXgoal", "1000 things"}},
+			[]string{"rotate API keys", "100% uptime_goal", "uptimeXgoal", "1000 things", bg}},
 		{"excluding every tag keeps only the untagged",
 			core.TaskFilter{Exclude: core.TaskExclude{Tags: []string{"ops", "sec", "docs"}}},
-			[]string{"100% uptime_goal", "uptimeXgoal", "1000 things"}},
+			[]string{"100% uptime_goal", "uptimeXgoal", "1000 things", bg}},
 		{"excluded priority is dropped",
 			core.TaskFilter{Exclude: core.TaskExclude{Priorities: []core.Priority{core.PriorityHigh, core.PriorityNormal}}},
-			[]string{"write runbook", "100% uptime_goal", "uptimeXgoal", "1000 things"}},
+			[]string{"write runbook", "100% uptime_goal", "uptimeXgoal", "1000 things", bg}},
 		{"an exclusion beats the same inclusion", core.TaskFilter{
 			Statuses: []string{"todo"}, Exclude: core.TaskExclude{Statuses: []string{"todo"}}}, nil},
 		{"exclusion keeps a row whose column is null",
 			core.TaskFilter{Exclude: core.TaskExclude{AssigneeIDs: []string{"nobody"}}},
 			[]string{"Deploy the API gateway", "rotate API keys", "write runbook", "100% uptime_goal",
-				"uptimeXgoal", "1000 things"}},
+				"uptimeXgoal", "1000 things", bg}},
 		{"recurring selects the tasks carrying a rule",
 			core.TaskFilter{Recurring: core.Yes}, []string{"rotate API keys"}},
 		{"not recurring keeps every task without a rule",
 			core.TaskFilter{Recurring: core.No},
-			[]string{"Deploy the API gateway", "write runbook", "100% uptime_goal", "uptimeXgoal", "1000 things"}},
+			[]string{"Deploy the API gateway", "write runbook", "100% uptime_goal", "uptimeXgoal", "1000 things", bg}},
 		{"has a checklist selects any marker, ticked or not, in any bullet",
 			core.TaskFilter{Checklist: core.Yes}, []string{"Deploy the API gateway", "rotate API keys"}},
 		{"no checklist keeps a bracket that is not a marker",
 			core.TaskFilter{Checklist: core.No},
-			[]string{"write runbook", "100% uptime_goal", "uptimeXgoal", "1000 things"}},
+			[]string{"write runbook", "100% uptime_goal", "uptimeXgoal", "1000 things", bg}},
 		{"an open checklist has an unticked marker",
 			core.TaskFilter{ChecklistOpen: core.Yes}, []string{"rotate API keys"}},
 		{"a done checklist has markers and none unticked",
 			core.TaskFilter{Checklist: core.Yes, ChecklistOpen: core.No}, []string{"Deploy the API gateway"}},
 		{"inclusion and exclusion combine",
 			core.TaskFilter{Statuses: []string{"todo"}, Exclude: core.TaskExclude{Tags: []string{"docs"}}},
-			[]string{"Deploy the API gateway", "100% uptime_goal", "uptimeXgoal", "1000 things"}},
+			[]string{"Deploy the API gateway", "100% uptime_goal", "uptimeXgoal", "1000 things", bg}},
 	}
 }
 

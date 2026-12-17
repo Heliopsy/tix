@@ -2,6 +2,7 @@
 <a class="authbrand" href="/"><img class="logo" src="/assets/tix.svg" alt="" width="40" height="40"><span>{{.Brand.Title}}</span></a>
 <div class="card authcard">
 <div class="headtip"><h1>{{t "Sign in"}}</h1>{{template "help" $}}</div>
+{{if .Data.Switched}}<p class="note" role="status">{{t "You signed in through single sign-on, and that sign-in stays in the tenant it was made for. Sign in to this tenant to continue."}}</p>{{end}}
 {{/* The same words whatever the sign-up found, so this screen never says
      whether an address already had an account. */}}
 {{if .Data.SignedUp}}<p class="note signup-done" role="status">{{t "If that address was not registered already, your account is ready. Sign in with it and the password you chose."}}</p>{{end}}

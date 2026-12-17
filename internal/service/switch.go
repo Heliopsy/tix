@@ -15,6 +15,17 @@ import (
 // target tenant requires a second factor the account has not set up.
 const ReasonSecondFactorRequired = "second_factor_required"
 
+// ReasonServedElsewhere is the detail a refused switch carries when the target
+// is served at an address of its own, named by the DetailHost detail.
+const ReasonServedElsewhere = "served_elsewhere"
+
+// DetailHost names the address a tenant is served at, in a refused switch.
+const DetailHost = "host"
+
+// DetailTenant names the tenant key a refused switch was aimed at, so a
+// client can start a sign-in there.
+const DetailTenant = "tenant"
+
 // SwitchTenant moves the caller's browser session to another tenant they are a
 // member of, served on the same host. It mints a session for the person's
 // actor in that tenant and ends the one presented. When the target requires a
@@ -175,7 +186,8 @@ func (l *Local) switchTarget(ctx context.Context, actor *core.Actor, host core.S
 		return candidate{}, core.Invalid("this session is already in tenant %q", key)
 	case !host.Serves(to.TenantID, to.Host):
 		if to.Host != "" {
-			return candidate{}, core.Invalid("tenant %q is served at its own address, %s; sign in there", key, to.Host)
+			return candidate{}, core.Invalid("tenant %q is served at its own address, %s; sign in there", key, to.Host).
+				WithDetail(core.DetailReason, ReasonServedElsewhere).WithDetail(DetailHost, to.Host)
 		}
 		return candidate{}, core.Invalid("this address serves one tenant; tenant %q is reached at an address "+
 			"that serves several", key)

@@ -3,8 +3,10 @@
 package web
 
 import (
+	"errors"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/heliopsy/tix/internal/auth"
 	"github.com/heliopsy/tix/internal/core"
@@ -25,7 +27,7 @@ const switchTemplate = "switch.html"
 func (h *handler) switchRoutes() []route {
 	return []route{
 		get(RouteSwitch, switchTemplate, h.showSwitch, "WhoAmI"),
-		post(RouteSwitch, h.doSwitch, "SwitchTenant"),
+		post(RouteSwitch, h.doSwitch, "SwitchTenant", "Logout"),
 		getFile(RouteTenantIcon, h.showTenantIcon, "GetTenantIcon"),
 	}
 }
@@ -60,7 +62,9 @@ type switcherRow struct {
 	// Switch offers the Switch button: the tenant is served on this host.
 	Switch bool
 	// Confined marks a tenant this host serves that the session, signed in
-	// through single sign-on, cannot switch to; it has no button.
+	// through single sign-on, cannot switch to. It has no Switch button;
+	// Sign in there posts the switch, whose refusal leads to that tenant's
+	// own sign-in.
 	Confined bool
 	// Link is the tenant's own sign-in page, for a tenant served at an
 	// address of its own.
@@ -189,6 +193,11 @@ func (h *handler) doSwitch(w http.ResponseWriter, r *http.Request) error {
 			return h.renderSwitchCode(w, r, core.KindOf(err).HTTPStatus(), key,
 				fieldErrors{"code": safeMessage(err, core.KindOf(err))})
 		}
+		if target := h.signInElsewhere(w, r, err); target != "" {
+			// #nosec G710 -- built from the refusal's server-side tenant data, never from the request.
+			http.Redirect(w, r, target, http.StatusSeeOther)
+			return nil
+		}
 		return err
 	}
 	if result.Challenge != nil {
@@ -204,4 +213,60 @@ func (h *handler) doSwitch(w http.ResponseWriter, r *http.Request) error {
 func (h *handler) renderSwitchCode(w http.ResponseWriter, r *http.Request, status int, key string, errs fieldErrors) error {
 	return h.renderStatus(w, r, status, switchTemplate, "Second factor",
 		switchView{Code: key, Next: RouteProjects, Errors: errs})
+}
+
+// Refusal reasons of a switch that the browser answers by sending the reader
+// to sign in where they were going. They mirror the service's.
+const (
+	reasonSSOSessionConfined = "sso_session_confined"
+	reasonServedElsewhere    = "served_elsewhere"
+)
+
+// SwitchSignInNotice is the query value of the sign-in screen a refused
+// single sign-on switch lands on, which says why the reader signs in again.
+const SwitchSignInNotice = "sso"
+
+// signInElsewhere answers where a refused switch sends the browser to sign in
+// to the tenant it asked for, or "" when the refusal is one the error screen
+// explains. A session signed in through single sign-on never carries into
+// another tenant, so it is signed out here, as a switch would end it, and the
+// browser lands on the target's own sign-in screen on this host; a tenant at
+// an address of its own is signed in to there. The target comes from the
+// refusal, which the service builds only after it found the person a member
+// of that tenant, so nothing typed into the request reaches the address and a
+// tenant they are not in still reads as not found.
+func (h *handler) signInElsewhere(w http.ResponseWriter, r *http.Request, err error) string {
+	var domain *core.Error
+	if !errors.As(err, &domain) {
+		return ""
+	}
+	reason, _ := domain.Details[core.DetailReason].(string)
+	switch reason {
+	case reasonSSOSessionConfined:
+		key, _ := domain.Details["tenant"].(string)
+		if key == "" {
+			return ""
+		}
+		if err := h.svc.Logout(r.Context()); err != nil && !core.IsKind(err, core.KindUnauthenticated) {
+			return ""
+		}
+		secure := h.secureCookie(r)
+		for _, c := range auth.ClearSessionCookies(secure) {
+			http.SetCookie(w, c)
+		}
+		h.rotateCSRF(w, r, "")
+		http.SetCookie(w, auth.SignInTenantCookie(key, secure))
+		return RouteLogin + "?switched=" + SwitchSignInNotice
+	case reasonServedElsewhere:
+		host, _ := domain.Details["host"].(string)
+		if host == "" || strings.ContainsAny(host, "/?#@\\") {
+			return ""
+		}
+		scheme := "http"
+		if h.secureCookie(r) {
+			scheme = "https"
+		}
+		return (&url.URL{Scheme: scheme, Host: host, Path: RouteLogin}).String()
+	}
+	return ""
 }
