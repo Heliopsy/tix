@@ -122,14 +122,17 @@ func TestConnectTokenIsShownOnceWithItsScopes(t *testing.T) {
 	}
 }
 
-func TestConnectWithoutTokenAdminDrawsNoForm(t *testing.T) {
+func TestConnectDrawsTheFormForAnyoneSpeakingForThemselves(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
-	page := f.as("viewer").page("/connect")
-	if strings.Contains(page, `action="/connect/token"`) {
-		t.Errorf("a reader without token:admin is offered the token form")
+	if page := f.as("viewer").page("/connect"); !strings.Contains(page, `action="/connect/token"`) {
+		t.Errorf("a signed-in viewer is not offered a token of their own")
 	}
-	if !strings.Contains(connectCredential(t, page), "needs the token:admin scope") {
+	page := f.as("script").page("/connect")
+	if strings.Contains(page, `action="/connect/token"`) {
+		t.Errorf("a script's token without account:read is offered the token form")
+	}
+	if !strings.Contains(connectCredential(t, page), "cannot issue tokens") {
 		t.Errorf("the token step does not say why there is no form")
 	}
 }

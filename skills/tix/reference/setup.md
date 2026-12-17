@@ -216,7 +216,8 @@ tix token create ci --actor ci-bot --scope task:read --scope task:claim
 
 The agent's tokens never do more than its owner may at the time they are
 used. Only `token:admin` hands an agent to somebody else
-(`tix actor transfer ci-bot --owner carol`).
+(`tix actor transfer ci-bot --owner carol`), or back to the tenant's admins
+with `--none`.
 
 `token:admin` reaches the whole tenant's tokens, not only yours:
 `tix token ls --actor carol` lists hers, and `tix token rm ID` revokes any of

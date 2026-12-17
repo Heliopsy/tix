@@ -88,7 +88,7 @@
       <p><button type="submit">{{template "icon" "plus"}}{{t "Issue token"}}</button></p>
     </form>
     {{else}}
-    <p>{{t "Issuing a token needs the token:admin scope, which you do not hold. Ask an administrator for one."}}</p>
+    <p>{{t "This credential cannot issue tokens: sign in to the browser, or use a token carrying account:read that is not pinned to a project."}}</p>
     {{end}}
   {{end}}
   {{if $v.CanIssue}}
