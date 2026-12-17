@@ -527,7 +527,7 @@ func (t *tx) applyTaskFilter(b *sqlb.Builder, f core.TaskFilter) error {
 	}
 	if q := strings.TrimSpace(f.Query); q != "" {
 		like := sqlb.ContainsPattern(q)
-		b.Where("(tasks.title LIKE ?"+sqlb.LikeEscape+" OR tasks.body LIKE ?"+sqlb.LikeEscape+")", like, like)
+		b.Where("("+b.FoldedLike("tasks.title")+" OR "+b.FoldedLike("tasks.body")+")", like, like)
 	}
 	applyTaskExclude(b, f.Exclude)
 	if err := sqlb.ApplyTextTerms(b, f.Text, "tasks.title", "tasks.body"); err != nil {

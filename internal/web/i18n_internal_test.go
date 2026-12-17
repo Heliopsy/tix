@@ -382,10 +382,8 @@ func goKeys() []string {
 	}
 	for _, kind := range core.Kinds {
 		out = append(out, headingFor(kind))
-		if hint := hintFor(kind); hint != "" {
-			out = append(out, hint)
-		}
 	}
+	out = append(out, errorHints...)
 	out = append(out, "internal error", "pruning removed records", "dry run: nothing was removed",
 		"Server default", "Browser default", "Back to where you were")
 	for _, p := range phrases {

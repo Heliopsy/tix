@@ -127,7 +127,8 @@ func (s Server) Attached(now time.Time) bool {
 // For a server that stopped heartbeating it measures to the last beat, not to
 // now. A process that died ten minutes ago has not been running for ten more
 // minutes, and a figure called uptime that keeps climbing for a dead server is
-// the kind of number somebody puts on a dashboard and then believes.
+// the kind of number somebody puts on a dashboard and then believes. It is
+// whole seconds: the status page printed "up 2h4m25.838841107s".
 func (s Server) UptimeAt(now time.Time) Duration {
 	until := now
 	if !s.Attached(now) {
@@ -136,7 +137,7 @@ func (s Server) UptimeAt(now time.Time) Duration {
 	if s.StartedAt.IsZero() || until.Before(s.StartedAt) {
 		return 0
 	}
-	return Duration(until.Sub(s.StartedAt))
+	return Duration(until.Sub(s.StartedAt).Truncate(time.Second))
 }
 
 // StatusAt renders the row as a reader receives it, judged against one instant.

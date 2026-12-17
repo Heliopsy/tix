@@ -19,10 +19,10 @@ func TestChecklistTermsMatchInMemoryAsTheStoresDo(t *testing.T) {
 	t.Parallel()
 	cases := map[string][]string{
 		"has:checklist":   {"Deploy the API gateway", "rotate API keys"},
-		"-has:checklist":  {"write runbook", "100% uptime_goal", "uptimeXgoal", "1000 things"},
+		"-has:checklist":  {"write runbook", "100% uptime_goal", "uptimeXgoal", "1000 things", "Имейли за поемане"},
 		"checklist:open":  {"rotate API keys"},
 		"checklist:done":  {"Deploy the API gateway"},
-		"-checklist:open": {"Deploy the API gateway", "write runbook", "100% uptime_goal", "uptimeXgoal", "1000 things"},
+		"-checklist:open": {"Deploy the API gateway", "write runbook", "100% uptime_goal", "uptimeXgoal", "1000 things", "Имейли за поемане"},
 	}
 	for expr, want := range cases {
 		f, err := query.Parse(expr)
