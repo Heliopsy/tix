@@ -60,7 +60,7 @@ const (
 )
 
 // LocalHandle is the handle given to the actor synthesized for local use.
-const LocalHandle = "local"
+const LocalHandle = core.LocalActorHandle
 
 // KeyDrainMode is the configuration key selecting the webhook drain mode.
 const KeyDrainMode = "webhooks.drain_mode"
@@ -571,6 +571,10 @@ func ensureLocalActor(ctx context.Context, st store.Store, scope core.TenantScop
 	})
 	if err != nil {
 		return nil, err
+	}
+	if found != nil && !core.BuiltInActor(found) {
+		return nil, core.Conflict("the actor %q in this tenant is not the local actor tix created; "+
+			"rename it before using the database without a token", handle)
 	}
 	if found == nil {
 		created := &core.Actor{TenantID: tenantID(scope), Kind: core.ActorUser, Handle: handle, DisplayName: localName()}

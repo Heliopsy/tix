@@ -386,7 +386,7 @@ func TestATakenTokenNameLeavesTheCodeWorking(t *testing.T) {
 	f := newPairingFixture(t)
 	issued := f.pairCI(t, core.CreatePairingInput{Name: "phone"})
 	squatter, err := f.l.CreateToken(authContext(f.shell), core.CreateTokenInput{Name: "phone",
-		Scopes: []core.Scope{core.ScopeTaskRead}})
+		ActorID: f.ci.ID, Scopes: []core.Scope{core.ScopeTaskRead}})
 	if err != nil {
 		t.Fatal(err)
 	}

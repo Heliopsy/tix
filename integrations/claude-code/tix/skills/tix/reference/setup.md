@@ -166,8 +166,8 @@ and reads are unaffected. `tix token rotate` keeps the setting.
 as `-p`/`--project` everywhere else (`--project infra` works); an unknown key
 or id is a clean `not_found`, exit `3`.
 
-Two live tokens of one tenant cannot share a name, since the name is what you
-pick by when you revoke:
+Two of your live tokens cannot share a name, since the name is what you pick
+by when you revoke (another person's token may use it):
 
 ```console
 $ tix token create ci-agent --scope task:read

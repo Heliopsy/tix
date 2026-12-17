@@ -224,11 +224,7 @@ func (l *Local) createInvitedUser(ctx context.Context, m *mutation, email string
 	if handle == "" {
 		return "", core.Invalid("a user needs a handle").WithDetail(core.DetailField, "handle")
 	}
-	switch _, err := m.tx.GetActorByHandle(ctx, handle); {
-	case err == nil:
-		return "", core.Conflict("handle %q is already in use; pass another handle", handle).
-			WithDetail(core.DetailField, "handle")
-	case !core.IsKind(err, core.KindNotFound):
+	if err := handleFree(ctx, m.tx, handle); err != nil {
 		return "", err
 	}
 	display := strings.TrimSpace(in.DisplayName)

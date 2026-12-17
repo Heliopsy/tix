@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
 	"regexp"
 	"slices"
 	"strconv"
@@ -324,16 +325,32 @@ func freeHandleNear(ctx context.Context, tx store.Tx, preferred, email string) (
 	if len(base) > 32 {
 		base = base[:32]
 	}
-	for n := 1; n <= 100; n++ {
+	return pickHandle(ctx, tx, base, "-")
+}
+
+// handleTries is how many numbered handles a picker tries before it takes a
+// random suffix, so a run of squatted names costs a person their number and
+// never their account.
+const handleTries = 20
+
+// pickHandle returns base, else base with the first free number after it,
+// else base with a random suffix. Reserved handles count as taken.
+func pickHandle(ctx context.Context, tx store.Tx, base, sep string) (string, error) {
+	for n := 1; n <= handleTries; n++ {
 		handle := base
 		if n > 1 {
-			handle = base + "-" + strconv.Itoa(n)
+			handle = base + sep + strconv.Itoa(n)
 		}
-		switch _, err := tx.GetActorByHandle(ctx, handle); {
-		case core.IsKind(err, core.KindNotFound):
-			return handle, nil
-		case err != nil:
-			return "", err
+		taken, err := handleTaken(ctx, tx, handle)
+		if err != nil || !taken {
+			return handle, err
+		}
+	}
+	for range handleTries {
+		handle := base + "-" + strings.ToLower(rand.Text()[:8])
+		taken, err := handleTaken(ctx, tx, handle)
+		if err != nil || !taken {
+			return handle, err
 		}
 	}
 	return "", core.Conflict("no free handle near %q in this tenant", base)

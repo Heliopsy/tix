@@ -604,3 +604,22 @@ func TestAStopBeforeServeRegistersTheListenerStillEndsServe(t *testing.T) {
 		})
 	}
 }
+
+// A sandbox whose visitor handle is held by anything but the visitor tix
+// created refuses the connection rather than adopting that actor.
+func TestTheVisitorIsNeverAdoptedFromASquatter(t *testing.T) {
+	p, _, st := newProvisioner(t)
+	ctx := context.Background()
+	tenant := core.Tenant{Key: "sbx-squat", Name: "Squat"}
+	if err := st.Unscoped(ctx, func(u store.UnscopedTx) error { return u.CreateTenant(ctx, &tenant) }); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Update(ctx, core.TenantScope{TenantID: tenant.ID}, func(tx store.Tx) error {
+		return tx.CreateActor(ctx, &core.Actor{Kind: core.ActorAgent, Handle: visitorHandle, OwnerID: "someone"})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if a, err := p.visitor(ctx, tenant.ID); !core.IsKind(err, core.KindConflict) {
+		t.Fatalf("visitor over a squatter = %+v, %v; want a conflict", a, err)
+	}
+}

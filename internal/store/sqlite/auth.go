@@ -72,6 +72,12 @@ func (t *tx) SetActorOwner(ctx context.Context, actorID, ownerID string) error {
 	return nil
 }
 
+// CountOwnedAgents counts the agents a person owns, disabled ones included.
+func (t *tx) CountOwnedAgents(ctx context.Context, ownerID string) (int, error) {
+	return t.count(ctx, t.builder("actors").Where("owner_id = ?", ownerID).Where("kind = ?", string(core.ActorAgent)),
+		"counting the agents of %q", ownerID)
+}
+
 // GetActor returns an actor by identifier.
 func (t *tx) GetActor(ctx context.Context, actorID string) (*core.Actor, error) {
 	return t.actorWhere(ctx, "id = ?", actorID, "actor %q", actorID)
@@ -591,22 +597,27 @@ func (t *tx) GetToken(ctx context.Context, id string) (*core.APIToken, error) {
 	return &tk, nil
 }
 
-// GetLiveTokenByName returns the unrevoked token of this tenant carrying a
-// name, which the live-name unique index makes at most one.
-func (t *tx) GetLiveTokenByName(ctx context.Context, name string) (*core.APIToken, error) {
+// ListLiveTokensByName returns the unrevoked tokens of this tenant carrying a
+// name, at most one per actor.
+func (t *tx) ListLiveTokensByName(ctx context.Context, name string) ([]core.APIToken, error) {
 	b := t.builder("api_tokens").Select(tokenColumns...).
 		Where("name = ?", name).
 		Where("revoked_at IS NULL").
-		Limit(1)
-	q, args := b.SelectQuery()
-	tk, err := scanToken(t.ex.QueryRowContext(ctx, q, args...))
+		OrderBy("id", core.Ascending)
+	rows, err := t.query(ctx, b, "finding api tokens named %q", name)
 	if err != nil {
-		if core.IsKind(err, core.KindNotFound) {
-			return nil, core.NotFound("api token %q", name)
-		}
 		return nil, err
 	}
-	return &tk, nil
+	defer func() { _ = rows.Close() }()
+	out := []core.APIToken{}
+	for rows.Next() {
+		v, err := scanToken(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, mapRowsErr(rows, "finding api tokens")
 }
 
 // ListTokens returns an actor's tokens.
@@ -633,10 +644,11 @@ func (t *tx) ListTokens(ctx context.Context, actorID string) ([]core.APIToken, e
 	return out, mapRowsErr(rows, "listing api tokens")
 }
 
-// TokenNameInUse reports whether an unrevoked token of this tenant already
+// TokenNameInUse reports whether an unrevoked token of the actor already
 // carries the given name.
-func (t *tx) TokenNameInUse(ctx context.Context, name string) (bool, error) {
+func (t *tx) TokenNameInUse(ctx context.Context, actorID, name string) (bool, error) {
 	b := t.builder("api_tokens").
+		Where("actor_id = ?", actorID).
 		Where("name = ?", name).
 		Where("revoked_at IS NULL")
 	n, err := t.count(ctx, b, "checking the name of api token %q", name)

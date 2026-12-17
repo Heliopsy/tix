@@ -173,6 +173,9 @@ type TokenHolder struct {
 	ActorID   string
 	OwnerID   string
 	ProjectID string
+	// TokenID is the token in question, when there is one, so a rotation can
+	// tell a token rotating itself from one rotating a sibling.
+	TokenID string
 }
 
 // Speaks reports whether the token's holder is the actor itself or an agent
@@ -207,16 +210,16 @@ func (p Policy) CanManageToken(actor *core.Actor, h TokenHolder) error {
 	return p.ownAccount(actor, "managing your own tokens with a token needs the account:read scope")
 }
 
-// CanRotateToken decides whether the actor may rotate a token held as h. The
-// token's own actor may, so an agent rotates its credential without
-// token:admin; a pinned caller only a token pinned to its own project, or it
-// could mint itself an unpinned one through a sibling. Anybody else is
-// decided by CanManageToken.
+// CanRotateToken decides whether the actor may rotate a token held as h. A
+// token may rotate itself, so an agent renews its credential without
+// token:admin, and a signed-in person their own tokens. Any other rotation,
+// a script's token rotating a sibling included, is decided by CanManageToken,
+// which asks for a credential that speaks for the person.
 func (p Policy) CanRotateToken(actor *core.Actor, h TokenHolder) error {
 	if actor == nil {
 		return core.Unauthenticated("no authenticated actor")
 	}
-	if h.ActorID != actor.ID {
+	if h.ActorID != actor.ID || actor.TokenID != "" && h.TokenID != actor.TokenID {
 		return p.CanManageToken(actor, h)
 	}
 	if actor.ScopedToProject() && h.ProjectID != actor.ProjectID {

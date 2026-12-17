@@ -151,17 +151,121 @@ Without `token:admin`, revoking or rotating a token that is neither the caller's
 - **WHEN** alice lists bob's tokens
 - **THEN** it is refused as permission denied naming `token:admin`
 
+### Requirement: Built-in handles are reserved
+
+The handles of the actors tix creates for itself (`local`, `visitor`, `system`, `scim`) SHALL be refused for every person and agent created by any path, and the pickers choosing a handle for somebody signing in SHALL skip them. A bootstrap finding its handle held by anything but the actor it created SHALL refuse rather than adopt it.
+
+#### Scenario: A member cannot take the local handle
+
+- **WHEN** a member creates an agent with the handle `local`
+- **THEN** the creation is refused as a conflict
+
+#### Scenario: The local bootstrap refuses a squatter
+
+- **GIVEN** a tenant where an owned agent holds the handle `local`
+- **WHEN** the command line opens that tenant without a token
+- **THEN** it is refused as a conflict and acts as nobody
+
+### Requirement: A person owns a bounded number of agents
+
+A person without `token:admin` SHALL own at most twenty agents; creating another SHALL be refused as a conflict. An admin SHALL NOT be held to it.
+
+#### Scenario: The twenty-first agent
+
+- **GIVEN** a member who owns twenty agents
+- **WHEN** they create another
+- **THEN** the creation is refused as a conflict
+
+### Requirement: A handle picked for a person never runs out
+
+The handle chosen for somebody signed in by single sign-on, signed up or provisioned by SCIM SHALL be the name asked for, else that name with the first free number of the first twenty, else that name with a random suffix, so a run of taken handles never refuses the person.
+
+#### Scenario: Twenty squatted numbers
+
+- **GIVEN** a tenant where `jane` and `jane-2` to `jane-20` are taken
+- **WHEN** Jane signs in for the first time by single sign-on
+- **THEN** her account is created with a handle starting `jane-`
+
 ## MODIFIED Requirements
+
+### Requirement: A live API token's name identifies exactly one token
+
+Within one actor, no two API tokens that are neither revoked nor deleted SHALL carry the same name. A creation naming a name a live token of the same actor already holds SHALL be refused as a conflict. A name another actor's token holds SHALL be accepted, so a name is neither disclosed nor squatted across people.
+
+#### Scenario: A second live token cannot take a name
+
+- **GIVEN** a person holding a live token named `ci`
+- **WHEN** they create a second token named `ci`
+- **THEN** the creation is refused as a conflict
+
+#### Scenario: Two people may each name a token the same
+
+- **GIVEN** a person holding a live token named `ci`
+- **WHEN** another person creates a token named `ci`
+- **THEN** the creation succeeds
+
+### Requirement: Token name uniqueness is enforced by the service and the store
+
+The rule that no two live tokens of an actor share a name SHALL be enforced in the service layer, so every surface that mints a token is held to it, and SHALL additionally be enforced by the store, so two creations that race cannot both insert.
+
+#### Scenario: Upgrading a database that already holds duplicates
+
+- **GIVEN** a database holding two live tokens of one tenant both named `ci`
+- **WHEN** the schema is migrated
+- **THEN** both tokens still authenticate and the older still carries the name `ci`
+
+### Requirement: An API token can be rotated
+
+The system SHALL rotate an API token in one step: it SHALL mint a token for the same actor with the same name, scopes and project, return its value once, and retire the old token in the same transaction. A token SHALL be addressed by identifier or by live name; a name SHALL resolve among the tokens the caller may manage, the caller's own first, and a name several of them carry SHALL be refused asking for the identifier or the actor.
+
+#### Scenario: Rotating replaces the token
+
+- **GIVEN** a live token named "worker"
+- **WHEN** it is rotated with no grace
+- **THEN** a new token named "worker" with the same scopes and project is returned with its value
+- **AND** the old token's value is refused as unauthenticated
+
+#### Scenario: Rotating by name
+
+- **WHEN** a person rotates a token by a name that they and another person both use
+- **THEN** their own token is rotated and the other person's is not considered
+
+### Requirement: A rotated token keeps its lifetime
+
+The new token SHALL expire after the old token's lifetime counted from the rotation, and SHALL NOT expire when the old token did not. When a token without `token:admin` rotates a token other than itself, the new token SHALL expire no later than the rotating token.
+
+#### Scenario: A 90 day token is good for another 90 days
+
+- **GIVEN** a token issued with a 90 day expiry, 80 days ago
+- **WHEN** it rotates itself
+- **THEN** the new token expires 90 days after the rotation
+
+#### Scenario: A non-expiring token stays non-expiring
+
+- **WHEN** a token without an expiry rotates itself
+- **THEN** the new token has no expiry
+
+#### Scenario: A short-lived token cannot rotate an immortal one into another immortal one
+
+- **GIVEN** a login token expiring in an hour and a token of the same person without an expiry
+- **WHEN** the login token rotates the other
+- **THEN** the new token expires within the hour
 
 ### Requirement: A token's own actor may rotate it
 
-The actor a token acts as SHALL be allowed to rotate it without `token:admin`, so an agent can rotate its own credential. A project-restricted caller SHALL rotate only a token restricted to its own project. The owner of an agent SHALL be allowed to rotate the agent's tokens, by the rules for managing them. Rotating any other actor's token SHALL require `token:admin`.
+A token SHALL be allowed to rotate itself without `token:admin`, so an agent can renew its own credential, and a signed-in person SHALL be allowed to rotate their own tokens. Rotating any other token, a sibling of the same actor included, SHALL follow the rules for managing tokens: `token:admin`, or a credential that speaks for the person rotating their own or their agent's token.
 
 #### Scenario: An agent rotates its own token
 
 - **GIVEN** an agent token holding only task scopes
 - **WHEN** the agent rotates that token
 - **THEN** the rotation succeeds
+
+#### Scenario: A script's token cannot rotate a sibling
+
+- **GIVEN** a person's token without `account:read`
+- **WHEN** it rotates another token of the same person
+- **THEN** the rotation is refused
 
 #### Scenario: Another actor's token needs token:admin
 

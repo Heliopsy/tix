@@ -23,6 +23,11 @@ const (
 	subjectActor = "actor"
 )
 
+// maxOwnedAgents is how many agents a person without token:admin may own. It
+// bounds how many handles one member can hold, so a run of agents cannot crowd
+// out the names people signing in later would get.
+const maxOwnedAgents = 20
+
 // CreateAgent adds an agent owned by the caller; see core.Service.
 func (l *Local) CreateAgent(ctx context.Context, in core.CreateAgentInput) (*core.Actor, error) {
 	actor, err := l.caller(ctx)
@@ -49,6 +54,9 @@ func (l *Local) CreateAgent(ctx context.Context, in core.CreateAgentInput) (*cor
 		if err != nil {
 			return err
 		}
+		if err := ownsRoomForAnAgent(ctx, m.tx, actor, owner); err != nil {
+			return err
+		}
 		a := &core.Actor{Kind: core.ActorAgent, Handle: handle, DisplayName: strings.TrimSpace(in.DisplayName),
 			OwnerID: owner}
 		if err := m.tx.CreateActor(ctx, a); err != nil {
@@ -64,19 +72,48 @@ func (l *Local) CreateAgent(ctx context.Context, in core.CreateAgentInput) (*cor
 	return out, nil
 }
 
-// handleFree refuses a handle the tenant already uses, or one the product
-// answers itself.
+// handleFree refuses a handle the tenant already uses, or one reserved for an
+// actor tix creates for itself. Every path that names a new actor asks it.
 func handleFree(ctx context.Context, tx store.Tx, handle string) error {
-	conflict := core.Conflict("handle %q is already in use in this tenant; pass another handle", handle).
-		WithDetail(core.DetailField, "handle")
-	if handle == systemActorID || handle == core.SCIMAgentHandle {
-		return conflict
+	taken, err := handleTaken(ctx, tx, handle)
+	if err != nil {
+		return err
+	}
+	if taken {
+		return core.Conflict("handle %q is already in use in this tenant; pass another handle", handle).
+			WithDetail(core.DetailField, "handle")
+	}
+	return nil
+}
+
+// handleTaken reports whether a handle is reserved or held in the tenant, for
+// the pickers that try the next one rather than refuse.
+func handleTaken(ctx context.Context, tx store.Tx, handle string) (bool, error) {
+	if core.ReservedHandle(handle) {
+		return true, nil
 	}
 	switch _, err := tx.GetActorByHandle(ctx, handle); {
 	case err == nil:
-		return conflict
+		return true, nil
 	case !core.IsKind(err, core.KindNotFound):
+		return false, err
+	}
+	return false, nil
+}
+
+// ownsRoomForAnAgent refuses a person without token:admin who already owns
+// maxOwnedAgents agents.
+func ownsRoomForAnAgent(ctx context.Context, tx store.Tx, caller *core.Actor, owner string) error {
+	if owner == "" || caller.HasScope(core.ScopeTokenAdmin) {
+		return nil
+	}
+	n, err := tx.CountOwnedAgents(ctx, owner)
+	if err != nil {
 		return err
+	}
+	if n >= maxOwnedAgents {
+		return core.Conflict("you own %d agents, the most a person without token:admin may; "+
+			"remove one or ask an admin to create it", n)
 	}
 	return nil
 }

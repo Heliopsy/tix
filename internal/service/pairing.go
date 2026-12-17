@@ -119,7 +119,7 @@ func (l *Local) tokenPairing(ctx context.Context, in core.CreatePairingInput) (*
 			}
 			row.ProjectID = project.ID
 		}
-		if err := checkTokenName(ctx, tx, tok.Name); err != nil {
+		if err := checkTokenName(ctx, tx, target.ID, tok.Name); err != nil {
 			return err
 		}
 		if row.TokenExpiresAt, err = l.selfServiceExpiry(ctx, tx, actor, row.TokenExpiresAt); err != nil {
@@ -276,7 +276,7 @@ func (l *Local) redeemToken(ctx context.Context, scope core.TenantScope, hash st
 		if err != nil {
 			return err
 		}
-		if err := checkTokenName(ctx, m.tx, p.TokenName); err != nil {
+		if err := checkTokenName(ctx, m.tx, p.ActorID, p.TokenName); err != nil {
 			return err
 		}
 		minted, err := auth.MintAPIToken(l.clock, scope.TenantID, core.CreateTokenInput{

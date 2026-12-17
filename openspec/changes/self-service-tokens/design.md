@@ -13,8 +13,11 @@ The service resolves the token's holder (the actor it acts as) and, for an agent
    or longer-lived sibling, nor revoke the person's sign-in.
 3. And the holder has to be the caller itself, or an agent whose owner is the caller.
 
-Rotation keeps its own first rule: a token's own actor may rotate it, pinned or not, as before.
-Anything else goes through `CanManageToken`.
+Rotation keeps one rule of its own: a token may rotate itself, pinned or not, and a signed-in person
+their own tokens. Anything else, a script's token rotating a sibling of the same person included, goes
+through `CanManageToken`. A rotation by a token without `token:admin` of any token but itself is capped
+at the rotating token's expiry, as minting is (`withinMinter`); otherwise a one-hour login token could
+rotate an immortal token into another immortal one. A token rotating itself keeps its lifetime.
 
 The ceiling on scopes is `checkMintScopes`/`checkMintTarget`, unchanged: every scope held by the
 caller, `global:admin` only for a global admin holder, `account:read` only for the caller's own
@@ -30,11 +33,27 @@ that the identifier, or for rotation the name, belongs to somebody. Listing anot
 stays `forbidden`: the actor is public in the directory, so there is nothing to hide about it, and the
 refusal names `token:admin`.
 
-Token names stay unique among the tenant's live tokens. Rotation and revocation by name rely on it,
-and the docs promise it. The consequence is that a member choosing a name somebody else's live token
-holds is told the name is taken; nothing else about that token is said. Scoping names per actor would
-change what `tix token rotate NAME` means for every admin script, which is not worth one bit of
-information.
+Token names are unique per actor, not per tenant (migration `token_name_per_actor` swaps the partial
+index). Tenant-wide names made every name a probe once viewers could mint ("is there a token called
+deploy?") and let a viewer squat a name an admin wanted. Revocation is by identifier, and the admin
+listing names each token's owner, so the original reason for tenant-wide names is gone. Rotation by
+name resolves among the tokens the caller may manage: its own first, then its agents', every token for
+`token:admin`. A name several of those carry is refused asking for the identifier or `--actor`. Every
+miss reads the same `api token "REF" not found`, whether nothing holds the reference or somebody else
+does, with or without `--actor`.
+
+### Reserved handles and squatting
+
+`local`, `visitor`, `system` and `scim` name the actors tix creates for itself, and the bootstraps find
+them by handle. `core.ReservedHandle` lists them and `handleFree` refuses them on every path that names
+a new actor: agents, people, invites, tenant admins, sync placeholders, and the sign-in pickers skip
+them. The local and sandbox bootstraps also refuse an actor under their handle that is not one they
+could have made (a user kind with no account and no owner, `core.BuiltInActor`), so a database that
+already holds a squatter fails loudly instead of running the operator as it.
+
+A person without `token:admin` owns at most 20 agents, so one member cannot hold a long run of
+handles. The SSO, sign-up and SCIM pickers try the name, then its first 20 numbers, then a random
+8-character suffix, so a person signing in is never refused because their name was taken.
 
 ## Agents
 

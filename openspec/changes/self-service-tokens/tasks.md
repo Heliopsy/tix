@@ -26,3 +26,10 @@
 - [x] 4.4 Browser: Tokens screen for everyone, New agent on the directory, owner and transfer on the actor screen, connect screen
 - [x] 4.5 Bulgarian strings
 - [x] 4.6 Docs, the skill, tix-mobile issue
+
+## 5. Security review
+
+- [x] 5.1 Reserved built-in handles on every creation path; local and sandbox bootstraps refuse squatters
+- [x] 5.2 Rotation capped at the rotating token's expiry; a token rotates only itself unless it speaks for the person
+- [x] 5.3 Token names unique per actor; identical not-found answers when rotating
+- [x] 5.4 At most 20 agents per person without token:admin; handle pickers fall back to a random suffix

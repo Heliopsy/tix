@@ -169,7 +169,7 @@ func TestTheProvisioningScopeNeedsItsIssuerToStayAnAdmin(t *testing.T) {
 	var own *core.APIToken
 	bg := context.Background()
 	if err := f.l.store.View(bg, f.scope, func(tx store.Tx) error {
-		found, err := tx.GetLiveTokenByName(bg, core.SCIMTokenName)
+		found, err := liveTokenNamed(bg, tx, core.SCIMTokenName)
 		own = found
 		return err
 	}); err != nil {

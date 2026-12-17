@@ -330,7 +330,7 @@ func (f selfFixture) tokenNamed(t *testing.T, name string) *core.APIToken {
 	bg := context.Background()
 	if err := f.l.store.View(bg, f.scope, func(tx store.Tx) error {
 		var err error
-		out, err = tx.GetLiveTokenByName(bg, name)
+		out, err = liveTokenNamed(bg, tx, name)
 		return err
 	}); err != nil {
 		t.Fatalf("reading token %s: %v", name, err)
@@ -388,7 +388,7 @@ func (f ssoFixture) liveToken(t *testing.T, name string) string {
 	var id string
 	bg := context.Background()
 	if err := f.l.store.View(bg, f.scope, func(tx store.Tx) error {
-		tok, err := tx.GetLiveTokenByName(bg, name)
+		tok, err := liveTokenNamed(bg, tx, name)
 		if err == nil {
 			id = tok.ID
 		}
@@ -705,4 +705,17 @@ func TestAnOwnerPairsTheirAgent(t *testing.T) {
 	_, err = f.l.CreatePairing(authContext(f.ada), core.CreatePairingInput{ActorID: bot.Handle,
 		Scopes: scopes(core.ScopeUserAdmin)})
 	wantRefused(t, "the owner pairing above themselves", err, core.KindForbidden, core.ScopeUserAdmin)
+}
+
+// liveTokenNamed is the one live token of a name in the tenant, for tests that
+// mint it once.
+func liveTokenNamed(ctx context.Context, tx store.Tx, name string) (*core.APIToken, error) {
+	named, err := tx.ListLiveTokensByName(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	if len(named) != 1 {
+		return nil, core.NotFound("%d live tokens named %q", len(named), name)
+	}
+	return &named[0], nil
 }

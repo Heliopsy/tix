@@ -651,6 +651,8 @@ type AuthTx interface {
 	UpdateActor(ctx context.Context, a *core.Actor) error
 	// SetActorOwner writes the person who owns an agent; empty clears it.
 	SetActorOwner(ctx context.Context, actorID, ownerID string) error
+	// CountOwnedAgents counts the agents a person owns.
+	CountOwnedAgents(ctx context.Context, ownerID string) (int, error)
 	// GetActorByUser returns this tenant's actor for an account.
 	GetActorByUser(ctx context.Context, userID string) (*core.Actor, error)
 	GetActorByHandle(ctx context.Context, handle string) (*core.Actor, error)
@@ -704,14 +706,15 @@ type AuthTx interface {
 	// GetToken returns one token of this tenant by identifier, so a caller
 	// that is about to change it can record whose it was.
 	GetToken(ctx context.Context, id string) (*core.APIToken, error)
-	// GetLiveTokenByName returns the unrevoked token of this tenant carrying
-	// the name, so a token can be addressed the way people remember it.
-	GetLiveTokenByName(ctx context.Context, name string) (*core.APIToken, error)
+	// ListLiveTokensByName returns the unrevoked tokens of this tenant
+	// carrying the name, at most one per actor, so a token can be addressed
+	// the way people remember it.
+	ListLiveTokensByName(ctx context.Context, name string) ([]core.APIToken, error)
 	ListTokens(ctx context.Context, actorID string) ([]core.APIToken, error)
-	// TokenNameInUse reports whether an unrevoked token of this tenant already
-	// carries the given name, whichever actor holds it. Revoked names are free
-	// again, which is the same window the unique index enforces.
-	TokenNameInUse(ctx context.Context, name string) (bool, error)
+	// TokenNameInUse reports whether an unrevoked token of the actor already
+	// carries the given name. Revoked names are free again, which is the same
+	// window the unique index enforces.
+	TokenNameInUse(ctx context.Context, actorID, name string) (bool, error)
 	RevokeToken(ctx context.Context, id string, at time.Time) error
 	// RevokeActorTokens revokes every token an actor holds, ending a rotated
 	// token's grace window as well.

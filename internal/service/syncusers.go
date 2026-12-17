@@ -192,7 +192,7 @@ func (r *syncRun) placeholderFor(ctx context.Context, m *mutation, value string)
 	if id, ok := r.users.placeholders[handle]; ok {
 		return id, nil
 	}
-	if _, taken := r.users.handles[handle]; taken {
+	if _, taken := r.users.handles[handle]; taken || core.ReservedHandle(handle) {
 		r.warn("assignee " + value + " needs placeholder handle " + handle +
 			", which a tix account holds; left unassigned")
 		return "", nil

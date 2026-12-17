@@ -171,11 +171,7 @@ func TestAnAgentRotatesItsOwnToken(t *testing.T) {
 	}
 	_, err = l.RotateToken(authContext(self), sibling.ID, core.RotateTokenInput{})
 	if !core.IsKind(err, core.KindForbidden) {
-		t.Fatalf("an agent rotating a sibling carrying a scope it lacks = %v, want forbidden", err)
-	}
-	var cerr *core.Error
-	if !errors.As(err, &cerr) || cerr.Details["scope"] != string(core.ScopeExport) {
-		t.Errorf("the refusal %v does not name the scope it lacks", err)
+		t.Fatalf("an agent rotating a sibling = %v, want forbidden: a token rotates only itself", err)
 	}
 }
 

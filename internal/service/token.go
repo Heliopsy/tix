@@ -147,7 +147,7 @@ func (l *Local) CreateToken(ctx context.Context, in core.CreateTokenInput) (*cor
 			in.ProjectID = project.ID
 		}
 		in.ActorID = target.ID
-		if err := checkTokenName(ctx, m.tx, in.Name); err != nil {
+		if err := checkTokenName(ctx, m.tx, target.ID, in.Name); err != nil {
 			return err
 		}
 		if in.ExpiresAt, err = l.selfServiceExpiry(ctx, m.tx, actor, in.ExpiresAt); err != nil {
@@ -286,14 +286,16 @@ func checkMintTarget(ctx context.Context, tx store.Tx, actor, target *core.Actor
 	return nil
 }
 
-// checkTokenName refuses a name a live token of this tenant already carries.
+// checkTokenName refuses a name a live token of the same actor already
+// carries. Names are unique per actor, not per tenant, so a name somebody
+// else holds is neither refused nor disclosed.
 //
 // The rule lives here rather than in the browser so the command line and the
 // HTTP API are held to it too. The check is inside the same transaction as the
 // insert, and a unique index backs it, because two creations racing under read
 // committed would both see the name free.
-func checkTokenName(ctx context.Context, tx store.Tx, name string) error {
-	taken, err := tx.TokenNameInUse(ctx, name)
+func checkTokenName(ctx context.Context, tx store.Tx, actorID, name string) error {
+	taken, err := tx.TokenNameInUse(ctx, actorID, name)
 	if err != nil {
 		return err
 	}
@@ -387,7 +389,9 @@ func tokenHolderOf(ctx context.Context, tx store.Tx, tok *core.APIToken) (authz.
 	case err != nil:
 		return authz.TokenHolder{}, err
 	}
-	return holderOf(a, tok.ProjectID), nil
+	h := holderOf(a, tok.ProjectID)
+	h.TokenID = tok.ID
+	return h, nil
 }
 
 // RotateToken replaces a live token with a new one of the same name, scopes
@@ -412,7 +416,7 @@ func (l *Local) RotateToken(ctx context.Context, ref string, in core.RotateToken
 		holder authz.TokenHolder
 	)
 	if err := l.read(ctx, actor, func(tx store.Tx) error {
-		if old, err = rotationSubject(ctx, tx, ref, in.ActorID); err != nil {
+		if old, err = rotationSubject(ctx, tx, actor, ref, in.ActorID); err != nil {
 			return err
 		}
 		holder, err = tokenHolderOf(ctx, tx, old)
@@ -451,16 +455,22 @@ func (l *Local) RotateToken(ctx context.Context, ref string, in core.RotateToken
 		if err := m.tx.RevokeToken(ctx, cur.ID, retireAt); err != nil {
 			return err
 		}
-		if err := checkTokenName(ctx, m.tx, cur.Name); err != nil {
+		if err := checkTokenName(ctx, m.tx, cur.ActorID, cur.Name); err != nil {
 			return err
 		}
 		issuer, err := tokenIssuer(ctx, m.tx, actor, cur.ActorID, cur.IssuedBy)
 		if err != nil {
 			return err
 		}
+		expires := rotatedExpiry(cur, m.now)
+		if cur.ID != actor.TokenID {
+			if expires, err = l.selfServiceExpiry(ctx, m.tx, actor, expires); err != nil {
+				return err
+			}
+		}
 		minted, err := auth.MintAPIToken(l.clock, actor.TenantID, core.CreateTokenInput{
 			Name: cur.Name, ActorID: cur.ActorID, Scopes: cur.Scopes, ProjectID: cur.ProjectID,
-			ExpiresAt: rotatedExpiry(cur, m.now), RequireClaim: cur.RequireClaim,
+			ExpiresAt: expires, RequireClaim: cur.RequireClaim,
 		})
 		if err != nil {
 			return err
@@ -489,30 +499,59 @@ func (l *Local) RotateToken(ctx context.Context, ref string, in core.RotateToken
 }
 
 // rotationSubject resolves the token a rotation names, by identifier and then
-// by live name. A named actor that does not hold it hides it, so a script
-// pointed at the wrong agent rotates nothing.
-func rotationSubject(ctx context.Context, tx store.Tx, ref, actorRef string) (*core.APIToken, error) {
-	tok, err := tx.GetToken(ctx, ref)
-	if core.IsKind(err, core.KindNotFound) {
-		tok, err = tx.GetLiveTokenByName(ctx, ref)
-	}
-	if err != nil {
-		if core.IsKind(err, core.KindNotFound) {
-			return nil, core.NotFound("api token %q", ref)
+// by live name. Names are unique per actor, so a name is looked for among the
+// tokens the caller may manage: its own first, then its agents', and every
+// token for token:admin. A named actor that does not hold it hides it, so a
+// script pointed at the wrong agent rotates nothing. Every miss reads the same,
+// whether the token is missing or somebody else's.
+func rotationSubject(ctx context.Context, tx store.Tx, actor *core.Actor, ref, actorRef string) (*core.APIToken, error) {
+	missing := core.NotFound("api token %q", ref)
+	var holderID string
+	if strings.TrimSpace(actorRef) != "" {
+		holder, err := lookupActor(ctx, tx, actorRef)
+		if err != nil {
+			return nil, err
 		}
+		holderID = holder.ID
+	}
+	tok, err := tx.GetToken(ctx, ref)
+	switch {
+	case err == nil:
+		if holderID != "" && holderID != tok.ActorID {
+			return nil, missing
+		}
+		return tok, nil
+	case !core.IsKind(err, core.KindNotFound):
 		return nil, err
 	}
-	if strings.TrimSpace(actorRef) == "" {
-		return tok, nil
-	}
-	holder, err := lookupActor(ctx, tx, actorRef)
+	named, err := tx.ListLiveTokensByName(ctx, ref)
 	if err != nil {
 		return nil, err
 	}
-	if holder.ID != tok.ActorID {
-		return nil, core.NotFound("api token %q of actor %q", ref, actorRef)
+	var mine []core.APIToken
+	for _, t := range named {
+		if holderID != "" && t.ActorID != holderID {
+			continue
+		}
+		if t.ActorID == actor.ID && holderID == "" {
+			return &t, nil
+		}
+		h, err := tokenHolderOf(ctx, tx, &t)
+		if err != nil {
+			return nil, err
+		}
+		if h.Speaks(actor) || actor.HasScope(core.ScopeTokenAdmin) {
+			mine = append(mine, t)
+		}
 	}
-	return tok, nil
+	switch len(mine) {
+	case 0:
+		return nil, missing
+	case 1:
+		return &mine[0], nil
+	}
+	return nil, core.Conflict("%d tokens you manage are named %q; pass the token's identifier or --actor",
+		len(mine), ref)
 }
 
 // rotatable refuses a token with nothing live to replace. A retiring token is
