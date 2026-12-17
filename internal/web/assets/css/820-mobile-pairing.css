@@ -1,0 +1,7 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* The pairing code for the mobile app. The QR code keeps the enrolment
+   screen's white field (.qr); the link under it is long and unbroken, so it
+   wraps anywhere rather than widening the card past a phone's screen. */
+.pair-code .qr { width: 260px; }
+.pair-code code { word-break: break-all; }

@@ -168,6 +168,7 @@ the routes the server registers. The areas are the first segment of each operati
 | inbox | `POST /channel-deliveries/{id}/redeliver`, `GET /channels`, `POST /channels`, `PATCH /channels/{id}`, `DELETE /channels/{id}`, `GET /channels/{id}/deliveries`, `POST /channels/{id}/test`, `GET /inbox`, `GET /inbox/count`, `GET /inbox/prefs`, `PUT /inbox/prefs`, `POST /inbox/read-all`, `PUT /inbox/{id}/read`, `DELETE /inbox/{id}/read` |
 | invite | `GET /auth/invites/{token}`, `POST /auth/invites/{token}`, `GET /invites`, `POST /invites`, `DELETE /invites/{id}`, `POST /invites/{id}/reissue` |
 | member | `GET /members`, `POST /members`, `DELETE /members/{actorID}` |
+| pairing | `POST /auth/pair`, `POST /pairings` |
 | project | `GET /me/starred-projects`, `GET /projects`, `POST /projects`, `GET /projects/{ref}`, `PATCH /projects/{ref}`, `DELETE /projects/{ref}`, `GET /projects/{ref}/access`, `GET /projects/{ref}/deletion`, `PUT /projects/{ref}/grants`, `DELETE /projects/{ref}/grants/{subject}`, `GET /projects/{ref}/icon`, `PUT /projects/{ref}/restriction`, `PUT /projects/{ref}/star`, `DELETE /projects/{ref}/star` |
 | retention | `POST /prune`, `GET /retention`, `PUT /retention` |
 | scim | `GET /scim`, `POST /scim/disable`, `POST /scim/enable`, `PUT /scim/groups`, `DELETE /scim/groups/{group}`, `POST /scim/token` |
@@ -554,6 +555,51 @@ schedule), the certificates the metadata stopped naming in `idp_certificates_ret
 are trusted, and the settings an admin set in `idp_pinned`. A failed read is recorded and answered `502` for an
 unreachable IdP, `400` for metadata that is not valid; the provider keeps its certificates. A provider with no
 metadata URL is `422`. See [sso.md](sso.md#certificate-rollover).
+
+### Pairing the mobile app
+
+A pairing lets the tix mobile app connect from a scanned QR code. `POST /pairings` needs a credential and
+answers `201` with a one-time `code`, the `link` the QR code holds, `kind`, `actor_id`, `actor_handle`,
+`tenant_key` and `expires_at`, ten minutes on. Only the code's hash is stored, so the answer is the one place
+it appears. With no body, or no `scopes`, it pairs the caller's own sign-in, which a token cannot ask for
+(`403`). With `scopes` it is a token pairing: `actor_id` (a handle or an ID, the caller when empty), `name`,
+`project_id`, `expires_at` and `require_claim` describe the token, as `POST /tokens` takes them, and it needs
+exactly what minting that token needs. The link is built on the address the request reached, or
+`server.public_url` on a shared host.
+
+The link is versioned:
+
+```text
+tix://pair?v=1&server=https%3A%2F%2Ftix.example.com&tenant=acme&code=CODE
+```
+
+`server` is the server root, without `/api/v1`; `tenant` is the key to send as `X-Tix-Tenant`; `code` is 43
+characters of URL-safe base64. A reader refuses a link whose `v` it does not know, and a `server` that is not
+`http` or `https`. The app trades the code without a credential:
+
+```http
+POST /api/v1/auth/pair
+Content-Type: application/json
+X-Tix-Tenant: acme
+
+{"code": "CODE"}
+```
+
+The answer is `200` with `kind`, `tenant_id`, `tenant_key`, `actor_id` and `actor_handle`, and:
+
+- for `kind` `token`, `token`, the minted token with its value shown once, acting as the actor the pairing
+  named, with exactly the scopes, project, expiry and claim rule chosen when pairing;
+- for `kind` `session`, what `POST /auth/login` answers on the `cli` surface: a remembered `session`, or a
+  `challenge` when the person has a second factor or the tenant requires one there. The app finishes a
+  challenge on `POST /auth/login` with `ticket` and `code`, sending the same `X-Tix-Tenant`. A session paired
+  from a single sign-on session signs in with the same provider's method, so a tenant confining single sign-on
+  sessions holds the app's to the same rules.
+
+No cookie is set. An unknown, used or expired code is `401` `invalid credentials`, the same answer for each,
+and so is a code whose person has since been disabled or left the tenant. A code is taken by the call that
+redeems it, including one that answers a challenge. The route counts as a sign-in attempt and shares the
+per-address throttle, so a burst past it is `429` with `Retry-After`. Creation and redemption are audited
+as `pairing.create` and `pairing.redeem`; the token or session is revoked like any other.
 
 ### Second factor
 

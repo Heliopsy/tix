@@ -283,6 +283,7 @@ func (rt *Router) register() {
 
 	rt.registerAuthRoutes()
 	rt.registerInviteRoutes()
+	rt.registerPairingRoutes()
 	rt.registerSignUpRoutes()
 	rt.registerTenantRoutes()
 	rt.registerGlobalAdminRoutes()

@@ -1841,6 +1841,30 @@ another project or deletes a task only while its actor holds a live claim on it.
 form comes back with it as it was sent, and the listing marks such a token *claim required* beside its name.
 See [agents.md](agents.md#tokens-that-require-a-claim).
 
+### Pairing the mobile app
+
+The tix mobile app connects by scanning a code, so nobody types the server address, the tenant or a password
+on a phone. There are three places to make one, and each answers its own submission with a page drawing the
+code as a QR code and the `tix://pair` link it holds, with a copy button. That page is the only place the code
+appears: the server keeps its hash, so no screen can draw it again, and the page is sent with
+`Referrer-Policy: no-referrer`.
+
+- **Settings, Mobile app** signs the app in as you. Your second factor is asked for on the phone wherever a
+  sign-in on the command line would ask for it, and a single sign-on session pairs a single sign-on session.
+  The app's sign-in then appears under Sessions, and is revoked there. A browser signed in with an API token
+  is offered no button, because a token cannot sign its person in elsewhere.
+- **Pair the mobile app** in the token form on the API tokens screen gives the app a token of yours with the
+  name, scopes, expiry and claim rule the form holds, instead of showing the value.
+- **Pair the mobile app** on an agent's actor screen gives the app a token acting as that agent, a service
+  account, with the scopes picked in its dialog. It is offered to a reader who may manage the agent's
+  credentials and needs exactly what issuing that token needs; the service refuses anyone else.
+
+The code works once, for ten minutes, and holds no token or password. The token a pairing gives the app is an
+ordinary one: it is listed, rotated and revoked with the rest, and the audit trail records the pairing
+(`pairing.create`), its redemption (`pairing.redeem`) and the token it minted. The link names the address the
+browser reached, or `server.public_url` on a shared host. [api.md](api.md#pairing-the-mobile-app) describes
+the link and the redemption for the app.
+
 ### Rotating a token
 
 On the API tokens screen every live token has a Rotate button beside Revoke, on the whole-tenant listing, on

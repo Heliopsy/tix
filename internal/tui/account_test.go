@@ -478,7 +478,7 @@ func TestTheSecondFactorIsRemovedAndItsCodesReplacedBehindAConfirmation(t *testi
 	}
 
 	m.form = AccountAddForm(m.mayPerform, svc.totp)
-	if m.form.Fields[0].Options[len(m.form.Fields[0].Options)-1] != addRecovery ||
+	if !slices.Contains(m.form.Fields[0].Options, addRecovery) ||
 		slices.Contains(m.form.Fields[0].Options, addFactor) {
 		t.Fatalf("an enrolled reader is offered %v", m.form.Fields[0].Options)
 	}
@@ -534,7 +534,7 @@ func TestTheAccountKeysAreDocumentedInTheHelpOverlay(t *testing.T) {
 	for _, e := range help {
 		descs = append(descs, e.Desc)
 	}
-	for _, want := range []string{"issue a token, enrol a key or a second factor", "revoke or remove the selected row", "tick a scope"} {
+	for _, want := range []string{"issue a token, enrol a key or a second factor, or pair the mobile app", "revoke or remove the selected row", "tick a scope"} {
 		if !slices.Contains(descs, want) {
 			t.Errorf("the account help does not list %q: %v", want, descs)
 		}

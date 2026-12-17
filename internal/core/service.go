@@ -618,6 +618,20 @@ type AuthService interface {
 	// token:admin, and the new token never carries a scope its rotator lacks.
 	RotateToken(ctx context.Context, id string, in RotateTokenInput) (*IssuedToken, error)
 
+	// CreatePairing issues a one-time code the tix mobile app scans to
+	// connect, returned once with the tix://pair link a QR code draws. With
+	// no scopes it signs the caller's own person in on the app, which a token
+	// may not ask for; with scopes it mints a token for the actor named, and
+	// needs exactly what minting that token needs. The code works once, for
+	// ten minutes, and is stored only as a hash.
+	CreatePairing(ctx context.Context, in CreatePairingInput) (*IssuedPairing, error)
+	// RedeemPairing trades a pairing code for what it was issued for,
+	// without a credential: a token, a session, or the second factor
+	// challenge a sign-in on the cli surface would answer, completed at the
+	// sign-in route. An unknown, used or expired code is refused as invalid
+	// credentials, alike.
+	RedeemPairing(ctx context.Context, in RedeemPairingInput) (*PairingResult, error)
+
 	// EnrolSSHKey registers a public key against an actor of this tenant, so
 	// that key can reach the terminal interface over SSH.
 	EnrolSSHKey(ctx context.Context, in EnrolSSHKeyInput) (*SSHKey, error)

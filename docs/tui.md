@@ -193,7 +193,7 @@ an action unbound.
 | `F` | reclaim the lease another worker holds, leaving the task where it is; clears the selected user's second factor on people | board, detail, people |
 | `N` | claim next from the queue | board, detail |
 | `t` | transition | board, detail |
-| `n` | new task, new project on the project list, new field or domain or member, new user or invite, new endpoint or sync source; a tenant, global admin, user or account on global admin; a token or key or second factor on account | board, detail, projects, project, tenant, people, integrations, global admin, account |
+| `n` | new task, new project on the project list, new field or domain or member, new user or invite, new endpoint or sync source; a tenant, global admin, user or account on global admin; a token or key or second factor, or a code for the mobile app, on account | board, detail, projects, project, tenant, people, integrations, global admin, account |
 | `e` | edit the whole task on one form; edits the project, the tenant, a user, an endpoint, a source, the retention windows or a tenant's user on their own screens | board, detail, project, tenant, people, integrations, global admin |
 | `P` | set priority, from the five | board, detail |
 | `p` | cycle priority one place down, wrapping from `P5` back to `P1` | board, detail |
@@ -972,8 +972,17 @@ token is. A token already rotated and still in its window is listed as `rotated,
 but not `R`. Rotating the token this session runs on with no window ends the session's own credential, so
 pick a window and point the context at the new value first.
 
-`n` asks what to add, offering only what your authority reaches: an API token, an SSH key, and either a
-second factor while none is on or new recovery codes once one is.
+`n` asks what to add, offering only what your authority reaches: an API token, an SSH key, either a
+second factor while none is on or new recovery codes once one is, and the mobile app.
+
+The mobile app draws a pairing code for the tix app to scan, locally and over SSH alike: a QR code where the
+terminal has colour and room, as an enrolment does, and the `tix://pair` link as text always. It signs the
+app in as you, asking for your second factor on the phone where you have one or the tenant requires it, and
+is not offered to a session running on an API token, which cannot sign its person in elsewhere. The
+code works once, for ten minutes, and `esc` closes it; it is not shown again. A token for a service account
+is paired with `tix pair --actor`, or from the actor's screen in the browser, because it takes scopes. A
+server with no public address has no link to draw, and the screen says to run `tix pair --public-url`. See
+[web-ui.md](web-ui.md#pairing-the-mobile-app).
 
 A token takes a name, an expiry from the browser's own choices (7, 30 or 90 days, a year, or never, with
 90 days proposed) and a preset to start from. The scope picker then takes the screen: the browser's groups
@@ -1077,7 +1086,7 @@ move files over SSH, since the listener never reads or writes a path on your mac
 ## What the terminal does not do
 
 The registry records, for every operation, either a terminal binding or a reason there is none, and marks
-a reason as a gap when the binding ought to exist. As of this writing there are 0 such gaps against 222
+a reason as a gap when the binding ought to exist. As of this writing there are 0 such gaps against 224
 operations: everything the terminal ought to do, it does, and what it does only in part is recorded as a
 limitation on the binding. A test asserts the exact number, so a new operation that arrives without a
 binding or a written reason fails it rather than growing the count quietly. Treat

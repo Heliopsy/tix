@@ -53,8 +53,11 @@ var subjectScope = map[string]core.Scope{
 	// and what it selects.
 	"calendar_feed": core.ScopeTokenAdmin,
 	"ssh_key":       core.ScopeTokenAdmin,
-	"user":          core.ScopeUserAdmin,
-	"membership":    core.ScopeUserAdmin,
+	// A pairing says who connected a phone and with which scopes; it ends in
+	// a token or a session.
+	"pairing":    core.ScopeTokenAdmin,
+	"user":       core.ScopeUserAdmin,
+	"membership": core.ScopeUserAdmin,
 	// An invite names an address and the role it was offered.
 	"user_invite": core.ScopeUserAdmin,
 	// A grant names a person or a group and what they may do in a project.

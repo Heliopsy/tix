@@ -1844,6 +1844,25 @@ var registry = []Operation{
 		Web:  webPost(web.RouteTokenRotate),
 		TUI:  "account",
 	},
+	{
+		Name: "pairing.create", Method: "CreatePairing", Contract: Contract{Status: http.StatusCreated, OptionalBody: true},
+		CLI:  "tix pair",
+		HTTP: apiPost(wire.RoutePairings),
+		Web:  webPost(web.RoutePair),
+		Limits: []Limitation{{SurfaceTUI, "the account view pairs the signed-in person's own sign-in; " +
+			"a token pairing for a service account takes scopes, which the cli, the api and the browser's " +
+			"actor screen choose"}},
+		TUI: "account",
+	},
+	{
+		Name: "pairing.redeem", Method: "RedeemPairing", Contract: Contract{Public: true},
+		HTTP: apiPost(wire.RoutePairRedeem),
+		Exempt: []Exemption{
+			off(SurfaceCLI, "the mobile app redeems the code it scanned; a terminal signs in with tix login"),
+			off(SurfaceWeb, "the mobile app redeems the code it scanned; a browser signs in on its own sign-in screen"),
+			off(SurfaceTUI, "the interface opens on a session that already exists; the code is for the mobile app"),
+		},
+	},
 
 	{
 		Name: "sshkey.enrol", Method: "EnrolSSHKey", Contract: Contract{Status: http.StatusCreated},

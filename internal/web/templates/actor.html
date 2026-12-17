@@ -14,6 +14,7 @@
     <div class="headtip">{{template "avatar" $v.Avatar}}<h1>{{if $a.Handle}}{{$a.Handle}}{{else}}{{$a.ID}}{{end}}</h1>{{template "tip" (tip "Actor" "A person or an agent of this tenant, by the name others use for it. What it may do is not shown here." "docs/web-ui.md")}}</div>
     <p class="lede summary">{{if $a.DisplayName}}{{$a.DisplayName}} &middot; {{end}}<span class="chip">{{$a.Kind}}</span>{{if $v.Self}} <span class="muted">{{t "(you)"}}</span>{{end}}</p>
   </div>
+  {{if $v.CanPair}}<div class="pagehead-tools">{{template "dlg-open" (opener "actor-pair" (t "Pair the mobile app") "plus" "" .Here)}}</div>{{end}}
   {{template "help" $}}
 </div>
 
@@ -55,4 +56,31 @@
   <p class="empty quiet">{{t "No recorded activity."}}</p>
   {{end}}
 </section>
+
+{{if $v.CanPair}}
+{{/* A token for this service account, handed to the tix app as a one-time
+     code rather than as a value to copy. The fields are the token form's,
+     and the code is shown once, in the answer to this submission. */}}
+{{$d := .Dialog.For "actor-pair"}}
+{{$sh := shell "actor-pair" (t "Pair the mobile app") "" .Dialog .Here}}
+{{template "dlg-start" $sh}}
+<form method="post" action="/actors/{{$a.ID}}/pair" hx-boost="false">
+  {{template "csrf" .CSRF}}
+  <div class="headtip"><p>{{t "The tix app scans a code and gets a token acting as %s, with the scopes you tick. The code works once, for ten minutes." $a.Handle}}</p>{{template "tip" (tip "Pairing the mobile app" "The code works once, for ten minutes, and holds no password or token. The app trades it for its own sign-in or token, which you revoke like any other." "docs/web-ui.md")}}</div>
+  {{with $d.Errors.On ""}}{{template "field-error" .}}{{end}}
+  <label for="pair-name">{{t "Token name"}}</label>
+  <input id="pair-name" name="name" value="{{$v.Form.Name}}" placeholder="{{t "mobile and the date"}}"{{with $d.Errors.On "name"}} aria-invalid="true" aria-describedby="{{.ID}}"{{end}}>
+  {{with $d.Errors.On "name"}}{{template "field-error" .}}{{end}}
+  {{template "scope-picker" $v.Picker}}
+  {{with $d.Errors.On "scopes"}}{{template "field-error" .}}{{end}}
+  <label for="pair-expires">{{t "Expires"}}</label>
+  <select id="pair-expires" name="expires">
+    {{range $v.Expiry}}<option value="{{.Key}}" {{if $v.Form.ChoseExpiry .Key}}selected{{end}}>{{t .Label}}</option>{{end}}
+  </select>
+  {{with $d.Errors.On "expires"}}{{template "field-error" .}}{{end}}
+  <label for="pair-claim"><input id="pair-claim" type="checkbox" name="require_claim" value="1"{{if $v.Form.RequireClaim}} checked{{end}}> {{t "Require a claim before changing a task"}}</label>
+  <div class="actiondlg-foot">{{template "dlg-cancel" $sh.Back}}<button type="submit">{{t "Show the code"}}</button></div>
+</form>
+{{template "dlg-end"}}
+{{end}}
 {{end}}

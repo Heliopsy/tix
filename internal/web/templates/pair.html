@@ -1,0 +1,26 @@
+{{/*
+  A pairing code, shown in exactly one response: the answer to the creator's
+  own submission. Only the code's hash is stored, so no screen can draw it
+  again. The QR code is SVG drawn on the server and holds the tix://pair
+  link, which carries the server, the tenant and the one-time code, never a
+  token or a password.
+*/}}
+{{define "content"}}
+{{$v := .Data}}
+<p class="backlink"><a href="{{$v.Back}}">{{template "icon" "arrow-left"}}<span>{{t "Back"}}</span></a></p>
+<div class="headtip"><h1>{{t "Connect the mobile app"}}</h1>{{template "tip" (tip "Pairing the mobile app" "The code works once, for ten minutes, and holds no password or token. The app trades it for its own sign-in or token, which you revoke like any other." "docs/web-ui.md#pairing-the-mobile-app")}}</div>
+<p class="lede">{{if $v.Token}}{{t "Scan this with the tix app to connect it as %s with a token named %s." $v.Pairing.ActorHandle $v.Pairing.TokenName}}{{else}}{{t "Scan this with the tix app to sign it in as you."}}{{end}}</p>
+<section class="card pair-code" aria-labelledby="pair-heading">
+  <h2 id="pair-heading">{{tt "Works once, until %s" (when $v.Expires)}}</h2>
+  {{if $v.QR}}{{$v.QR}}{{else}}<p class="muted">{{t "The code could not be drawn here. Open the link below on the phone instead."}}</p>{{end}}
+  {{if $v.Pairing.Link}}
+  <p class="muted">{{t "Cannot scan it? Open this link on the phone."}}</p>
+  <div class="copyline">
+    <code id="pair-link">{{$v.Pairing.Link}}</code>
+    <button type="button" class="secondary" data-copy-target="pair-link">{{t "Copy"}}</button>
+  </div>
+  {{end}}
+  <p class="muted">{{if $v.Token}}{{t "The token appears under API tokens once the app has it."}}{{else}}{{t "The app's sign-in appears under Sessions once it has connected."}}{{end}}</p>
+</section>
+<p><a href="{{$v.Back}}">{{t "Done"}}</a></p>
+{{end}}

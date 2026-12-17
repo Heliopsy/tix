@@ -1067,7 +1067,8 @@ func (k KeyMap) offer(ctx ActionContext, actions ...gatedAction) []HelpEntry {
 func (k KeyMap) accountBindings() []viewAction {
 	return []viewAction{
 		{gatedAction{binding: k.New, methods: []string{"CreateToken", "EnrolSSHKey",
-			"BeginTOTPEnrolment", "RegenerateRecoveryCodes"}}, "issue a token, enrol a key or a second factor"},
+			"BeginTOTPEnrolment", "RegenerateRecoveryCodes", "CreatePairing"}},
+			"issue a token, enrol a key or a second factor, or pair the mobile app"},
 		{gatedAction{binding: k.Delete, methods: []string{"RevokeToken", "RevokeSSHKey", "RevokeSession", "RemoveTOTP"}},
 			"revoke or remove the selected row"},
 		{gatedAction{binding: k.Renew, methods: []string{"RotateToken"}}, "rotate the selected token"},

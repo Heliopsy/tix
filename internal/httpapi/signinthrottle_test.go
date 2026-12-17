@@ -18,7 +18,8 @@ import (
 // allowance comes back with time. Requests that are not sign-in attempts are
 // not counted.
 func TestSignInAttemptsAreThrottledPerAddress(t *testing.T) {
-	for _, path := range []string{wire.RouteSSHVerify, wire.InviteTokenPrefix + "tix_inv_nope", wire.RouteLogin} {
+	for _, path := range []string{wire.RouteSSHVerify, wire.InviteTokenPrefix + "tix_inv_nope", wire.RouteLogin,
+		wire.RoutePairRedeem} {
 		t.Run(path, func(t *testing.T) {
 			f := newFixtureWith(t, func(f *apiFixture, cfg *httpapi.Config) { cfg.Clock = f.clock })
 			junk := core.SSHLoginInput{PublicKey: "x", Signature: "x", Nonce: "x"}

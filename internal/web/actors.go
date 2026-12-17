@@ -43,6 +43,12 @@ type actorView struct {
 	// links.
 	CanAudit       bool
 	CanCredentials bool
+	// CanPair offers pairing the mobile app as this actor, a service
+	// account, with the token form's fields.
+	CanPair bool
+	Picker  scopePicker
+	Expiry  []tokenExpiry
+	Form    tokenForm
 	// Picture is the actor's picture controls, set when the reader may
 	// change it.
 	Picture *avatarForm
@@ -102,6 +108,18 @@ func (h *handler) renderActor(w http.ResponseWriter, r *http.Request, id string,
 		Self:           reader != nil && reader.ID == target.ID,
 		CanAudit:       reader.HasScope(core.ScopeAuditRead),
 		CanCredentials: reader.HasScope(core.ScopeTokenAdmin) && target.Kind != core.ActorSystem,
+	}
+	if data.CanPair = data.CanCredentials && target.Kind == core.ActorAgent; data.CanPair {
+		data.Form, data.Expiry = newTokenForm(), tokenExpiryChoices
+		if d := dialogOf(r).For(actorPairDialog); d.Refused() {
+			data.Form.Scopes = nil
+			for _, s := range d.Values["scopes"] {
+				data.Form.Scopes = append(data.Form.Scopes, core.Scope(s))
+			}
+			data.Form.Name, data.Form.Expiry = d.Value("name"), d.Value("expires")
+			data.Form.RequireClaim = d.Value("require_claim") != ""
+		}
+		data.Picker = newScopePicker(reader, data.Form.Scopes)
 	}
 	if mayChangeAvatar(reader, target) {
 		data.Picture = &avatarForm{Avatar: data.Avatar(), Error: avatarError, CSRF: csrfFrom(r)}
