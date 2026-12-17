@@ -848,7 +848,10 @@ send it yourself. A session against a local database knows no address of its own
 and the screen says to put the address people open tix at in front of it.
 
 `e` edits the selected user: display name, role, disabled, a new password at next sign-in, and the password
-itself, which is left alone while the field is empty. Only the fields you changed are sent. `R` re-issues the
+itself, which is left alone while the field is empty, and, for a reader holding `user:admin`, the handle, which
+renames them and keeps their identifier (see [tenancy.md](tenancy.md#renaming-a-handle)). Only the fields you
+changed are sent. An agent has no screen here: `tix actor rename OLD NEW` renames one, over the same SSH
+connection too. `R` re-issues the
 selected invite with a fresh expiry and shows the new link once; the old one stops. `F` clears the selected
 user's second factor, for somebody who lost both the device and the recovery codes. `X` deletes the selected
 user or revokes the selected invite. Clearing, deleting and revoking each ask first, naming the person.

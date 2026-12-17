@@ -32,6 +32,9 @@ type peopleState struct {
 	roles    map[string]core.Role
 	rolesErr string
 	invites  []core.Invite
+	// handles maps a user to their handle in this tenant, read from the
+	// directory, so the edit form can offer renaming them.
+	handles map[string]string
 
 	usersErr   string
 	invitesErr string
@@ -98,7 +101,7 @@ func PeopleView(s peopleState, style output.TimeStyle, now time.Time) []TenantLi
 	out = append(out, TenantLine{})
 	out = append(out, inviteLines(s, style, now)...)
 	if s.shown != nil {
-		out = append(append(out, TenantLine{}), ShownUserLines(*s.shown, s.roles[s.shown.ID], style)...)
+		out = append(append(out, TenantLine{}), ShownUserLines(*s.shown, s.roles[s.shown.ID], s.handles[s.shown.ID], style)...)
 	}
 	return out
 }
@@ -223,10 +226,13 @@ func IssuedLines(issued core.IssuedInvite, style output.TimeStyle) []TenantLine 
 }
 
 // ShownUserLines state one user in full, as `tix user show` does.
-func ShownUserLines(u core.User, role core.Role, style output.TimeStyle) []TenantLine {
+func ShownUserLines(u core.User, role core.Role, handle string, style output.TimeStyle) []TenantLine {
 	out := []TenantLine{{Text: "user " + u.Email + ":", Heading: true}}
 	row := func(label, value string) { out = append(out, tenantRow(label, value)) }
 	row("id", u.ID)
+	if handle != "" {
+		row("handle", handle)
+	}
 	row("name", orNone(u.DisplayName))
 	row("role", orNone(string(role)))
 	row("state", strings.TrimSpace(userState(u)))
@@ -346,26 +352,45 @@ func CreateInviteFrom(f Form) (core.CreateInviteInput, error) {
 const PeopleEditNote = "a password left empty is left as it is; disabling signs them out everywhere and revokes their tokens"
 
 // PeopleEditForm offers what one update can change about a user, opening on
-// the values they hold now so an untouched field is never sent.
-func PeopleEditForm(u core.User, role core.Role) Form {
+// the values they hold now so an untouched field is never sent. A handle is
+// offered when it is known and the reader may rename.
+func PeopleEditForm(u core.User, role core.Role, handle string, mayRename bool) Form {
 	roles := RoleOptions()
 	value := string(role)
 	if role == "" {
 		roles = append([]string{noRoleChange}, roles...)
 		value = noRoleChange
 	}
-	return Form{
-		Kind: formPeopleEdit, Title: "edit " + u.Email, Note: PeopleEditNote,
-		Fields: []FormField{
-			{Key: "name", Label: "display name", Value: u.DisplayName, Kind: FieldText, Limit: 200},
-			{Key: "role", Label: "role", Options: roles, Value: value},
-			{Key: "disabled", Label: "disabled", Options: switchOptions(),
-				Value: yesNo(u.DisabledAt != nil, yesValue, noValue)},
-			{Key: "change", Label: "new password at next sign-in", Options: switchOptions(),
-				Value: yesNo(u.RequirePasswordChange, yesValue, noValue)},
-			{Key: "password", Label: "set password", Kind: FieldText, Secret: true, Limit: 256},
-		},
+	fields := []FormField{
+		{Key: "name", Label: "display name", Value: u.DisplayName, Kind: FieldText, Limit: 200},
+		{Key: "role", Label: "role", Options: roles, Value: value},
+		{Key: "disabled", Label: "disabled", Options: switchOptions(),
+			Value: yesNo(u.DisabledAt != nil, yesValue, noValue)},
+		{Key: "change", Label: "new password at next sign-in", Options: switchOptions(),
+			Value: yesNo(u.RequirePasswordChange, yesValue, noValue)},
+		{Key: "password", Label: "set password", Kind: FieldText, Secret: true, Limit: 256},
 	}
+	if handle != "" && mayRename {
+		fields = append(fields, FormField{Key: "handle", Label: "handle", Value: handle, Kind: FieldText,
+			Limit: core.MaxHandleLength})
+	}
+	return Form{Kind: formPeopleEdit, Title: "edit " + u.Email, Note: PeopleEditNote, Fields: fields}
+}
+
+// RenameFrom is the rename an answered edit form asks for, and false when it
+// offered no handle or the reader left it as it was. Case is ignored, as the
+// service ignores it.
+func RenameFrom(handle string, f Form) (core.RenameActorInput, bool) {
+	next, offered := "", false
+	for _, field := range f.Visible() {
+		if field.Key == "handle" {
+			next, offered = strings.ToLower(strings.TrimSpace(field.Value)), true
+		}
+	}
+	if !offered || next == handle {
+		return core.RenameActorInput{}, false
+	}
+	return core.RenameActorInput{Handle: next}, true
 }
 
 // UpdateUserFrom is what an answered edit form asks UpdateUser for: the fields

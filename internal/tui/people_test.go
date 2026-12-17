@@ -29,6 +29,7 @@ type peopleFake struct {
 	revoked  []string
 	reissued map[string]core.ReissueInviteInput
 	cleared  []string
+	renamed  map[string]core.RenameActorInput
 	err      error
 }
 
@@ -47,7 +48,17 @@ func newPeopleFake() *peopleFake {
 		},
 		updated:  map[string]core.UpdateUserInput{},
 		reissued: map[string]core.ReissueInviteInput{},
+		renamed:  map[string]core.RenameActorInput{},
 	}
+}
+
+func (f *peopleFake) ListActors(context.Context, core.Page) ([]core.Actor, string, error) {
+	return []core.Actor{{ID: "a-ada", Handle: "ada"}, {ID: "a-grace", Handle: "grace"}}, "", nil
+}
+
+func (f *peopleFake) RenameActor(_ context.Context, ref string, in core.RenameActorInput) (*core.Actor, error) {
+	f.renamed[ref] = in
+	return &core.Actor{ID: ref, Handle: in.Handle}, f.err
 }
 
 func (f *peopleFake) ListUsers(_ context.Context, filter core.UserFilter) ([]core.User, string, error) {
@@ -401,4 +412,31 @@ func TestThePeopleScreenFiltersPeopleWithoutAFactor(t *testing.T) {
 	}
 	m = pressAll(t, m, "/")
 	peopleSection(t, m, "users (2):")
+}
+
+// The edit form's last field is the handle: changing it renames the person,
+// leaving it sends no rename, and a rename alone sends no update.
+func TestTheEditFormRenamesAPerson(t *testing.T) {
+	m, svc := peopleModel(t)
+	m = pressAll(t, m, "e", "tab", "tab", "tab", "tab", "tab")
+	if f, ok := m.form.Selected(); !ok || f.Key != "handle" || f.Value != "ada" {
+		t.Fatalf("the fifth tab lands on %+v, want the handle field holding ada", f)
+	}
+	for range len("ada") {
+		m, _ = m.reduce(pressKey("backspace"))
+	}
+	m = typeText(m, "Lovelace")
+	pressAll(t, m, "enter")
+	if in, ok := svc.renamed["a-ada"]; !ok || in.Handle != "lovelace" {
+		t.Fatalf("renamed = %+v, want a-ada to lovelace", svc.renamed)
+	}
+	if _, ok := svc.updated["a-ada"]; ok {
+		t.Errorf("a rename alone also sent an update: %+v", svc.updated["a-ada"])
+	}
+
+	m, svc = peopleModel(t)
+	pressAll(t, m, "e", "tab", "right", "enter")
+	if len(svc.renamed) != 0 {
+		t.Errorf("changing only the role sent a rename: %+v", svc.renamed)
+	}
 }

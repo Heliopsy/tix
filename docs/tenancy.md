@@ -226,7 +226,8 @@ and tokens in the tenant stop working.
 ### Renaming a handle
 
 A holder of `user:admin` gives a person or an agent a new handle with `tix user rename OLD NEW` (or
-`tix actor rename`, the same operation), `PUT /api/v1/actors/ID/handle`, or **Rename** on its actor screen:
+`tix actor rename`, the same operation), `PUT /api/v1/actors/ID/handle`, **Rename** on its actor screen in the
+browser, or the handle field of the terminal's people edit form (`@`, then `e`), which works over SSH too:
 
 ```sh
 tix user rename local ada

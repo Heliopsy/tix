@@ -13,7 +13,7 @@
 
 - [x] 3.1 `RenameActor` with audit and event, `SetActorHandle` on both engines
 - [x] 3.2 HTTP route, registry entry, `just openapi`, MCP picks it up
-- [x] 3.3 `tix actor rename` and `tix user rename`; the terminal interface exempt with its reason
+- [x] 3.3 `tix actor rename` and `tix user rename`; the handle field on the terminal people edit form, with agents recorded as a limitation
 - [x] 3.4 Rename on the actor screen, Bulgarian, German and French strings
 - [x] 3.5 The local and sandbox refusals name the command
 - [x] 3.6 Tests: service, HTTP, browser, and a person on `local` renamed then the command line working

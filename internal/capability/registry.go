@@ -1323,10 +1323,9 @@ var registry = []Operation{
 		CLI:   "tix actor rename",
 		HTTP:  apiPut(wire.RouteActorHandle),
 		Web:   webPost(web.RouteActorHandle),
-		Exempt: []Exemption{
-			off(SurfaceTUI, "the terminal interface has no directory view naming handles to rename one from; "+
-				"tix actor rename OLD NEW and tix user rename OLD NEW do it, over the same ssh connection too"),
-		},
+		TUI:   "people",
+		Limits: []Limitation{{SurfaceTUI, "the people screen's edit form renames a person; an agent has no " +
+			"terminal screen, so tix actor rename OLD NEW renames one, over the same ssh connection too"}},
 	},
 	{
 		Name: "user.create", Method: "CreateUser", Contract: Contract{Status: http.StatusCreated},

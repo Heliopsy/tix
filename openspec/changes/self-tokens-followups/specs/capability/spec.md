@@ -1,10 +1,10 @@
 ## ADDED Requirements
 
-### Requirement: Renaming a handle is exempt from the terminal interface
+### Requirement: Renaming a handle reaches every surface
 
-The `actor.rename` operation SHALL bind the command line, HTTP and the browser, and SHALL record a terminal exemption whose reason names the command that does it over the same SSH connection.
+The `actor.rename` operation SHALL bind the command line, HTTP, the browser and the terminal's people view, and SHALL record as a terminal limitation that an agent, which has no terminal screen, is renamed with the command over the same SSH connection.
 
-#### Scenario: The registry records the exemption
+#### Scenario: The registry records the binding and its limit
 
 - **WHEN** the registry is read for `RenameActor`
-- **THEN** it binds `tix actor rename`, the PUT route and the actor screen, and exempts the terminal with a reason
+- **THEN** it binds `tix actor rename`, the PUT route, the actor screen and the people view, with a terminal limitation naming the command for agents

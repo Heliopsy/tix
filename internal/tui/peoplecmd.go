@@ -3,6 +3,8 @@
 package tui
 
 import (
+	"context"
+
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"github.com/heliopsy/tix/internal/core"
@@ -16,6 +18,7 @@ type peopleMsg struct {
 	roles      map[string]core.Role
 	rolesErr   string
 	invites    []core.Invite
+	handles    map[string]string
 	usersErr   string
 	invitesErr string
 }
@@ -49,7 +52,7 @@ func (k KeyMap) peopleBindings() []viewAction {
 	return []viewAction{
 		{gatedAction{binding: k.Enter, methods: []string{"GetUser"}}, "show user"},
 		{gatedAction{binding: k.New, methods: []string{"CreateUser", "CreateInvite"}}, "new user or invite"},
-		{gatedAction{binding: k.Edit, methods: []string{"UpdateUser"}}, "edit user"},
+		{gatedAction{binding: k.Edit, methods: []string{"UpdateUser", "RenameActor"}}, "edit or rename user"},
 		{gatedAction{binding: k.Renew, methods: []string{"ReissueInvite"}}, "re-issue invite"},
 		{gatedAction{binding: k.Reclaim, methods: []string{"ClearUserTOTP"}}, "clear second factor"},
 		{gatedAction{binding: k.Filter, methods: []string{"ListUsers"}}, "only people without 2FA, or everybody"},
@@ -108,6 +111,7 @@ func (m Model) loadPeople() tea.Cmd {
 		} else {
 			out.users, out.more = users, next != ""
 		}
+		out.handles = directoryHandles(ctx, svc)
 		if invites, err := svc.ListInvites(ctx); err != nil {
 			out.invitesErr = err.Error()
 		} else {
@@ -130,11 +134,36 @@ func (m Model) loadPeople() tea.Cmd {
 	}
 }
 
+// directoryPages bounds how much of the directory the people screen reads for
+// handles; a tenant past it edits the rest without the handle field.
+const directoryPages = 4
+
+// directoryHandles maps every actor of the directory to its handle. A read
+// that fails leaves the map short, which only hides the handle field.
+func directoryHandles(ctx context.Context, svc core.Service) map[string]string {
+	out := map[string]string{}
+	page := core.Page{Limit: core.MaxPageLimit}
+	for range directoryPages {
+		actors, next, err := svc.ListActors(ctx, page)
+		if err != nil {
+			return out
+		}
+		for _, a := range actors {
+			out[a.ID] = a.Handle
+		}
+		if next == "" {
+			return out
+		}
+		page.Cursor = next
+	}
+	return out
+}
+
 // onPeople adopts a read, bounding the cursor to the rows that came back.
 func (m Model) onPeople(msg peopleMsg) (Model, tea.Cmd) {
 	p := m.people
 	p.users, p.more, p.invites = msg.users, msg.more, msg.invites
-	p.roles, p.rolesErr = msg.roles, msg.rolesErr
+	p.roles, p.rolesErr, p.handles = msg.roles, msg.rolesErr, msg.handles
 	p.usersErr, p.invitesErr, p.loaded = msg.usersErr, msg.invitesErr, true
 	p.sel = clamp(p.sel, 0, len(PeopleRows(p))-1)
 	if p.shown != nil && !hasUser(p.users, p.shown.ID) {
@@ -295,7 +324,7 @@ func (m Model) openPeopleEdit() (Model, tea.Cmd) {
 		return m, nil
 	}
 	m.people.issued = nil
-	return m.openForm(PeopleEditForm(u, m.people.roles[u.ID]))
+	return m.openForm(PeopleEditForm(u, m.people.roles[u.ID], m.people.handles[u.ID], m.mayPerform("RenameActor")))
 }
 
 // openReissue asks how long the selected invite's new link works.
@@ -377,14 +406,28 @@ func (m Model) applyPeopleEdit(form Form) (Model, tea.Cmd) {
 		return m, nil
 	}
 	in, changed := UpdateUserFrom(u, m.people.roles[u.ID], form)
-	if !changed {
+	rename, renaming := RenameFrom(m.people.handles[u.ID], form)
+	if !changed && !renaming {
 		m.status = "nothing changed for " + u.Email
 		return m, nil
 	}
 	svc, ctx := m.svc, m.ctx
 	return m, func() tea.Msg {
-		_, err := svc.UpdateUser(ctx, u.ID, in)
-		return peopleDoneMsg{verb: "edit " + u.Email, subject: u.Email, sentence: "updated " + u.Email, err: err}
+		if renaming {
+			if _, err := svc.RenameActor(ctx, u.ID, rename); err != nil {
+				return peopleDoneMsg{verb: "rename " + u.Email, subject: u.Email, retry: form, err: err}
+			}
+		}
+		if changed {
+			if _, err := svc.UpdateUser(ctx, u.ID, in); err != nil {
+				return peopleDoneMsg{verb: "edit " + u.Email, subject: u.Email, err: err}
+			}
+		}
+		sentence := "updated " + u.Email
+		if renaming {
+			sentence = "renamed " + u.Email + " to " + rename.Handle
+		}
+		return peopleDoneMsg{verb: "edit " + u.Email, subject: u.Email, sentence: sentence}
 	}
 }
 
