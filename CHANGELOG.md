@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.77.0](https://github.com/Heliopsy/tix/compare/v0.76.0...v0.77.0) (2026-12-17)
+
+
+### Features
+
+* **people:** rename handles and close the self-service token follow-ups ([#447](https://github.com/Heliopsy/tix/issues/447)) ([cb948c3](https://github.com/Heliopsy/tix/commit/cb948c3bd5910654106cb4206b67dd91741533d4))
+
 ## [0.76.0](https://github.com/Heliopsy/tix/compare/v0.75.0...v0.76.0) (2026-12-17)
 
 
