@@ -23,3 +23,19 @@
 - **GIVEN** the member alice owns `ci-bot`
 - **WHEN** alice runs `tix token create runner --actor ci-bot --scope task:read`
 - **THEN** the token is printed once and acts as `ci-bot`
+
+## MODIFIED Requirements
+
+### Requirement: A tenant login stores an API token
+
+`tix login --tenant KEY` against a server SHALL exchange the session for an API token of the person's actor in that tenant, carrying the person's role's scopes (`*` for an admin) and `account:read`, SHALL end the session, and SHALL write the token to the context. When the person may not mint a token there, it SHALL write nothing and say how to add a token instead.
+
+#### Scenario: Member without token authority
+
+- **WHEN** a person whose role in `test` may not mint tokens runs `tix login --tenant test`
+- **THEN** the command is refused, the sign-in session is ended and the configuration is unchanged
+
+#### Scenario: A viewer signs in to a tenant
+
+- **WHEN** a viewer of `test` runs `tix login --tenant test`
+- **THEN** the context holds a token of theirs carrying the viewer scopes and `account:read`, and not `*`

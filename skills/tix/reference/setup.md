@@ -205,6 +205,19 @@ tix token create ci-agent --expires 2027-01-01 --scope task:read
 tix token create ci-agent --expires never --scope task:read
 ```
 
+Your own tokens need no `token:admin`: any person, a viewer included, may
+create, list, rotate and revoke tokens acting as themselves, within their own
+scopes. A member may also create an agent and run its tokens:
+
+```sh
+tix actor create ci-bot
+tix token create ci --actor ci-bot --scope task:read --scope task:claim
+```
+
+The agent's tokens never do more than its owner may at the time they are
+used. Only `token:admin` hands an agent to somebody else
+(`tix actor transfer ci-bot --owner carol`).
+
 `token:admin` reaches the whole tenant's tokens, not only yours:
 `tix token ls --actor carol` lists hers, and `tix token rm ID` revokes any of
 them. Revoking a token that is not yours is recorded as `token.revoke_other`

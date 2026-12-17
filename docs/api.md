@@ -230,6 +230,12 @@ The `/api/v1/dav` routes in the table manage the caller's own app passwords and 
 person caller; an agent is `403`. They work from a session and from a personal API token, without
 `token:admin`. `POST /api/v1/tokens` refuses the `caldav` scope.
 
+The token routes need no `token:admin` for the caller's own tokens and those of the agents it owns, from a
+session or a token carrying `account:read`; somebody else's token answers `403` when listed and `404` when
+revoked or rotated. `POST /api/v1/actors` creates an agent owned by the caller and needs `task:write`;
+`PUT /api/v1/actors/{id}/owner` hands one over and needs `token:admin`. See
+[agents.md](agents.md#your-own-tokens-and-agents).
+
 | Route | Does |
 | --- | --- |
 | `GET /dav` | `enabled`, the absolute `url` of `/dav/`, the exact Basic `username`, `write` (whether the caller's role holds task write and task transition), the `collections` choices, and a `reason` when it is off |

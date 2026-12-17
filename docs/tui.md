@@ -973,7 +973,9 @@ but not `R`. Rotating the token this session runs on with no window ends the ses
 pick a window and point the context at the new value first.
 
 `n` asks what to add, offering only what your authority reaches: an API token, an SSH key, either a
-second factor while none is on or new recovery codes once one is, and the mobile app.
+second factor while none is on or new recovery codes once one is, and the mobile app. An API token acting as
+you needs no `token:admin`, so a viewer is offered one too, from a session or a token carrying
+`account:read`; a script's token and a token pinned to a project are not.
 
 The mobile app draws a pairing code for the tix app to scan, locally and over SSH alike: a QR code where the
 terminal has colour and room, as an enrolment does, and the `tix://pair` link as text always. It signs the

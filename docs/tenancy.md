@@ -213,7 +213,8 @@ A person's API tokens follow their role. Every request narrows the token to what
 included, so demoting somebody narrows the tokens they minted at once, and removing them from the tenant ends
 their sessions and revokes their tokens there. A token somebody mints for an agent is held to the same person:
 demoting them narrows it and removing them ends it, so rotate an agent's token as another admin before
-offboarding the person who issued it. Tokens minted from before the issuer was recorded take it from their
+offboarding the person who issued it. An agent with an owner answers to the owner too, whoever issued its
+tokens, so hand it over with `tix actor transfer` before the owner leaves. Tokens minted from before the issuer was recorded take it from their
 audit entry. The token `tix tenant scim enable` mints belongs to the tenant and names no issuer, so
 provisioning keeps working when that admin leaves.
 
@@ -508,10 +509,10 @@ tix --server https://tix.example.com login --tenant test --context test --email 
 
 It sends the key as `X-Tix-Tenant`, so a shared host signs in to that tenant, and a host bound to another
 tenant refuses it with nothing written. After the password and any second factor it mints an API token for
-the person's actor there, with scopes `*` and `account:read`, ends the sign-in session, and stores the token
-on the context `--context` names (else the current context, else one named after the tenant). The first
-context written becomes current. Minting a token needs the admin role in that tenant; anybody else is told so,
-nothing is written, and they add a token an admin gives them with `tix ctx add`.
+the person's actor there, with their role's scopes (`*` for an admin) and `account:read`, ends the sign-in
+session, and stores the token on the context `--context` names (else the current context, else one named after
+the tenant). The first context written becomes current. A viewer and a member get a token of their own as an
+admin does; see [agents.md](agents.md#your-own-tokens-and-agents).
 
 `tix tenant ls` then lists the person's tenants from whoami, with the role and handle in each, the current one
 marked, and the context holding a token for each. `tix whoami` prints the same list under the identity.

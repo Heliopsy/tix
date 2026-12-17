@@ -77,9 +77,7 @@ func (g *globals) storeTenantLogin(cmd *cobra.Command, ctx context.Context, tl *
 	defer func() { _ = sess.Close() }()
 	sess = sess.WithTenantHeader(tl.tenant)
 	name := "tix login " + tl.context + " " + time.Now().UTC().Format("20060102T150405Z")
-	issued, err := sess.CreateToken(ctx, core.CreateTokenInput{
-		Name: name, Scopes: []core.Scope{core.ScopeAll, core.ScopeAccountRead},
-	})
+	issued, err := mintLoginToken(ctx, sess, name)
 	if lerr := sess.Logout(ctx); lerr != nil {
 		g.diag(cmd, "the sign-in session could not be ended: %v", lerr)
 	}
@@ -168,4 +166,19 @@ func (g *globals) writeLoginContext(tl *tenantLogin, token string) (bool, error)
 func sameServer(a, b string) bool {
 	norm := func(s string) string { return strings.ToLower(strings.TrimRight(strings.TrimSpace(s), "/")) }
 	return a != "" && norm(a) == norm(b)
+}
+
+// mintLoginToken issues the signed-in person a token carrying their role's
+// scopes and account:read: an admin's is *, and anybody else's holds no more
+// than their role, since a token is never minted above its creator.
+func mintLoginToken(ctx context.Context, sess *client.Client, name string) (*core.IssuedToken, error) {
+	me, err := sess.WhoAmI(ctx)
+	if err != nil {
+		return nil, err
+	}
+	scopes := []core.Scope{core.ScopeAll}
+	if me.Role != "" && me.Role != core.RoleAdmin {
+		scopes = me.Role.Scopes()
+	}
+	return sess.CreateToken(ctx, core.CreateTokenInput{Name: name, Scopes: append(scopes, core.ScopeAccountRead)})
 }

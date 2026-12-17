@@ -4,6 +4,7 @@ package cmd
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -132,5 +133,26 @@ func TestLoginWithATenantIsRefusedOnAHostBoundToAnother(t *testing.T) {
 	}
 	if out := c.mustRun("ctx", "ls", "-o", "json").out; strings.Contains(out, `"test"`) {
 		t.Errorf("a refused login wrote a context: %s", out)
+	}
+}
+
+// A member signs in to a tenant and gets a token of their own, holding their
+// role's scopes rather than an admin's.
+func TestLoginWithATenantMintsAMembersOwnToken(t *testing.T) {
+	c, url := twoTenantCLI(t)
+	c.mustRun("user", "create", "mo@example.com", "--password", adaPassword, "--handle", "mo", "--role", "member")
+	c.mustRun("tenant", "user", "add", "test", "mo@example.com", "--role", "viewer")
+	got := c.run("--server", url, "login", "--tenant", "test", "--context", "mo-test",
+		"--email", "mo@example.com", "--password", adaPassword, "-o", "json")
+	if got.code != core.ExitOK {
+		t.Fatalf("a viewer's login --tenant exited %d\nstdout: %s\nstderr: %s", got.code, got.out, got.err)
+	}
+	var tokens []core.APIToken
+	if err := json.Unmarshal([]byte(c.mustRun("--ctx", "mo-test", "token", "ls", "-o", "json").out), &tokens); err != nil {
+		t.Fatal(err)
+	}
+	if len(tokens) != 1 || !slices.Contains(tokens[0].Scopes, core.ScopeAccountRead) ||
+		slices.Contains(tokens[0].Scopes, core.ScopeAll) || slices.Contains(tokens[0].Scopes, core.ScopeTaskWrite) {
+		t.Fatalf("the viewer's login token = %+v, want viewer scopes and account:read", tokens)
 	}
 }

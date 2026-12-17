@@ -47,8 +47,12 @@ func (t *tx) CreateActor(ctx context.Context, a *core.Actor) error {
 		Set("handle", a.Handle).
 		Set("display_name", a.DisplayName).
 		Set("user_id", sqlb.NullText(a.UserID)).
-		Set("owner_id", sqlb.NullText(a.OwnerID)).
 		Set("created_at", t.now())
+	if a.OwnerID != "" {
+		// Left out when unset so the insert also runs against a schema from
+		// before owners, as the migration tests rewind to.
+		ins = ins.Set("owner_id", a.OwnerID)
+	}
 	_, err := t.execInsert(ctx, ins, "creating actor %q", a.Handle)
 	return err
 }

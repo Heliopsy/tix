@@ -66,3 +66,47 @@ func TestActorLsLimitIsHonoured(t *testing.T) {
 		t.Error("a truncated listing reported no next cursor on stderr")
 	}
 }
+
+// An agent is created from the command line, handed to a person and back to
+// the tenant's admins; asking for both or neither is a usage error.
+func TestActorCreateAndTransfer(t *testing.T) {
+	c := newCLI(t)
+	db := filepath.Join(t.TempDir(), "actors.db")
+	c.mustRun("--db", db, "demo", "seed", "--days", "7")
+
+	var bot core.Actor
+	out := c.mustRun("--db", db, "actor", "create", "ci-bot", "--display-name", "CI bot", "-o", "json").out
+	if err := json.Unmarshal([]byte(out), &bot); err != nil {
+		t.Fatalf("actor create is not json: %v\n%s", err, out)
+	}
+	if bot.Kind != core.ActorAgent || bot.Handle != "ci-bot" || bot.DisplayName != "CI bot" || bot.OwnerID != "" {
+		t.Fatalf("created %+v, want an unowned agent ci-bot from the shell", bot)
+	}
+	if got := c.run("--db", db, "actor", "create", "ci-bot"); got.code != core.ExitConflict {
+		t.Errorf("a taken handle exited %d, want %d", got.code, core.ExitConflict)
+	}
+
+	var nadia core.Actor
+	if err := json.Unmarshal([]byte(c.mustRun("--db", db, "actor", "show", "nadia", "-o", "json").out), &nadia); err != nil {
+		t.Fatal(err)
+	}
+	var moved core.Actor
+	out = c.mustRun("--db", db, "actor", "transfer", "ci-bot", "--owner", "nadia", "-o", "json").out
+	if err := json.Unmarshal([]byte(out), &moved); err != nil {
+		t.Fatalf("actor transfer is not json: %v\n%s", err, out)
+	}
+	if moved.OwnerID != nadia.ID {
+		t.Errorf("owner after transfer = %q, want nadia %q", moved.OwnerID, nadia.ID)
+	}
+	out = c.mustRun("--db", db, "actor", "transfer", "ci-bot", "--none", "-o", "json").out
+	moved = core.Actor{}
+	if err := json.Unmarshal([]byte(out), &moved); err != nil || moved.OwnerID != "" {
+		t.Errorf("transfer --none answered %s, %v; want no owner", out, err)
+	}
+	for _, args := range [][]string{{}, {"--owner", "nadia", "--none"}} {
+		got := c.run(append([]string{"--db", db, "actor", "transfer", "ci-bot"}, args...)...)
+		if got.code != core.ExitUsage {
+			t.Errorf("transfer %v exited %d, want %d", args, got.code, core.ExitUsage)
+		}
+	}
+}

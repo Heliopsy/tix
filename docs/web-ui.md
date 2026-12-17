@@ -1678,7 +1678,10 @@ comment's author or a token's owner. It takes a handle as readily as an identifi
 does. It names the handle, display name, kind and identifier, links to the tasks assigned to the actor and,
 for a reader holding `token:admin`, to its API tokens and SSH keys, and lists its twenty latest audit
 entries worded as the activity feed words them, with **All activity** leading to the feed narrowed to it.
-A reader without `audit:read` is told the list needs that scope and still sees the rest. Like the
+A reader without `audit:read` is told the list needs that scope and still sees the rest. An agent's screen
+names its owner; the owner gets the link to its tokens and the pairing, and a reader holding `token:admin`
+gets **Hand over**, which gives the agent to another member or back to the admins. The directory's
+**New agent** creates an agent the reader owns, for a member or admin. Like the
 directory it never says what the actor may do: that is its own business, and yours is in Settings under
 Profile.
 
@@ -1796,7 +1799,7 @@ filled in for a reader allowed to read the tenant, and left out otherwise, since
 tenant. It reads as three steps:
 
 1. **Get a credential.** The token form with the scope picker below, drawn once for every tab that needs a
-   token. Only a reader holding `token:admin` gets the form; it also shows `tix token create` and
+   token. Every person signed in gets the form, for a token acting as themselves; it also shows `tix token create` and
    `tix token rotate --grace 10m`. SSH needs no token, and the step says so.
 2. **Pick how you connect.** A strip of five tabs: CLI, MCP, SSH, API and Skill.
 3. **Copy the commands** in the chosen tab. Each tab has a help button (?) opening its documentation section.

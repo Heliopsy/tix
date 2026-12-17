@@ -624,7 +624,7 @@ func TestCanManageToken(t *testing.T) {
 		{"login token, own agent", login, own, true, ""},
 		{"script token, own", script, self(script), false, core.ScopeAccountRead},
 		{"script token, own agent", script, own, false, core.ScopeAccountRead},
-		{"pinned login token, own", pinnedLogin, self(pinnedLogin), false, core.ScopeAccountRead},
+		{"pinned login token, own", pinnedLogin, self(pinnedLogin), false, core.ScopeTokenAdmin},
 		{"admin session, another person", roleActor(core.RoleAdmin), person, true, ""},
 		{"admin script token, another person", adminScript, person, true, ""},
 		{"pinned admin token, another person", pinnedAdmin, person, false, core.ScopeTokenAdmin},
