@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* An actor's picture takes the monogram's place: the same box and the same
+   circle as the class it shares (.avatar, .account-avatar), with the image
+   cropped to fill it rather than squeezed. The tile colour behind a
+   monogram would show through a transparent logo, so it is cleared. */
+img.avatar-pic {
+  object-fit: cover;
+  padding: 0;
+  background: none;
+  border-radius: 50%;
+}
+.actor-cell, .who-chip { display: inline-flex; align-items: center; gap: var(--space-2); }
+.headtip > .actor-avatar { width: 34px; height: 34px; font-size: var(--text-sm); }
+.avatar-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.avatar-ctl > .profile-avatar { width: 48px; height: 48px; font-size: var(--text-md); }
+.avatar-ctl input[type="file"] { max-width: 100%; }
+.proplabel > .avatar { width: 20px; height: 20px; }

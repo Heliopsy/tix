@@ -14,7 +14,7 @@ import (
 	sqlb "github.com/heliopsy/tix/internal/store/sql"
 )
 
-var actorColumns = []string{"id", "tenant_id", "kind", "handle", "display_name", "user_id", "disabled_at"}
+var actorColumns = []string{"id", "tenant_id", "kind", "handle", "display_name", "user_id", "disabled_at", "avatar_image"}
 
 func scanActor(s scanner) (core.Actor, error) {
 	var (
@@ -22,7 +22,7 @@ func scanActor(s scanner) (core.Actor, error) {
 		userID   sql.NullString
 		disabled sql.NullTime
 	)
-	if err := s.Scan(&a.ID, &a.TenantID, &a.Kind, &a.Handle, &a.DisplayName, &userID, &disabled); err != nil {
+	if err := s.Scan(&a.ID, &a.TenantID, &a.Kind, &a.Handle, &a.DisplayName, &userID, &disabled, &a.AvatarImage); err != nil {
 		return core.Actor{}, mapErr(err, "scanning actor")
 	}
 	a.UserID = userID.String

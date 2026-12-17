@@ -183,6 +183,8 @@ func TestGoGuardedRecoversOnlyWhenHosted(t *testing.T) {
 // invisible to TestEveryFileCallIsGuarded, so every flag that looks like a
 // path has to be named here before it can ship.
 var pathFlags = map[string]bool{
+	"account avatar set FILE":             true,
+	"actor avatar --out":                  true,
 	"artifact put --file":                 true,
 	"bundle import FILE":                  true,
 	"domain add --cert":                   true,

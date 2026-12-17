@@ -213,6 +213,9 @@ type User struct {
 	// DisplayName is the name shown for the user. Empty means the email is shown
 	// instead.
 	DisplayName string `json:"display_name,omitempty" yaml:"display_name,omitempty"`
+	// AvatarImage is the digest of the user's picture in this tenant, when
+	// one is set; the picture is read from GET /api/v1/actors/{id}/avatar.
+	AvatarImage string `json:"avatar_image,omitempty" yaml:"avatar_image,omitempty"`
 	// CreatedAt is when the user was created, RFC 3339.
 	CreatedAt time.Time `json:"created_at" yaml:"created_at"`
 	// UpdatedAt is when the user was last changed, RFC 3339.

@@ -652,6 +652,14 @@ type AuthTx interface {
 	GetActorByUser(ctx context.Context, userID string) (*core.Actor, error)
 	GetActorByHandle(ctx context.Context, handle string) (*core.Actor, error)
 	ListActors(ctx context.Context, page core.Page) ([]core.Actor, error)
+	// PutActorAvatar stores an actor's picture, replacing any it had, and
+	// sets its digest on the actor.
+	PutActorAvatar(ctx context.Context, img *core.AvatarImage) error
+	// GetActorAvatar reads an actor's picture.
+	GetActorAvatar(ctx context.Context, actorID string) (*core.AvatarImage, error)
+	// DeleteActorAvatar removes an actor's picture, if it has one, and clears
+	// its digest on the actor.
+	DeleteActorAvatar(ctx context.Context, actorID string) error
 
 	CreateUser(ctx context.Context, u *core.User, passwordHash string) error
 	GetUser(ctx context.Context, id string) (*core.User, error)

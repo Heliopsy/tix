@@ -67,6 +67,9 @@ const (
 
 	RouteActors = APIPrefix + "/actors"
 	RouteActor  = APIPrefix + "/actors/{id}"
+	// RouteActorAvatar is an actor's picture; ActorSelf in place of the
+	// identifier means the caller.
+	RouteActorAvatar = APIPrefix + "/actors/{id}/avatar"
 
 	RouteUsers = APIPrefix + "/users"
 	RouteUser  = APIPrefix + "/users/{id}"
@@ -394,6 +397,10 @@ const HeaderContentDisposition = "Content-Disposition"
 // letter and an identifier is alphanumeric, so this can never be mistaken for
 // either. It is also unreserved in RFC 3986 and needs no escaping.
 const TenantSelf = "~"
+
+// ActorSelf is the actor reference that means "the caller", for the routes
+// whose contract lets an empty actor reference mean that.
+const ActorSelf = "~"
 
 // ContentCSV is the media type a task listing is served as when a client asks
 // for CSV.

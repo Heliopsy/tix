@@ -1077,7 +1077,7 @@ move files over SSH, since the listener never reads or writes a path on your mac
 ## What the terminal does not do
 
 The registry records, for every operation, either a terminal binding or a reason there is none, and marks
-a reason as a gap when the binding ought to exist. As of this writing there are 0 such gaps against 219
+a reason as a gap when the binding ought to exist. As of this writing there are 0 such gaps against 222
 operations: everything the terminal ought to do, it does, and what it does only in part is recorded as a
 limitation on the binding. A test asserts the exact number, so a new operation that arrives without a
 binding or a written reason fails it rather than growing the count quietly. Treat
@@ -1087,6 +1087,11 @@ binding or a written reason fails it rather than growing the count quietly. Trea
 grep 'gap(SurfaceTUI' internal/capability/registry.go
 go test ./internal/capability/...
 ```
+
+Pictures are one of the reasoned absences. A terminal cannot draw an image reliably, so the interface keeps
+writing names as text and never shows a picture. Set or remove yours with `tix account avatar set FILE` and
+`tix account avatar rm`, from a shell or over the same SSH connection:
+`ssh acme@host account avatar set - < me.png`.
 
 The calendar feed is absent on purpose rather than as a gap: its address is pasted into a calendar app,
 which the terminal has no part in, so its six operations are managed from `tix calendar` and the settings

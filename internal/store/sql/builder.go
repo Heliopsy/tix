@@ -462,7 +462,7 @@ func ScopedTables() []string {
 		"tasks", "task_deps", "tags", "task_tags", "comments", "comment_reactions", "artifacts",
 		"events", "audit_entries", "webhook_endpoints", "webhook_deliveries",
 		"retention_policies", "external_refs", "sync_sources", "tenant_members",
-		"ssh_keys", "tenant_domains", "task_stars", "project_icons", "project_key_aliases", "task_key_aliases",
+		"ssh_keys", "tenant_domains", "task_stars", "project_icons", "actor_avatars", "project_key_aliases", "task_key_aliases",
 		"group_prefs", "saved_filters", "calendar_feeds", "inbox_items", "inbox_mutes",
 		"inbox_channels", "inbox_deliveries", "dav_passwords", "dav_sync_states", "dav_objects", "dav_object_props",
 		"task_templates", "housekeeping_policies", "user_invites", "idempotency_keys",

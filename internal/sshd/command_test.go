@@ -278,6 +278,8 @@ func TestEveryExcludedClassIsRefused(t *testing.T) {
 		{"project edit --icon-file", "project edit tob --icon-file " + secret, "--icon-file", core.ExitUsage},
 		{"tenant edit --icon-file", "tenant edit default --icon-file " + secret, "--icon-file", core.ExitUsage},
 		{"tenant icon --out", "tenant icon default --out " + written, "--out", core.ExitUsage},
+		{"account avatar set FILE", "account avatar set " + secret, "FILE", core.ExitUsage},
+		{"actor avatar --out", "actor avatar --out " + written, "--out", core.ExitUsage},
 		{"domain --cert on the server", "domain add t.example.test --cert-mode file --cert " + secret + " --key " + secret, "--cert", core.ExitUsage},
 		{"sync --mapping-file", "sync source add generic x --file x.csv --mapping-file " + secret, "over ssh", core.ExitUsage},
 		{"sync --file on the server", "sync source add generic x --file " + secret, "--file", core.ExitUsage},

@@ -102,6 +102,9 @@ func (rt *Router) registerAuthRoutes() {
 
 	rt.mux.HandleFunc("GET "+wire.RouteActors, rt.handleListActors)
 	rt.mux.HandleFunc("GET "+wire.RouteActor, rt.handleGetActor)
+	rt.mux.HandleFunc("PUT "+wire.RouteActorAvatar, rt.handleSetActorAvatar)
+	rt.mux.HandleFunc("DELETE "+wire.RouteActorAvatar, rt.handleRemoveActorAvatar)
+	rt.mux.HandleFunc("GET "+wire.RouteActorAvatar, rt.handleGetActorAvatar)
 
 	rt.mux.HandleFunc("GET "+wire.RouteUsers, rt.handleListUsers)
 	rt.mux.HandleFunc("POST "+wire.RouteUsers, rt.handleCreateUser)

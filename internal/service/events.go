@@ -60,6 +60,10 @@ var subjectScope = map[string]core.Scope{
 	// A grant names a person or a group and what they may do in a project.
 	subjectProjectAccess: core.ScopeUserAdmin,
 	"session":            core.ScopeUserAdmin,
+	// A picture change names a person or an agent. The directory shows the
+	// picture to anybody signed in, but the stream would also say when and
+	// by whom it changed, so it is held to the scope that changes anybody's.
+	"actor": core.ScopeUserAdmin,
 
 	// A second-factor event names a user and says whether that account holds
 	// one, which is a list of who to attack first. The scope is the one that

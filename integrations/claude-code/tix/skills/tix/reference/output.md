@@ -94,6 +94,11 @@ others. None of it affects how tasks are listed or claimed. A tenant carries
 the same three fields, set with `tix tenant edit REF --icon`, `--icon-name` or
 `--icon-file` and fetched with `tix tenant icon REF --out FILE`.
 
+An actor's JSON may carry `avatar_image`, the digest of its picture, fetched
+with `tix actor avatar REF --out FILE`. An agent's picture is set by somebody
+holding `user:admin` (`tix account avatar set FILE --actor HANDLE`); it changes
+nothing about the work.
+
 **Titles are literal unless you pass `--parse`.** `tix task add` stores the
 title you give it, `#`, `@` and `!` included, so pass issue titles and commit
 subjects as they are. `--parse` reads quick-add syntax out of the line instead:

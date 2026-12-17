@@ -467,6 +467,22 @@ type AuthService interface {
 	// never authority.
 	ListActors(ctx context.Context, page Page) ([]Actor, string, error)
 
+	// SetActorAvatar sets an actor's picture, by identifier or handle; an
+	// empty reference means the caller. The upload is a PNG, JPEG or WebP of
+	// at most 1 MiB and 4096 pixels on each side, whose name and declared type,
+	// when given, agree with its bytes. It is stored re-encoded as a 128x128
+	// PNG, so none of its metadata is kept. Anybody sets their own picture;
+	// another actor's needs user:admin.
+	SetActorAvatar(ctx context.Context, actor string, file AvatarFile) (*Actor, error)
+	// RemoveActorAvatar removes an actor's picture, so it is drawn with its
+	// monogram again; an empty reference means the caller. Anybody removes
+	// their own; another actor's needs user:admin.
+	RemoveActorAvatar(ctx context.Context, actor string) error
+	// GetActorAvatar returns an actor's picture, a 128x128 PNG; an empty
+	// reference means the caller. Any signed-in caller of the tenant reads it.
+	// An actor without a picture, and one of another tenant, is not found.
+	GetActorAvatar(ctx context.Context, actor string) (*AvatarImage, error)
+
 	// CreateUser creates a user, its actor in this tenant and a membership with
 	// the given role. A handle already in use is a conflict.
 	CreateUser(ctx context.Context, in CreateUserInput) (*User, error)

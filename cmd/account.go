@@ -12,14 +12,14 @@ import (
 func newAccountCmd(g *globals) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "account",
-		Short: "Read your own account and manage your sessions",
+		Short: "Read your own account and manage your sessions and picture",
 		Long: "Your account is one email, one password and one second factor, shared by every tenant you " +
 			"belong to.",
 		GroupID: "setup",
 		Args:    noArgs,
 		RunE:    helpRunner,
 	}
-	cmd.AddCommand(accountLogCmd(g), accountSessionsCmd(g))
+	cmd.AddCommand(accountLogCmd(g), accountSessionsCmd(g), accountAvatarCmd(g))
 	return cmd
 }
 

@@ -44,6 +44,10 @@ const (
 	// reads no more than its owner may, so reading tasks is authority enough;
 	// it reaches every project the owner reads, so it is not confinable.
 	ActionDAVPassword Action = "dav.password"
+	// ActionAvatarSelf sets and removes the caller's own picture. Every role
+	// may, as with a calendar feed, so reading tasks is authority enough; the
+	// picture shows across the tenant, so it is not confinable.
+	ActionAvatarSelf Action = "avatar.self"
 	// ActionInboxRead reads and changes the caller's own inbox. An inbox is
 	// the caller's alone and spans projects, so it needs only task:read and
 	// is not confinable.
@@ -137,6 +141,7 @@ var actionScopes = map[Action]core.Scope{
 	ActionFilterManage:        core.ScopeTenantAdmin,
 	ActionCalendarFeed:        core.ScopeTaskRead,
 	ActionDAVPassword:         core.ScopeTaskRead,
+	ActionAvatarSelf:          core.ScopeTaskRead,
 	ActionInboxRead:           core.ScopeTaskRead,
 	ActionTemplateTenantWrite: core.ScopeTaskWrite,
 
@@ -243,7 +248,7 @@ func (a Action) ProjectGranted() bool {
 var allActions = []Action{
 	ActionTaskRead, ActionTaskCreate, ActionTaskUpdate, ActionTaskTransition,
 	ActionTaskClaim, ActionTaskDelete, ActionTaskReclaim, ActionTaskApprove, ActionTaskStar, ActionViewArrange,
-	ActionFilterSave, ActionFilterManage, ActionCalendarFeed, ActionDAVPassword, ActionInboxRead,
+	ActionFilterSave, ActionFilterManage, ActionCalendarFeed, ActionDAVPassword, ActionAvatarSelf, ActionInboxRead,
 	ActionTemplateTenantWrite,
 	ActionProjectRead, ActionProjectWrite, ActionProjectCreate, ActionProjectGrant, ActionProjectDelete,
 	ActionWorkflowRead, ActionWorkflowWrite,

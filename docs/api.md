@@ -147,7 +147,7 @@ the routes the server registers. The areas are the first segment of each operati
 | Area | Routes |
 | --- | --- |
 | account | `GET /account/log`, `GET /accounts`, `GET /accounts/{email}/log` |
-| actor | `GET /actors`, `GET /actors/{id}` |
+| actor | `GET /actors`, `GET /actors/{id}`, `GET /actors/{id}/avatar`, `PUT /actors/{id}/avatar`, `DELETE /actors/{id}/avatar` |
 | api | `GET /openapi.json` |
 | artifact | `GET /artifact-limits`, `GET /tasks/{ref}/artifacts`, `PUT /tasks/{ref}/artifacts` |
 | audit | `GET /audit` |
@@ -323,6 +323,36 @@ $ curl -s -H "Authorization: Bearer $TIX_TOKEN" -o acme.png http://127.0.0.1:808
 from a session or token in another of their tenants, since the switcher draws them all. A token reaches
 another tenant's icon only when it carries `account:read`. A tenant the caller does not belong to, or one
 without an uploaded image, answers `404`.
+
+### Actor pictures
+
+A person or an agent can carry a picture, drawn in place of its monogram. An actor that has one carries
+`avatar_image`, the picture's digest, on `GET /actors`, `GET /actors/{id}`, `GET /whoami`, the users
+listings and wherever else an actor is returned. `{id}` takes an identifier, a handle, or `~` for the caller.
+
+```console
+$ curl -s -X PUT -H "Authorization: Bearer $TIX_TOKEN" -H 'Content-Type: application/json' \
+    -d "{\"name\":\"me.png\",\"data\":\"$(base64 -w0 me.png)\"}" http://127.0.0.1:8080/api/v1/actors/~/avatar
+$ curl -s -H "Authorization: Bearer $TIX_TOKEN" -o ada.png http://127.0.0.1:8080/api/v1/actors/ada/avatar
+$ curl -s -X DELETE -H "Authorization: Bearer $TIX_TOKEN" http://127.0.0.1:8080/api/v1/actors/~/avatar
+```
+
+`PUT` takes `data` (the image, base64), and optionally `name` and `content_type`, which must agree with the
+bytes when given. The image is a PNG, JPEG or WebP of at most 1 MiB and 4096 pixels on each side, and
+nothing may follow its end, so a file that is also an archive or a script is refused. The server decodes
+it, applies a JPEG's orientation, crops the centre square and stores a 128x128 PNG it encoded itself, so
+no metadata survives. A refusal is `400` with `field: avatar`; a body past the limit is `413`. The answer
+is the actor with its new `avatar_image`. `DELETE` answers `204`, also when there was no picture.
+
+Your own picture needs a token or session that may read tasks; anybody else's, an agent's included, needs
+`user:admin` and a role at least as high as theirs. A token pinned to one project cannot change any.
+
+`GET /actors/{id}/avatar` answers with the PNG itself, to any session or token of the tenant: `Content-Type:
+image/png`, `X-Content-Type-Options: nosniff`, a sandboxing `Content-Security-Policy`, `ETag` set to the
+quoted digest and `Cache-Control: private, no-cache`, and `If-None-Match` revalidates to `304`. An actor
+without a picture, or one of another tenant, answers `404`. A change emits `actor.updated`, which only a
+subscriber holding `user:admin` receives, and writes `actor.avatar_set` or `actor.avatar_remove` to the
+audit log.
 
 ### Deleting a project
 
