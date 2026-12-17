@@ -632,6 +632,13 @@ type AuthService interface {
 	// an empty owner leaves it to the admins. It needs token:admin, and the
 	// agent's tokens answer to the new owner from the next request.
 	SetAgentOwner(ctx context.Context, ref string, in SetAgentOwnerInput) (*Actor, error)
+	// RenameActor gives a person or an agent of the tenant a new handle,
+	// keeping its identifier, so its tasks, tokens, keys and history follow
+	// it. It needs user:admin. A handle already in use, one reserved for an
+	// actor tix creates itself, or one starting ext- is refused, and tix's
+	// own actors keep theirs. Text that quoted the old handle, a comment's
+	// @mention or a saved filter, is not rewritten.
+	RenameActor(ctx context.Context, ref string, in RenameActorInput) (*Actor, error)
 
 	// CreatePairing issues a one-time code the tix mobile app scans to
 	// connect, returned once with the tix://pair link a QR code draws. With

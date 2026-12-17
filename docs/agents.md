@@ -571,7 +571,8 @@ tix actor transfer ci-bot --none                # back to the tenant's admins
 Without `token:admin`, the listing shows your tokens and your agents', and nobody else's; a token that is
 neither yours nor your agent's is answered as not found when you try to revoke or rotate it. Token names are
 per actor, so a name somebody else uses is free for you. The audit trail records the issuer as before, and
-`agent.create` and `agent.owner` for the agents.
+`agent.create` and `agent.owner` for the agents. A `user:admin` renames an agent, or a person, with
+`tix actor rename OLD NEW`; it keeps its identifier, so its tokens go on working.
 
 A person without `token:admin` owns at most 20 agents. The handles `local`, `visitor`, `system` and `scim`
 belong to tix's own actors and are refused to every person and agent, and so is any handle starting `ext-`,

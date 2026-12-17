@@ -1130,3 +1130,7 @@ func (f *fakeService) CreateAgent(context.Context, core.CreateAgentInput) (*core
 func (f *fakeService) SetAgentOwner(context.Context, string, core.SetAgentOwnerInput) (*core.Actor, error) {
 	return nil, core.Invalid("not supported by the fake")
 }
+
+func (f *fakeService) RenameActor(context.Context, string, core.RenameActorInput) (*core.Actor, error) {
+	return nil, core.Invalid("not supported by the fake")
+}

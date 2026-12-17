@@ -1337,6 +1337,18 @@ func (in CreateAgentInput) Validate() error {
 	return nil
 }
 
+// RenameActorInput is an actor's new handle.
+type RenameActorInput struct {
+	// Handle is the new handle: lowercase letters, digits, dots, dashes and
+	// underscores, starting with a letter or digit. Case is ignored.
+	Handle string `json:"handle" yaml:"handle"`
+}
+
+// Validate checks the handle's shape.
+func (in RenameActorInput) Validate() error {
+	return ValidateHandle(in.Handle)
+}
+
 // SetAgentOwnerInput names an agent's new owner.
 type SetAgentOwnerInput struct {
 	// Owner is the person who will own the agent, by handle or identifier.

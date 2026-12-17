@@ -26,7 +26,8 @@ func newActorCmd(g *globals) *cobra.Command {
 		Args:    noArgs,
 		RunE:    helpRunner,
 	}
-	cmd.AddCommand(actorLsCmd(g), actorShowCmd(g), actorAvatarCmd(g), actorCreateCmd(g), actorTransferCmd(g))
+	cmd.AddCommand(actorLsCmd(g), actorShowCmd(g), actorAvatarCmd(g), actorCreateCmd(g), actorTransferCmd(g),
+		actorRenameCmd(g, "actor"))
 	return cmd
 }
 
@@ -60,7 +61,7 @@ func newUserCmd(g *globals) *cobra.Command {
 		Args:    noArgs,
 		RunE:    helpRunner,
 	}
-	cmd.AddCommand(userCreateCmd(g), userLsCmd(g), userShowCmd(g), userEditCmd(g), userRmCmd(g),
+	cmd.AddCommand(userCreateCmd(g), userLsCmd(g), userShowCmd(g), userEditCmd(g), userRmCmd(g), actorRenameCmd(g, "user"),
 		newUserInviteCmd(g), newUserKeyCmd(g), newUserTOTPCmd(g), newUserTimeCmd(g))
 	return cmd
 }

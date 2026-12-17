@@ -4,6 +4,8 @@ package web_test
 
 import (
 	"context"
+	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -79,5 +81,36 @@ func TestDirectoryScreenListsPeopleAndAgents(t *testing.T) {
 	}
 	if strings.Contains(page, "intruder") {
 		t.Error("the directory disclosed an actor of another tenant")
+	}
+}
+
+// An admin renames an actor from its screen; a member is not offered it, and
+// a refused handle comes back in the dialog.
+func TestActorScreenRenamesForAnAdmin(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	mint := seedAgent(t, f, f.tenantA.ID, "mint")
+	alice := f.as("alice")
+	screen := "/actors/" + mint.ID
+
+	if page := alice.page(screen); !strings.Contains(page, `action="/actors/`+mint.ID+`/handle"`) {
+		t.Fatalf("the admin is not offered the rename form:\n%s", page)
+	}
+	if page := f.as("member:" + f.actorA.ID).page(screen); strings.Contains(page, "/handle\"") {
+		t.Error("a member is offered the rename form")
+	}
+
+	resp := alice.post(screen+"/handle", url.Values{"handle": {"alice"}})
+	body := readAll(t, resp)
+	if resp.StatusCode < 400 || !strings.Contains(body, "already in use") {
+		t.Errorf("renaming to a taken handle answered %d:\n%s", resp.StatusCode, body)
+	}
+	resp = alice.post(screen+"/handle", url.Values{"handle": {"mint-two"}})
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("renaming answered %d, want a redirect", resp.StatusCode)
+	}
+	if page := alice.page(screen); !strings.Contains(page, "<h1>mint-two</h1>") {
+		t.Errorf("the screen does not show the new handle:\n%s", page)
 	}
 }

@@ -1318,6 +1318,17 @@ var registry = []Operation{
 		},
 	},
 	{
+		Name: "actor.rename", Method: "RenameActor",
+		Scope: core.ScopeUserAdmin,
+		CLI:   "tix actor rename",
+		HTTP:  apiPut(wire.RouteActorHandle),
+		Web:   webPost(web.RouteActorHandle),
+		Exempt: []Exemption{
+			off(SurfaceTUI, "the terminal interface has no directory view naming handles to rename one from; "+
+				"tix actor rename OLD NEW and tix user rename OLD NEW do it, over the same ssh connection too"),
+		},
+	},
+	{
 		Name: "user.create", Method: "CreateUser", Contract: Contract{Status: http.StatusCreated},
 		Scope: core.ScopeUserAdmin,
 		CLI:   "tix user create",

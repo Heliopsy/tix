@@ -223,6 +223,27 @@ token holding `user:admin` or `tenant:admin` without `*` cannot create, invite, 
 password of, remove or delete an admin. When an admin sets somebody else's password, that person's sessions
 and tokens in the tenant stop working.
 
+### Renaming a handle
+
+A holder of `user:admin` gives a person or an agent a new handle with `tix user rename OLD NEW` (or
+`tix actor rename`, the same operation), `PUT /api/v1/actors/ID/handle`, or **Rename** on its actor screen:
+
+```sh
+tix user rename local ada
+tix actor rename ci-bot deploy-bot
+```
+
+The actor keeps its identifier, so its tasks, comments, tokens, SSH keys, grants and history follow it, and
+the change is recorded as `actor.rename` with an `actor.renamed` event. Everything tix stores points at the
+identifier, except text a person typed: a comment's `@mention` and a saved filter or bookmark that names the
+old handle keep the old text, and an import's `users.map` naming it needs the new one. A handle in use, one
+of `local`, `visitor`, `system` and `scim`, or one starting `ext-` is refused, and the actors tix created for
+itself keep theirs. Renaming somebody whose role is above yours is refused as for every other change to them.
+
+This is the way out when a person holds `local`, as one could before that handle was reserved: the command
+line without a token then refuses to run as them, and names this command. An admin runs it signed in, with
+`--token`, or from the browser; a sandbox's operator runs `tix --tenant KEY user rename visitor NEW`.
+
 A tenant always keeps an admin: removing, deleting or demoting the last enabled one is refused as a conflict
 with reason `last_admin`. Make somebody else an admin first, or ask a global admin to add one.
 

@@ -651,6 +651,9 @@ type AuthTx interface {
 	UpdateActor(ctx context.Context, a *core.Actor) error
 	// SetActorOwner writes the person who owns an agent; empty clears it.
 	SetActorOwner(ctx context.Context, actorID, ownerID string) error
+	// SetActorHandle writes an actor's handle, which the caller has checked
+	// is free.
+	SetActorHandle(ctx context.Context, actorID, handle string) error
 	// CountOwnedAgents counts the agents a person owns.
 	CountOwnedAgents(ctx context.Context, ownerID string) (int, error)
 	// GetActorByUser returns this tenant's actor for an account.

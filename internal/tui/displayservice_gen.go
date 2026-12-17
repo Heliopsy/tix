@@ -989,6 +989,12 @@ func (s displayService) RemoveTag(a0 context.Context, a1 core.TaskRef, a2 string
 	return r0
 }
 
+// RenameActor returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) RenameActor(a0 context.Context, a1 string, a2 core.RenameActorInput) (*core.Actor, error) {
+	r0, r1 := s.Service.RenameActor(a0, a1, a2)
+	return output.ForDisplayText(r0), r1
+}
+
 // RenewLease returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) RenewLease(a0 context.Context, a1 core.TaskRef, a2 string, a3 core.Duration) (*core.Claim, error) {
 	r0, r1 := s.Service.RenewLease(a0, a1, a2, a3)

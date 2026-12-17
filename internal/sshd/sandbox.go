@@ -75,7 +75,7 @@ func (p *provisioner) ActorByFingerprint(ctx context.Context, fingerprint string
 		return nil, err
 	}
 	if tenant != nil {
-		return p.visitor(ctx, tenant.ID)
+		return p.visitor(ctx, tenant)
 	}
 	tenant, err = p.create(ctx, key, fingerprint)
 	if err != nil {
@@ -83,7 +83,7 @@ func (p *provisioner) ActorByFingerprint(ctx context.Context, fingerprint string
 	}
 	// The actor comes before the seed because the seeded rows are attributed
 	// to it, and a task whose creator does not exist is a broken row.
-	actor, err := p.visitor(ctx, tenant.ID)
+	actor, err := p.visitor(ctx, tenant)
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +153,8 @@ func (p *provisioner) count(ctx context.Context) (int, error) {
 }
 
 // visitor returns the sandbox's actor, creating it on first connection.
-func (p *provisioner) visitor(ctx context.Context, tenantID string) (*core.Actor, error) {
+func (p *provisioner) visitor(ctx context.Context, tenant *core.Tenant) (*core.Actor, error) {
+	tenantID := tenant.ID
 	scope := core.TenantScope{TenantID: tenantID}
 	var found *core.Actor
 	if err := p.store.View(ctx, scope, func(tx store.Tx) error {
@@ -167,7 +168,8 @@ func (p *provisioner) visitor(ctx context.Context, tenantID string) (*core.Actor
 		return nil, err
 	}
 	if found != nil && !core.BuiltInActor(found) {
-		return nil, core.Conflict("the actor %q in this sandbox is not the visitor tix created", visitorHandle)
+		return nil, core.Conflict("the actor %q in this sandbox is not the visitor tix created; the operator "+
+			"renames it with tix --tenant %s user rename %s NEW", visitorHandle, tenant.Key, visitorHandle)
 	}
 	if found == nil {
 		created := &core.Actor{

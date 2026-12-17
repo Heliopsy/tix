@@ -219,6 +219,12 @@ used. Only `token:admin` hands an agent to somebody else
 (`tix actor transfer ci-bot --owner carol`), or back to the tenant's admins
 with `--none`.
 
+`user:admin` renames a person or an agent, keeping its identifier, so its
+tasks, tokens and history follow it: `tix user rename OLD NEW` (or
+`tix actor rename`). `@mentions` and saved filters keep the old text. If the
+command line without a token refuses because a person holds `local`, that is
+the command it names.
+
 `token:admin` reaches the whole tenant's tokens, not only yours:
 `tix token ls --actor carol` lists hers, and `tix token rm ID` revokes any of
 them. Revoking a token that is not yours is recorded as `token.revoke_other`

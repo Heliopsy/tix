@@ -110,3 +110,39 @@ func TestActorCreateAndTransfer(t *testing.T) {
 		}
 	}
 }
+
+// tix user rename and tix actor rename run the one operation, keep the
+// identifier and exit with the code the refusal names.
+func TestRenameFromBothCommandGroups(t *testing.T) {
+	c := newCLI(t)
+	db := filepath.Join(t.TempDir(), "rename.db")
+	c.mustRun("--db", db, "user", "create", "bob@example.com", "--handle", "bob", "--role", "member")
+	c.mustRun("--db", db, "actor", "create", "ci-bot")
+
+	var before, after core.Actor
+	if err := json.Unmarshal([]byte(c.mustRun("--db", db, "actor", "show", "bob", "-o", "json").out), &before); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(c.mustRun("--db", db, "user", "rename", "bob", "robert", "-o", "json").out), &after); err != nil {
+		t.Fatal(err)
+	}
+	if after.ID != before.ID || after.Handle != "robert" {
+		t.Errorf("user rename printed %+v, want %s as robert", after, before.ID)
+	}
+	c.mustRun("--db", db, "actor", "rename", "ci-bot", "deploy-bot")
+	c.mustRun("--db", db, "actor", "show", "deploy-bot")
+
+	for _, tc := range []struct {
+		args []string
+		want int
+	}{
+		{[]string{"user", "rename", "robert", "Not Valid"}, core.ExitUsage},
+		{[]string{"actor", "rename", "nobody", "somebody"}, core.ExitNotFound},
+		{[]string{"actor", "rename", "deploy-bot", "robert"}, core.ExitConflict},
+		{[]string{"user", "rename", "robert", "ext-robert"}, core.ExitConflict},
+	} {
+		if got := c.run(append([]string{"--db", db}, tc.args...)...).code; got != tc.want {
+			t.Errorf("%v exited %d, want %d", tc.args, got, tc.want)
+		}
+	}
+}

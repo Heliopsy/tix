@@ -868,6 +868,75 @@ paths:
         empty reference means the caller
       tags:
         - actor
+  /api/v1/actors/{id}/handle:
+    put:
+      description: |-
+        RenameActor gives a person or an agent of the tenant a new handle, keeping its identifier, so its tasks, tokens, keys and history follow it. It needs user:admin. A handle already in use, one reserved for an actor tix creates itself, or one starting ext- is refused, and tix's own actors keep theirs. Text that quoted the old handle, a comment's @mention or a saved filter, is not rewritten.
+
+        Command line: `tix actor rename`.
+      operationId: actor.rename
+      parameters:
+        - description: Actor ID.
+          in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: 'Client-chosen key, such as a UUID, that makes retrying this
+            write safe: a repeat of the same request replays the first answer. See
+            Retrying safely in docs/api.md.'
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 200
+            minLength: 1
+            pattern: ^[ -~]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenameActorInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Actor'
+          description: Actor is the authenticated identity performing an operation.
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - user:admin
+        - session:
+            - user:admin
+      summary: RenameActor gives a person or an agent of the tenant a new handle,
+        keeping its identifier, so its tasks, tokens, keys and history follow it
+      tags:
+        - actor
   /api/v1/actors/{id}/owner:
     put:
       description: |-
@@ -19133,6 +19202,14 @@ components:
           type: string
         token:
           description: Token is the lease token the claim returned.
+          type: string
+      type: object
+    RenameActorInput:
+      description: RenameActorInput is an actor's new handle.
+      properties:
+        handle:
+          description: 'Handle is the new handle: lowercase letters, digits, dots,
+            dashes and underscores, starting with a letter or digit. Case is ignored.'
           type: string
       type: object
     RenewRequest:
