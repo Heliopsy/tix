@@ -226,7 +226,7 @@ neither reads nor writes the grouping the task list remembers. See [Lanes](#lane
 
 ### Project settings
 
-`/projects/KEY/settings` has four sections, always drawn:
+`/projects/KEY/settings` has these sections, always drawn:
 
 - **Project**: name, key, workflow, description, colour and icon. A new key keeps the old one as an
   alias ([Changing a project's key](#changing-a-projects-key)).
@@ -234,8 +234,17 @@ neither reads nor writes the grouping the task list remembers. See [Lanes](#lane
   ([Claim length](#claim-length)).
 - **Housekeeping**: when the project's done, cancelled and trashed tasks are cleaned up, overriding the
   tenant ([Housekeeping](#housekeeping)).
+- **People and access**, only to a reader who may manage the project (a tenant admin or a manager
+  grant): the Restricted checkbox, which keeps the project to tenant admins and the people and groups
+  holding a grant, and the grants with their roles. Add access opens a dialog asking for a handle or
+  `group:NAME` and a role; Remove asks first. Everything works without scripting. See
+  [Tenancy](tenancy.md).
 - **Danger zone**: Archive project, which hides it and keeps its tasks, and Delete project
   ([Deleting a project](#deleting-a-project)).
+
+What a project's screens offer follows your role in that project, not your tenant role alone: a tenant
+viewer granted member there gets New task and the edit controls, and a member granted viewer does not.
+The server checks either way.
 
 ## The task list
 

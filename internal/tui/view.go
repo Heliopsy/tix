@@ -314,6 +314,7 @@ func (m Model) projectRow(p core.Project, keyCol int, selected bool) string {
 	if p.Archived() {
 		label += "  (archived)"
 	}
+	label += ProjectRestrictedMark(p)
 	label = Truncate(label, m.width)
 	if selected {
 		return m.selection().Render(label)
@@ -328,6 +329,16 @@ func ProjectStarMark(p core.Project) string {
 		return "★ "
 	}
 	return "  "
+}
+
+// ProjectRestrictedMark follows a restricted project's name, the way
+// "(archived)" follows an archived one, so a reader sees which projects only
+// their grants reach.
+func ProjectRestrictedMark(p core.Project) string {
+	if p.Restricted {
+		return "  (restricted)"
+	}
+	return ""
 }
 
 // ProjectsHeading counts the projects listed and says when only the starred

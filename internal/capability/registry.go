@@ -99,6 +99,7 @@ const (
 	tplStatus    = "status.html"
 	tplSettings  = "settings.html"
 	tplProjDel   = "projectdelete.html"
+	tplProjSet   = "projectsettings.html"
 	tplInbox     = "inbox.html"
 	tplChannel   = "channel.html"
 	tplTemplates = "templates.html"
@@ -333,6 +334,38 @@ var registry = []Operation{
 		HTTP:  apiDelete(wire.RouteProjectStar),
 		Web:   webPost(web.RouteProjectUnstar),
 		TUI:   "projects",
+	},
+	{
+		Name: "project.access", Method: "GetProjectAccess",
+		Scope: core.ScopeProjectWrite,
+		CLI:   "tix project access",
+		HTTP:  apiGet(wire.RouteProjectAccess),
+		Web:   webGet(web.RouteProjectSettings, tplProjSet),
+		TUI:   "project",
+	},
+	{
+		Name: "project.grant", Method: "PutProjectGrant",
+		Scope: core.ScopeProjectWrite,
+		CLI:   "tix project grant",
+		HTTP:  apiPut(wire.RouteProjectGrants),
+		Web:   webPost(web.RouteProjectGrant),
+		TUI:   "project",
+	},
+	{
+		Name: "project.ungrant", Method: "RemoveProjectGrant",
+		Scope: core.ScopeProjectWrite,
+		CLI:   "tix project ungrant",
+		HTTP:  apiDelete(wire.RouteProjectGrant),
+		Web:   webPost(web.RouteProjectUngrant),
+		TUI:   "project",
+	},
+	{
+		Name: "project.restrict", Method: "SetProjectRestricted",
+		Scope: core.ScopeProjectWrite,
+		CLI:   "tix project restrict",
+		HTTP:  apiPut(wire.RouteProjectRestriction),
+		Web:   webPost(web.RouteProjectRestrict),
+		TUI:   "project",
 	},
 	{
 		Name: "project.update", Method: "UpdateProject",

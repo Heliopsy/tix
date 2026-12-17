@@ -55,6 +55,7 @@ func statsProject(b *sqlb.Builder, q store.StatsQuery) {
 	if q.ProjectID != "" {
 		b.Where("tasks.project_id = ?", q.ProjectID)
 	}
+	b.WhereNotIn("tasks.project_id", q.HiddenProjectIDs)
 }
 
 func (t *tx) statsCompleted(ctx context.Context, q store.StatsQuery) ([]store.CompletedTask, error) {

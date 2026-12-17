@@ -78,6 +78,14 @@ unstar KEY`): yours alone, it lists the project first for you and sets
 `starred` in its JSON. The whole filter language, deadlines and sorting are in
 [reference/queries.md](queries.md).
 
+A project can be restricted to the people granted it. One you have no grant
+on is simply missing (exit 3), and project JSON carries `restricted` and
+`your_role` (`none`, `viewer`, `member`, `maintainer`, `manager`). A manager of
+the project or a tenant admin reads and changes who may use it: `tix project
+access KEY`, `tix project grant KEY HANDLE|group:NAME ROLE`, `tix project
+ungrant KEY SUBJECT`, `tix project restrict KEY` and `tix project unrestrict
+KEY`. Anyone else gets exit 5.
+
 A project's JSON may carry an icon as one of `icon` (an emoji or monogram),
 `icon_name` (a built-in symbol such as `rocket`) or `icon_image` (the digest of
 an uploaded image, fetched with `tix project icon KEY --out FILE`). Set one with

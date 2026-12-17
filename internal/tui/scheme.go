@@ -280,7 +280,7 @@ func viewActions(v viewKind) []string {
 		// them on a key this screen already uses would break the forms only.
 		return append([]string{
 			"Up", "Down", "Left", "Right", "Top", "Bottom", "Edit", "Delete",
-			"New", "Fields", "Settings", "Back",
+			"New", "Fields", "Assign", "Untag", "HideColumn", "Settings", "Back",
 		}, global...)
 	case viewTransfer:
 		// Left and Right cycle a form's answers, as on the tenant screen.

@@ -226,6 +226,12 @@ func (l *Local) claimNextOnce(ctx context.Context, m *mutation, actor *core.Acto
 	if err != nil {
 		return nil, err
 	}
+	excluded := actor.Projects.Lacking(core.ScopeTaskClaim)
+	if len(in.ProjectRefs) == 0 && !actor.ScopedToProject() && !actor.HasScope(core.ScopeTaskClaim) {
+		if projectIDs = actor.Projects.Granting(core.ScopeTaskClaim); len(projectIDs) == 0 {
+			return nil, core.NoTaskAvailable("no eligible task is available to claim")
+		}
+	}
 	statuses, err := resolveStatusList(ctx, m.tx, in.Statuses)
 	if err != nil {
 		return nil, err
@@ -253,14 +259,15 @@ func (l *Local) claimNextOnce(ctx context.Context, m *mutation, actor *core.Acto
 
 	until := lease.Until(m.now, ttl)
 	taskID, ok, err := m.tx.ClaimNextTask(ctx, store.ClaimNextRow{
-		ProjectIDs: projectIDs,
-		Tags:       in.Tags,
-		Statuses:   statuses,
-		Terminal:   terminal,
-		ActorID:    holder,
-		Now:        m.now,
-		Until:      until,
-		LeaseToken: token,
+		ProjectIDs:       projectIDs,
+		HiddenProjectIDs: excluded,
+		Tags:             in.Tags,
+		Statuses:         statuses,
+		Terminal:         terminal,
+		ActorID:          holder,
+		Now:              m.now,
+		Until:            until,
+		LeaseToken:       token,
 	})
 	if err != nil || !ok {
 		return nil, err
@@ -640,7 +647,7 @@ func (l *Local) claimTarget(ctx context.Context, tx store.Tx, ref core.TaskRef) 
 	if task.Deleted() {
 		return nil, core.NotFound("task %q", ref.String())
 	}
-	actor, err := core.RequireActor(ctx)
+	actor, err := l.caller(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -650,7 +657,7 @@ func (l *Local) claimTarget(ctx context.Context, tx store.Tx, ref core.TaskRef) 
 		OwnerID:   task.CreatorActorID,
 	}); err != nil {
 		noteDenied(ctx, actor, err)
-		return nil, unseenTask(ctx, task, err)
+		return nil, l.unseenTask(ctx, task, err)
 	}
 	return task, nil
 }

@@ -85,6 +85,10 @@ const (
 	actionCheck
 	actionStarProject
 	actionUnstarProject
+	actionGrant
+	actionUngrant
+	actionRestrict
+	actionUnrestrict
 )
 
 // actionLabels name each action in the present tense, for a refusal, and in
@@ -148,6 +152,11 @@ var actionLabels = map[actionKind][2]string{
 
 	actionStarProject:   {"star the project", "starred"},
 	actionUnstarProject: {"unstar the project", "unstarred"},
+
+	actionGrant:      {"grant access", "granted"},
+	actionUngrant:    {"remove the grant", "removed the grant of"},
+	actionRestrict:   {"restrict the project", "restricted"},
+	actionUnrestrict: {"open the project to the tenant", "opened"},
 }
 
 // Label renders an action for a message.
@@ -183,7 +192,8 @@ func (a actionKind) ChangesTenant() bool {
 // so the screen is read again rather than left stating what it used to be.
 func (a actionKind) ChangesSetup() bool {
 	switch a {
-	case actionEditProject, actionArchiveProject, actionPutField, actionDeleteField:
+	case actionEditProject, actionArchiveProject, actionPutField, actionDeleteField,
+		actionGrant, actionUngrant, actionRestrict, actionUnrestrict:
 		return true
 	default:
 		return false
@@ -281,6 +291,11 @@ type projectMsg struct {
 	// workflowErr is why the workflow is missing, which the screen says rather
 	// than drawing a project that runs on nothing.
 	workflowErr string
+	// access is who may use the project beyond their tenant role, read only
+	// when accessRead says the reader may ask; accessErr is why it is missing.
+	access     *core.ProjectAccess
+	accessRead bool
+	accessErr  string
 }
 
 // tenantInfoMsg carries what the tenant screen states: the tenant itself, the

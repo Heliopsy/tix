@@ -30,6 +30,12 @@ type ProjectState struct {
 	// WorkflowErr is why the workflow could not be read, said out loud rather
 	// than drawn as a project running on no workflow at all.
 	WorkflowErr string
+	// Access is who may use the project beyond their tenant role. AccessRead
+	// reports that the reader was offered the read, and AccessErr why it
+	// failed.
+	Access     *core.ProjectAccess
+	AccessRead bool
+	AccessErr  string
 }
 
 // projectLabelWidth aligns the attribute names, wide enough for the longest of
@@ -46,7 +52,11 @@ func ProjectView(state ProjectState) []ProjectLine {
 	out = append(out, ProjectLine{})
 	out = append(out, workflowLines(state)...)
 	out = append(out, ProjectLine{})
-	return append(out, fieldLines(state.Fields)...)
+	out = append(out, fieldLines(state.Fields)...)
+	if access := accessLines(state); len(access) > 0 {
+		out = append(append(out, ProjectLine{}), access...)
+	}
+	return out
 }
 
 // projectAttributes states the project's own mutable attributes, which are

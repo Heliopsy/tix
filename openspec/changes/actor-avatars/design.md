@@ -101,3 +101,12 @@ bylines, and beside the task's assignee. The global admin screens list people of
 whose pictures belong to those tenants, so they keep the monogram. The task list rows keep the
 handle as text: a picture on every row would cost a request per assignee on the busiest screen.
 The terminal interface draws no image.
+
+## Project grants and restricted projects
+
+A picture belongs to an actor and says nothing about any project, so reading one needs only a session or token
+of the tenant, the same as the directory, and a project hidden from the reader changes nothing about it. Project
+grants neither block nor widen a picture change: your own needs the tenant-wide `task:read` behind
+`avatar.self`, which is not project-confinable, so a token pinned to one project is still refused. Anybody
+else's needs the tenant-wide `user:admin`, which no project role carries, so a project manager cannot change
+a teammate's picture.

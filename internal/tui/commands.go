@@ -700,7 +700,7 @@ func (m Model) loadProject(ref string) tea.Cmd {
 	if m.svc == nil || ref == "" {
 		return nil
 	}
-	svc, ctx := m.svc, m.ctx
+	svc, ctx, mayAccess := m.svc, m.ctx, m.mayPerform("GetProjectAccess")
 	return func() tea.Msg {
 		project, err := svc.GetProject(ctx, ref)
 		if err != nil {
@@ -717,6 +717,9 @@ func (m Model) loadProject(ref string) tea.Cmd {
 		}
 		out.fields, _ = svc.ListFieldDefs(ctx, project.Key)
 		out.workflows = workflowKeys(svc, ctx)
+		if mayAccess {
+			readAccess(svc, ctx, &out, project.Key)
+		}
 		return out
 	}
 }

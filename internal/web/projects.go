@@ -20,12 +20,15 @@ func (h *handler) projectRoutes() []route {
 		get(RouteProject, "tasks.html", h.showProjectTasks, "GetProject", "ListTasks", "ListProjects", "ListTags",
 			"ListGroupPrefs", "ListSavedFilters", "ListTemplates", "TrashStatus"),
 		get(RouteProjectSettings, "projectsettings.html", h.showProjectSettings,
-			"GetProject", "ListWorkflows", "GetHousekeeping"),
+			"GetProject", "ListWorkflows", "GetHousekeeping", "GetProjectAccess"),
 		// The project page's live fragment renders through the same template
 		// set, and the same block, the page does. See showProjectTasksLive.
 		get(RouteBoardLive, "tasks.html", h.showProjectTasksLive, "GetProject", "ListTasks"),
 		post(RouteProjectEdit, h.updateProject, "UpdateProject"),
 		post(RouteProjectLease, h.updateProjectLease, "UpdateProject"),
+		post(RouteProjectGrant, h.putProjectGrant, "PutProjectGrant"),
+		post(RouteProjectUngrant, h.removeProjectGrant, "RemoveProjectGrant"),
+		post(RouteProjectRestrict, h.restrictProject, "SetProjectRestricted"),
 		getFile(RouteProjectIcon, h.showProjectIcon, "GetProjectIcon"),
 		post(RouteProjectArch, h.archiveProject, "ArchiveProject"),
 		post(RouteProjectStar, h.starProject, "StarProject"),
@@ -462,6 +465,10 @@ type projectSettingsView struct {
 	// Housekeeping is the project's cleanup overrides, nil for a reader who
 	// may not change them.
 	Housekeeping *housekeepingForm
+
+	// Access is who may use the project, nil for a reader who may not
+	// manage it.
+	Access *projectAccessView
 }
 
 // showProjectSettings renders a project's settings, its claims, its
@@ -494,10 +501,15 @@ func (h *handler) buildSettingsView(r *http.Request) (projectSettingsView, error
 	if err != nil {
 		return projectSettingsView{}, err
 	}
+	access, err := h.projectAccessOf(r, project.Key)
+	if err != nil {
+		return projectSettingsView{}, err
+	}
 	return projectSettingsView{Project: *project, Workflow: *workflow, Workflows: workflows,
 		Colors: core.ProjectColors(),
 		Picker: newIconPicker(*project),
 		Form:   formOf(*project, workflow.Key),
+		Access: access,
 	}, nil
 }
 

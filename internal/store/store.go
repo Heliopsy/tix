@@ -186,6 +186,23 @@ type ProjectTx interface {
 	GetProjectIcon(ctx context.Context, projectID string) (*core.ProjectIconImage, error)
 	DeleteProjectIcon(ctx context.Context, projectID string) error
 
+	// ListProjectGrants returns a project's grants, with ActorID or Group
+	// set and Subject left for the caller to name.
+	ListProjectGrants(ctx context.Context, projectID string) ([]core.ProjectGrant, error)
+	// GetProjectGrant returns the grant to one subject on a project.
+	GetProjectGrant(ctx context.Context, projectID string, subject GrantSubject) (*core.ProjectGrant, error)
+	// PutProjectGrant creates or replaces the grant to its subject.
+	PutProjectGrant(ctx context.Context, g *core.ProjectGrant) error
+	// DeleteProjectGrant removes the grant to one subject on a project,
+	// reporting whether there was one.
+	DeleteProjectGrant(ctx context.Context, projectID string, subject GrantSubject) (bool, error)
+	// ProjectStanding returns the tenant's restricted projects and the roles
+	// granted to the actor and to the groups it is in.
+	ProjectStanding(ctx context.Context, actorID string) (*ProjectStanding, error)
+	// SetSSOGroups replaces the groups a provider named for an actor at
+	// sign-in, as lowercased names.
+	SetSSOGroups(ctx context.Context, actorID, providerID string, keys []string) error
+
 	// AddProjectAlias keeps a key a project was renamed from.
 	AddProjectAlias(ctx context.Context, key, projectID string) error
 	// DeleteProjectAlias drops a kept key, reporting whether there was one.
@@ -483,7 +500,7 @@ type InboxTx interface {
 	// ListInbox returns one page of a recipient's items, newest first.
 	ListInbox(ctx context.Context, recipientID string, f core.InboxFilter) ([]core.InboxItem, error)
 	// CountUnreadInbox counts a recipient's unread items.
-	CountUnreadInbox(ctx context.Context, recipientID string) (int, error)
+	CountUnreadInbox(ctx context.Context, recipientID string, hidden []string) (int, error)
 	// GetInboxItem returns one of a recipient's items.
 	GetInboxItem(ctx context.Context, recipientID, id string) (*core.InboxItem, error)
 	// SetInboxRead sets or clears when an item was read, reporting whether
@@ -535,6 +552,8 @@ type TemplateTx interface {
 type TemplateQuery struct {
 	ProjectID string
 	Page      core.Page
+	// HiddenProjectIDs are projects whose templates the reader may not see.
+	HiddenProjectIDs []string
 }
 
 // ClaimTx covers the work queue.
@@ -595,8 +614,10 @@ type ClaimRow struct {
 // ClaimNextRow selects which task to claim.
 type ClaimNextRow struct {
 	ProjectIDs []string
-	Tags       []string
-	Statuses   []string
+	// HiddenProjectIDs are projects the claimer may not claim from.
+	HiddenProjectIDs []string
+	Tags             []string
+	Statuses         []string
 	// Terminal names the finished states of every workflow a judged row may
 	// belong to. A dependency may live in any project under any workflow, so
 	// the query resolves each row's own workflow rather than matching a state
@@ -871,7 +892,7 @@ type StatsTx interface {
 	WorkCounts(ctx context.Context, now time.Time) (WorkCounts, error)
 	// CountTrashed counts the soft-deleted tasks, in one project when
 	// projectID is set.
-	CountTrashed(ctx context.Context, projectID string) (int, error)
+	CountTrashed(ctx context.Context, projectID string, hidden []string) (int, error)
 	// NumberingBehind lists the projects, by key, whose task number counter
 	// reads below the highest number one of their tasks holds.
 	NumberingBehind(ctx context.Context) ([]core.NumberingLag, error)
@@ -895,10 +916,12 @@ type WorkCounts struct {
 // answer workflow questions.
 type StatsQuery struct {
 	ProjectID string
-	Since     time.Time
-	Until     time.Time
-	Statuses  []string
-	Oldest    int
+	// HiddenProjectIDs are projects the reader may not see, left out.
+	HiddenProjectIDs []string
+	Since            time.Time
+	Until            time.Time
+	Statuses         []string
+	Oldest           int
 }
 
 // CompletedTask is one task that reached a terminal state inside the window.
@@ -1053,4 +1076,28 @@ type SCIMTx interface {
 	PutSCIMGroupRole(ctx context.Context, r core.SCIMGroupRole) error
 	// DeleteSCIMGroupRole removes a mapping, reporting whether there was one.
 	DeleteSCIMGroupRole(ctx context.Context, group string) (bool, error)
+}
+
+// Grant subject kinds.
+const (
+	GrantActor = "actor"
+	GrantGroup = "group"
+)
+
+// GrantSubject names who a grant is for: an actor by identifier, or a group
+// by its lowercased name.
+type GrantSubject struct {
+	Kind string
+	Key  string
+}
+
+// ProjectStanding is what the store holds about one actor's projects.
+type ProjectStanding struct {
+	// Restricted are the tenant's restricted projects.
+	Restricted []string
+	// Direct are the roles granted to the actor, by project.
+	Direct map[string]core.ProjectRole
+	// Groups are the highest roles granted to a group the actor is in, by
+	// project.
+	Groups map[string]core.ProjectRole
 }

@@ -262,6 +262,11 @@ func (l *Local) linkIdentity(ctx context.Context, scope core.TenantScope, p core
 			}
 			out.role = mapped
 		}
+		if out.actor != nil {
+			if err := m.tx.SetSSOGroups(ctx, out.actor.ID, p.ID, groupKeys(ident.Groups)); err != nil {
+				return err
+			}
+		}
 		trail := identityTrail(p, out.identity)
 		trail["role"] = string(out.role)
 		trail["created"], trail["linked"] = out.created, out.linked
@@ -272,7 +277,22 @@ func (l *Local) linkIdentity(ctx context.Context, scope core.TenantScope, p core
 		}
 		return m.Record(auditSSOLogin, eventSSOLogin, subjectSSOIdentity, out.identity.ID, "", prior, trail, trail)
 	})
+	if err == nil {
+		l.access.forget()
+	}
 	return out, err
+}
+
+// groupKeys are the groups a provider named, as a grant to a group matches
+// them: lowercased, each once.
+func groupKeys(groups []string) []string {
+	var out []string
+	for _, g := range groups {
+		if k := core.GroupKey(g); k != "" && !slices.Contains(out, k) {
+			out = append(out, k)
+		}
+	}
+	return out
 }
 
 // identityTrail is an identity as an audit entry records it.

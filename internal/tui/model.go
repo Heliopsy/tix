@@ -1804,6 +1804,8 @@ func (m Model) actionContext() ActionContext {
 	ctx := ActionContext{HasProject: m.project.Key != "", May: m.permits(),
 		HasComment: m.view == viewDetail && m.detail != nil && len(m.detail.comments) > 0,
 		HasFields:  m.setup != nil && len(m.setup.fields) > 0,
+		HasAccess:  m.setup != nil && m.setup.access != nil,
+		HasGrants:  m.setup != nil && m.setup.access != nil && len(m.setup.access.Grants) > 0,
 		HasRows: (m.view == viewTenant && len(m.adminRows()) > 0) ||
 			(m.view == viewAccount && m.accountRemovable()),
 		Picking:   m.view == viewAccount && m.acct.picker != nil,
@@ -2426,6 +2428,10 @@ func (m Model) submitForm() (Model, tea.Cmd) {
 		return m.closeForm().applyFieldPick(form)
 	case formFieldDef:
 		return m.closeForm().applyFieldDef(form)
+	case formGrant:
+		return m.closeForm().applyGrant(form)
+	case formUngrant:
+		return m.closeForm().confirmUngrant(form)
 	case formTenant:
 		return m.closeForm().applyTenantEdit(form)
 	case formTenantAdd:
@@ -2574,6 +2580,10 @@ func (m Model) runConfirm(c Confirm) tea.Cmd {
 		return m.deleteProject(c.projectRef, c.deletion, c.Note)
 	case confirmDeleteField:
 		return m.deleteFieldDef(c.projectRef, c.fieldKey)
+	case confirmRemoveGrant:
+		return m.removeProjectGrant(c.projectRef, c.subject)
+	case confirmRestrict, confirmUnrestrict:
+		return m.setProjectRestricted(c.projectRef, c.Kind == confirmRestrict)
 	case confirmRemoveDomain:
 		return m.removeDomain(c.hostname)
 	case confirmRemoveMember:
@@ -2687,6 +2697,7 @@ func (m Model) setupState() ProjectState {
 	return ProjectState{
 		Project: m.setup.project, Workflow: m.setup.workflow, Fields: m.setup.fields,
 		WorkflowErr: m.setup.workflowErr, TimeStyle: m.timeStyle,
+		Access: m.setup.access, AccessRead: m.setup.accessRead, AccessErr: m.setup.accessErr,
 	}
 }
 
@@ -2705,6 +2716,8 @@ func (m Model) handleSetupKey(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 		return m.openPrompt(promptNewField)
 	case key.Matches(msg, m.keys.Fields):
 		return m.openFieldForm()
+	case key.Matches(msg, m.keys.Assign, m.keys.Untag, m.keys.HideColumn):
+		return m.handleAccessKey(msg)
 	}
 	return m, nil
 }

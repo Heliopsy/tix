@@ -136,6 +136,14 @@ const (
 	RouteProjectField    = APIPrefix + "/projects/{ref}/fields/{key}"
 	// RouteProjectStar sets (PUT) and clears (DELETE) the caller's own star.
 	RouteProjectStar = APIPrefix + "/projects/{ref}/star"
+	// RouteProjectAccess reads whether a project is restricted and its grants.
+	RouteProjectAccess = APIPrefix + "/projects/{ref}/access"
+	// RouteProjectRestriction restricts (PUT) a project or opens it again.
+	RouteProjectRestriction = APIPrefix + "/projects/{ref}/restriction"
+	// RouteProjectGrants sets (PUT) one subject's role in a project.
+	RouteProjectGrants = APIPrefix + "/projects/{ref}/grants"
+	// RouteProjectGrant removes (DELETE) one subject's grant on a project.
+	RouteProjectGrant = APIPrefix + "/projects/{ref}/grants/{subject}"
 	// RouteStarredProjects lists the projects the caller starred.
 	RouteStarredProjects = APIPrefix + "/me/starred-projects"
 

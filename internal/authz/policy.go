@@ -47,10 +47,53 @@ func (p Policy) Can(actor *core.Actor, action Action, res Resource) error {
 	if !ok {
 		return p.deny(action, res, "unknown action")
 	}
+	if everyProject[action] && !actor.ReadsEveryProject() {
+		return p.deny(action, Resource{TenantID: res.TenantID}, "this reaches every project of the tenant, and some are not visible to this actor")
+	}
+	if held, granted := actor.Projects[res.ProjectID]; granted && res.ProjectID != "" {
+		if actor.Projects.Hides(res.ProjectID) {
+			return p.deny(action, Resource{TenantID: res.TenantID}, "the project is not visible to this actor")
+		}
+		if action.ProjectGranted() {
+			if !slices.Contains(held, scope) {
+				return p.deny(action, res, "the actor's role in this project does not carry the required scope")
+			}
+			return nil
+		}
+	}
+	if res.ProjectID == "" && action.ProjectGranted() && grantedAnywhere(actor, scope) {
+		return nil
+	}
 	if !actor.HasScope(scope) {
 		return p.deny(action, res, "missing required scope")
 	}
 	return nil
+}
+
+// everyProject are the actions that reach every project's work at once and
+// cannot be narrowed to the projects an actor may see: a webhook or a sync
+// source delivers every event or task, a snapshot import and a retention prune
+// write across every project, and reading the installation counts them all.
+// An actor that some project is hidden from is refused them.
+var everyProject = map[Action]bool{
+	ActionWebhookAdmin:   true,
+	ActionSyncAdmin:      true,
+	ActionImport:         true,
+	ActionRetentionWrite: true,
+	ActionServerRead:     true,
+}
+
+// grantedAnywhere reports whether a grant gives the actor the scope in some
+// project. A confinable action asked before its project is known passes on
+// it, as a pinned token's does, because the service asks again once the
+// project is known, and that answer decides.
+func grantedAnywhere(actor *core.Actor, scope core.Scope) bool {
+	for _, held := range actor.Projects {
+		if slices.Contains(held, scope) {
+			return true
+		}
+	}
+	return false
 }
 
 // GlobalStanding is what the caller of CanGlobal found out about the actor,
@@ -185,10 +228,10 @@ func (p Policy) CanDelegate(actor *core.Actor, scopes ...core.Scope) error {
 }
 
 // ReadsEveryProject reports whether nothing but the action decides what the
-// actor may read: Can answers alike for every project of its tenant, so a task
-// already read needs no per-project check on the tasks it names.
+// actor may read: no pin, grant or restriction hides a project of its tenant,
+// so a task already read needs no per-project check on the tasks it names.
 func (p Policy) ReadsEveryProject(actor *core.Actor) bool {
-	return actor != nil && !actor.ScopedToProject()
+	return actor.ReadsEveryProject()
 }
 
 // Allowed reports whether the actor may act, for UI affordances that need no error.
@@ -264,4 +307,103 @@ func (p Policy) IssuedScopes(granted []core.Scope, issuerRole core.Role) []core.
 		return out
 	}
 	return slices.DeleteFunc(out, func(s core.Scope) bool { return s == core.ScopeSCIMProvision })
+}
+
+// ProjectStanding is what the caller of ProjectScopes found out about an
+// actor's projects, since the policy holds no state and cannot look.
+type ProjectStanding struct {
+	// TenantAdmin is true when the actor, or the person behind its token, is
+	// a tenant admin, whom no grant or restriction narrows.
+	TenantAdmin bool
+	// Restricted are the tenant's restricted projects.
+	Restricted []string
+	// Direct are the roles granted to the actor itself, by project.
+	Direct map[string]core.ProjectRole
+	// Groups are the highest roles granted to a group the actor is in, by
+	// project.
+	Groups map[string]core.ProjectRole
+	// Granted are the scopes the actor's token was minted with, before its
+	// owner's tenant role narrowed them, when the token is a person's own and
+	// a grant may raise it. Nil for a session, and for a token a grant may
+	// only narrow.
+	Granted []core.Scope
+}
+
+// ProjectRole is the role that decides the actor's authority in a project,
+// and whether one does at all: a grant to the actor, else the highest grant
+// to its groups, else none on a restricted project. A tenant admin is never
+// decided by one.
+func (st ProjectStanding) ProjectRole(projectID string) (core.ProjectRole, bool) {
+	if st.TenantAdmin {
+		return "", false
+	}
+	if r, ok := st.Direct[projectID]; ok {
+		return r, true
+	}
+	if r, ok := st.Groups[projectID]; ok {
+		return r, true
+	}
+	if slices.Contains(st.Restricted, projectID) {
+		return core.ProjectRoleNone, true
+	}
+	return "", false
+}
+
+// ProjectScopes is what the actor holds in each project a grant or a
+// restriction decides. A person's session holds the role's scopes, so a
+// grant raises a viewer as well as narrowing a member. A token holds the
+// role's scopes that it was minted with, so a person's "*" token follows
+// their grants, while an agent's token, one issued by somebody else, and a
+// reader built from a credential's ceiling, such as an app password's, are
+// only ever narrowed.
+func (p Policy) ProjectScopes(actor *core.Actor, st ProjectStanding) core.ProjectScopes {
+	if actor == nil || st.TenantAdmin {
+		return nil
+	}
+	out := core.ProjectScopes{}
+	consider := func(id string) {
+		if _, done := out[id]; done {
+			return
+		}
+		role, decided := st.ProjectRole(id)
+		if !decided {
+			return
+		}
+		out[id] = p.heldIn(actor, st, role.Scopes())
+	}
+	for _, id := range st.Restricted {
+		consider(id)
+	}
+	for id := range st.Direct {
+		consider(id)
+	}
+	for id := range st.Groups {
+		consider(id)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// heldIn is what the actor holds of the role's scopes.
+func (p Policy) heldIn(actor *core.Actor, st ProjectStanding, ceiling []core.Scope) []core.Scope {
+	out := []core.Scope{}
+	switch {
+	case actor.TokenID == "" && len(actor.Scopes) == 0:
+		out = append(out, ceiling...)
+	case st.Granted != nil:
+		for _, s := range ceiling {
+			if slices.Contains(st.Granted, s) || slices.Contains(st.Granted, core.ScopeAll) {
+				out = append(out, s)
+			}
+		}
+	default:
+		for _, s := range ceiling {
+			if actor.HasScope(s) {
+				out = append(out, s)
+			}
+		}
+	}
+	return out
 }

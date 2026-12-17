@@ -108,14 +108,14 @@ func (h *handler) projectScope(r *http.Request) (*taskScope, error) {
 		return nil, err
 	}
 	scope := &taskScope{Project: *project, Workflow: *workflow}
-	actor, ok := core.ActorFrom(r.Context())
-	if ok && actor.HasScope(core.ScopeExport) {
+	has := readerHasScope(withProjectRole(r, project))
+	if has(core.ScopeExport) {
 		defs, err := h.svc.ListFieldDefs(r.Context(), project.Key)
 		if err != nil {
 			return nil, err
 		}
 		scope.Export = newExportForm(defs)
 	}
-	scope.Import = ok && actor.HasScope(core.ScopeImport)
+	scope.Import = has(core.ScopeImport)
 	return scope, nil
 }

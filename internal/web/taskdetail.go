@@ -487,6 +487,7 @@ func (h *handler) attachProject(r *http.Request, ref core.TaskRef, data *taskVie
 		return err
 	}
 	data.ProjectKey, data.Project = project.Key, project
+	data.followProjectRole(r, project)
 	workflow, err := h.workflowOf(r, project)
 	if err != nil {
 		return err
@@ -503,6 +504,16 @@ func (h *handler) attachProject(r *http.Request, ref core.TaskRef, data *taskVie
 			Def: def, Value: renderFieldValue(data.Task.CustomFields[def.Key])})
 	}
 	return nil
+}
+
+// followProjectRole decides the task's controls from the reader's role in its
+// project, which a grant may set above or below the tenant role.
+func (data *taskView) followProjectRole(r *http.Request, project *core.Project) {
+	has := readerHasScope(withProjectRole(r, project))
+	data.CanWrite = has(core.ScopeTaskWrite)
+	data.CanComment = has(core.ScopeCommentWrite)
+	data.CanDelete = has(core.ScopeTaskDelete)
+	data.CanReclaim = has(core.ScopeTaskReclaim)
 }
 
 // renderFieldValue renders a custom field value as text.

@@ -363,3 +363,28 @@ func TestAPictureChangeEmitsAGatedActorEvent(t *testing.T) {
 		t.Fatalf("actor events are gated by %q, want user:admin", subjectScope["actor"])
 	}
 }
+
+func TestProjectGrantsNeitherBlockNorWidenPictureChanges(t *testing.T) {
+	f := newAccessFixture(t)
+	f.restrict(t, "secret", true)
+	f.grant(t, "infra", f.moA.ID, core.ProjectRoleNone)
+	f.grant(t, "infra", f.viA.ID, core.ProjectRoleManager)
+	pic := testPicture(t, 12, 12, color.NRGBA{B: 200, A: 255})
+
+	if _, err := f.l.SetActorAvatar(f.mo, "", pic); err != nil {
+		t.Fatalf("an actor every project is hidden from setting their own picture: %v", err)
+	}
+	if _, err := f.l.SetActorAvatar(f.vi, f.moA.ID, pic); !core.IsKind(err, core.KindForbidden) {
+		t.Fatalf("a project manager without user:admin setting another's picture = %v, want forbidden", err)
+	}
+	if err := f.l.RemoveActorAvatar(f.vi, f.moA.ID); !core.IsKind(err, core.KindForbidden) {
+		t.Fatalf("a project manager without user:admin removing another's picture = %v, want forbidden", err)
+	}
+	img, err := f.l.GetActorAvatar(f.vi, f.moA.ID)
+	if err != nil || img.ActorID != f.moA.ID {
+		t.Fatalf("reading the picture of somebody who sees no project = %+v, %v", img, err)
+	}
+	if err := f.l.RemoveActorAvatar(f.admin, f.moA.ID); err != nil {
+		t.Fatalf("an admin removing the picture: %v", err)
+	}
+}

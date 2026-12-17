@@ -59,7 +59,7 @@ func (l *Local) PlanProjectDeletion(ctx context.Context, ref string, in core.Del
 // deleted ones included, needs the input to say whether they move to another
 // project or go with it; every task moved or deleted is recorded on its own.
 func (l *Local) DeleteProject(ctx context.Context, ref string, in core.DeleteProjectInput) (*core.ProjectDeletion, error) {
-	actor, err := l.authorize(ctx, authz.ActionProjectWrite, authz.Resource{})
+	actor, err := l.authorize(ctx, authz.ActionProjectDelete, authz.Resource{})
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +68,7 @@ func (l *Local) DeleteProject(ctx context.Context, ref string, in core.DeletePro
 	}
 	var out *core.ProjectDeletion
 	err = l.write(ctx, actor, func(m *mutation) error {
-		s, err := l.resolveDeletion(ctx, m.tx, ref, in, authz.ActionProjectWrite)
+		s, err := l.resolveDeletion(ctx, m.tx, ref, in, authz.ActionProjectDelete)
 		if err != nil {
 			return err
 		}

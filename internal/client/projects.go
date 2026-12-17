@@ -119,3 +119,23 @@ func (c *Client) DeleteFieldDef(ctx context.Context, projectRef, key string) err
 	path := routePath(wire.RouteProjectField, "ref", projectRef, "key", key)
 	return callVoid(ctx, c, http.MethodDelete, path, nil, nil)
 }
+
+// GetProjectAccess returns whether a project is restricted and its grants.
+func (c *Client) GetProjectAccess(ctx context.Context, ref string) (*core.ProjectAccess, error) {
+	return call[core.ProjectAccess](ctx, c, http.MethodGet, routePath(wire.RouteProjectAccess, "ref", ref), nil, nil)
+}
+
+// PutProjectGrant sets one subject's role in a project.
+func (c *Client) PutProjectGrant(ctx context.Context, ref string, in core.ProjectGrantInput) (*core.ProjectGrant, error) {
+	return call[core.ProjectGrant](ctx, c, http.MethodPut, routePath(wire.RouteProjectGrants, "ref", ref), nil, in)
+}
+
+// RemoveProjectGrant removes one subject's grant on a project.
+func (c *Client) RemoveProjectGrant(ctx context.Context, ref, subject string) error {
+	return callVoid(ctx, c, http.MethodDelete, routePath(wire.RouteProjectGrant, "ref", ref, "subject", subject), nil, nil)
+}
+
+// SetProjectRestricted restricts a project or opens it again.
+func (c *Client) SetProjectRestricted(ctx context.Context, ref string, in core.ProjectRestrictionInput) (*core.Project, error) {
+	return call[core.Project](ctx, c, http.MethodPut, routePath(wire.RouteProjectRestriction, "ref", ref), nil, in)
+}

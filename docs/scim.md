@@ -80,6 +80,10 @@ comes first, so a missing token is 401 and a token without the scope is 403 what
 it off keeps the token, so turning it back on resumes the same provider. To cut a provider off for good, run
 `tix tenant scim token` and do not hand over the new one.
 
+A SCIM group is also a subject for project grants: `tix project grant ops group:Engineering member` gives
+every member of the group that role in the project ([tenancy.md](tenancy.md#project-access)), and a change
+of membership applies on the next request.
+
 The same controls are on the SCIM provisioning screen in the browser, `/admin/scim` under Manage: the status
 and endpoint, Turn SCIM on and off, Issue a new token, the group mappings, and the provider's recent changes.
 Over HTTP they are `GET /api/v1/scim`, `POST /api/v1/scim/enable`, `POST /api/v1/scim/disable`,

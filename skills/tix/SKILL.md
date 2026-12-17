@@ -3,8 +3,8 @@ name: tix
 description: Drive tix, a task tracker built as one shared queue for humans and AI agents, entirely from its `tix` CLI. Use this whenever a task says to use tix, whenever you need durable task state that survives your own process dying, whenever you need to claim and work a queue of tasks under a lease, or whenever you see `tix` referenced in a repo, CI job, or agent instructions. `tix mcp` serves the same API as MCP tools for a client that wants them, but this skill drives the CLI, which reaches everything. Covers writing your own plan down as tasks before starting, claiming with a short lease and renewing it as you work, the claim/lease/release loop, posting progress comments on bigger tasks, `tix claim exec`, crash recovery, exit codes, machine-readable output, comments and artifacts, dependencies and subtasks, and `tix status`.
 license: AGPL-3.0-or-later
 metadata:
-  version: "28"
-  verified-against: tix 123259fb (2026-12-14)
+  version: "29"
+  verified-against: tix 2df28a8c (2026-12-15)
 ---
 
 # tix
@@ -430,9 +430,9 @@ subcommand's `--help` names the codes that command can return; the root
 | 0 | success |
 | 1 | error |
 | 2 | usage: invalid flag, bad value, illegal input |
-| 3 | not found: a filter term naming nothing, or an empty/no-match queue |
+| 3 | not found: a filter term naming nothing, an empty/no-match queue, a project hidden from you |
 | 4 | conflict: held task, lost lease, version clash, duplicate name |
-| 5 | permission denied |
+| 5 | permission denied: your role, a project grant or the token scopes forbid it |
 | 6 | precondition failed: illegal transition, task has subtasks, project still holds tasks |
 | 7 | upstream failed: a system tix called, such as a sync source, answered badly |
 

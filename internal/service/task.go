@@ -204,6 +204,7 @@ func (l *Local) listTasks(ctx context.Context, f core.TaskFilter) (core.TaskPage
 	if actor.ScopedToProject() {
 		f.ProjectIDs = []string{actor.ProjectID}
 	}
+	f.HiddenProjectIDs = actor.Projects.Hidden()
 	f.StarredBy = actor.ID
 	bindMe(&f, actor.ID)
 	if f.Snoozed == core.Either && !f.IncludeSnoozed {
@@ -992,14 +993,21 @@ func (l *Local) authorizeTask(ctx context.Context, action authz.Action, task *co
 		ProjectID: task.ProjectID,
 		OwnerID:   task.CreatorActorID,
 	})
-	return unseenTask(ctx, task, err)
+	return l.unseenTask(ctx, task, err)
 }
 
-// unseenTask turns a refusal of a task outside the project the caller is
-// pinned to into the not-found a reference naming nothing gets.
-func unseenTask(ctx context.Context, task *core.Task, err error) error {
-	actor, _ := core.ActorFrom(ctx)
-	if core.IsKind(err, core.KindForbidden) && actor.ScopedToProject() && actor.ProjectID != task.ProjectID {
+// unseenTask turns a refusal of a task the caller may not see, outside the
+// project it is pinned to or kept from it by a grant or a restriction, into
+// the not-found a reference naming nothing gets.
+func (l *Local) unseenTask(ctx context.Context, task *core.Task, err error) error {
+	if !core.IsKind(err, core.KindForbidden) {
+		return err
+	}
+	actor, err2 := l.caller(ctx)
+	if err2 != nil {
+		return err
+	}
+	if actor.HidesProject(task.ProjectID) {
 		return core.NotFound("task %q", task.Ref)
 	}
 	return err
