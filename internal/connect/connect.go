@@ -573,8 +573,9 @@ func ensureLocalActor(ctx context.Context, st store.Store, scope core.TenantScop
 		return nil, err
 	}
 	if found != nil && !core.BuiltInActor(found) {
-		return nil, core.Conflict("the actor %q in this tenant is not the local actor tix created; "+
-			"rename it before using the database without a token", handle)
+		return nil, core.Conflict("the actor %q in this tenant is not the local actor tix created; an admin "+
+			"renames it with tix user rename %s NEW, signed in or with --token, or on its screen in the browser, "+
+			"before the database is used without a token", handle, handle)
 	}
 	if found == nil {
 		created := &core.Actor{TenantID: tenantID(scope), Kind: core.ActorUser, Handle: handle, DisplayName: localName()}

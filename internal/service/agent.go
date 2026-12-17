@@ -72,9 +72,15 @@ func (l *Local) CreateAgent(ctx context.Context, in core.CreateAgentInput) (*cor
 	return out, nil
 }
 
-// handleFree refuses a handle the tenant already uses, or one reserved for an
-// actor tix creates for itself. Every path that names a new actor asks it.
+// handleFree refuses a handle the tenant already uses, one reserved for an
+// actor tix creates for itself, or one an import's placeholders are named by.
+// Every path that names a new actor asks it, except the import creating its
+// own placeholder.
 func handleFree(ctx context.Context, tx store.Tx, handle string) error {
+	if handleReserved(handle) {
+		return core.Conflict("handle %q is reserved for an actor tix creates itself; pass another handle", handle).
+			WithDetail(core.DetailField, "handle")
+	}
 	taken, err := handleTaken(ctx, tx, handle)
 	if err != nil {
 		return err
@@ -86,10 +92,17 @@ func handleFree(ctx context.Context, tx store.Tx, handle string) error {
 	return nil
 }
 
+// handleReserved reports whether a handle names a built-in actor or starts
+// with the prefix an import's placeholders carry. An actor anybody could name
+// ext-... would be taken for a placeholder and handed an import's assignments.
+func handleReserved(handle string) bool {
+	return core.ReservedHandle(handle) || strings.HasPrefix(strings.ToLower(handle), placeholderPrefix)
+}
+
 // handleTaken reports whether a handle is reserved or held in the tenant, for
 // the pickers that try the next one rather than refuse.
 func handleTaken(ctx context.Context, tx store.Tx, handle string) (bool, error) {
-	if core.ReservedHandle(handle) {
+	if handleReserved(handle) {
 		return true, nil
 	}
 	switch _, err := tx.GetActorByHandle(ctx, handle); {

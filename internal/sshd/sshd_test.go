@@ -5,6 +5,7 @@ package sshd
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -619,7 +620,11 @@ func TestTheVisitorIsNeverAdoptedFromASquatter(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if a, err := p.visitor(ctx, tenant.ID); !core.IsKind(err, core.KindConflict) {
+	a, err := p.visitor(ctx, &tenant)
+	if !core.IsKind(err, core.KindConflict) {
 		t.Fatalf("visitor over a squatter = %+v, %v; want a conflict", a, err)
+	}
+	if want := "tix --tenant sbx-squat user rename visitor NEW"; !strings.Contains(err.Error(), want) {
+		t.Errorf("the refusal reads %q; want it to name %q", err, want)
 	}
 }

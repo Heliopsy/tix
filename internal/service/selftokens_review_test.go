@@ -143,7 +143,10 @@ func TestTokenNamesBelongToTheirActor(t *testing.T) {
 	}
 
 	_, err = f.l.RotateToken(authContext(f.boss), "ci", core.RotateTokenInput{})
-	wantRefused(t, "the admin naming a ci two people hold", err, core.KindConflict, "")
+	wantRefused(t, "the admin naming a ci only other people hold", err, core.KindNotFound, "")
+	if err == nil || !strings.Contains(err.Error(), "--actor") {
+		t.Errorf("the admin's miss reads %v; want it to point at --actor", err)
+	}
 	moved, err := f.l.RotateToken(authContext(f.boss), "ci", core.RotateTokenInput{ActorID: "bob"})
 	if err != nil || moved.ActorID != f.bob.ID {
 		t.Errorf("the admin rotating bob's ci = %+v, %v", moved, err)

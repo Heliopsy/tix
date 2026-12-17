@@ -416,7 +416,7 @@ func (l *Local) RotateToken(ctx context.Context, ref string, in core.RotateToken
 		holder authz.TokenHolder
 	)
 	if err := l.read(ctx, actor, func(tx store.Tx) error {
-		if old, err = rotationSubject(ctx, tx, actor, ref, in.ActorID); err != nil {
+		if old, err = l.rotationSubject(ctx, tx, actor, ref, in.ActorID); err != nil {
 			return err
 		}
 		holder, err = tokenHolderOf(ctx, tx, old)
@@ -500,11 +500,14 @@ func (l *Local) RotateToken(ctx context.Context, ref string, in core.RotateToken
 
 // rotationSubject resolves the token a rotation names, by identifier and then
 // by live name. Names are unique per actor, so a name is looked for among the
-// tokens the caller may manage: its own first, then its agents', and every
-// token for token:admin. A named actor that does not hold it hides it, so a
-// script pointed at the wrong agent rotates nothing. Every miss reads the same,
-// whether the token is missing or somebody else's.
-func rotationSubject(ctx context.Context, tx store.Tx, actor *core.Actor, ref, actorRef string) (*core.APIToken, error) {
+// tokens the caller may manage, by precedence: its own, then its agents', then
+// unowned agents'. Another person's token, or the token of an agent somebody
+// else owns, is chosen only when actorRef names its holder, so nobody can make
+// an admin's rotation fail by minting a token of the same name. A named actor
+// that does not hold it hides it, so a script pointed at the wrong agent
+// rotates nothing. Every miss reads the same, whether the token is missing or
+// somebody else's.
+func (l *Local) rotationSubject(ctx context.Context, tx store.Tx, actor *core.Actor, ref, actorRef string) (*core.APIToken, error) {
 	missing := core.NotFound("api token %q", ref)
 	var holderID string
 	if strings.TrimSpace(actorRef) != "" {
@@ -528,30 +531,76 @@ func rotationSubject(ctx context.Context, tx store.Tx, actor *core.Actor, ref, a
 	if err != nil {
 		return nil, err
 	}
-	var mine []core.APIToken
+	var tiers [rotationTiers][]core.APIToken
+	others := 0
 	for _, t := range named {
 		if holderID != "" && t.ActorID != holderID {
 			continue
 		}
-		if t.ActorID == actor.ID && holderID == "" {
-			return &t, nil
-		}
-		h, err := tokenHolderOf(ctx, tx, &t)
+		tier, manageable, err := l.rotationTier(ctx, tx, actor, &t)
 		if err != nil {
 			return nil, err
 		}
-		if h.Speaks(actor) || actor.HasScope(core.ScopeTokenAdmin) {
-			mine = append(mine, t)
+		if !manageable {
+			continue
 		}
+		if tier == tierOthers && holderID == "" {
+			others++
+			continue
+		}
+		tiers[tier] = append(tiers[tier], t)
 	}
-	switch len(mine) {
-	case 0:
-		return nil, missing
-	case 1:
-		return &mine[0], nil
+	for _, found := range tiers {
+		switch len(found) {
+		case 0:
+			continue
+		case 1:
+			return &found[0], nil
+		}
+		return nil, core.Conflict("%d tokens you manage are named %q; pass the token's identifier or --actor",
+			len(found), ref)
 	}
-	return nil, core.Conflict("%d tokens you manage are named %q; pass the token's identifier or --actor",
-		len(mine), ref)
+	if others > 0 {
+		return nil, core.NotFound("api token %q among your own and your agents' tokens; "+
+			"%d held by somebody else, rotate one by its identifier or name its holder with --actor", ref, others)
+	}
+	return nil, missing
+}
+
+// The precedence a rotation by name gives the tokens carrying it.
+const (
+	tierOwn = iota
+	tierOwnedAgent
+	tierUnownedAgent
+	tierOthers
+	rotationTiers
+)
+
+// rotationTier places a token in rotationSubject's precedence and reports
+// whether the caller may manage it at all. The caller's own tokens and its
+// agents' count as manageable even when the policy will refuse this
+// credential, so the refusal names the scope it lacks.
+func (l *Local) rotationTier(ctx context.Context, tx store.Tx, actor *core.Actor, tok *core.APIToken) (int, bool, error) {
+	a, err := tx.GetActor(ctx, tok.ActorID)
+	switch {
+	case core.IsKind(err, core.KindNotFound):
+		a = &core.Actor{ID: tok.ActorID}
+	case err != nil:
+		return 0, false, err
+	}
+	h := holderOf(a, tok.ProjectID)
+	h.TokenID = tok.ID
+	switch {
+	case h.ActorID == actor.ID:
+		return tierOwn, true, nil
+	case h.Speaks(actor):
+		return tierOwnedAgent, true, nil
+	}
+	manageable := l.policy.CanRotateToken(actor, h) == nil
+	if a.Kind == core.ActorAgent && a.OwnerID == "" {
+		return tierUnownedAgent, manageable, nil
+	}
+	return tierOthers, manageable, nil
 }
 
 // rotatable refuses a token with nothing live to replace. A retiring token is

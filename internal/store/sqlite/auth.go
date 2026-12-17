@@ -72,6 +72,21 @@ func (t *tx) SetActorOwner(ctx context.Context, actorID, ownerID string) error {
 	return nil
 }
 
+// SetActorHandle writes an actor's handle.
+func (t *tx) SetActorHandle(ctx context.Context, actorID, handle string) error {
+	b := t.builder("actors").
+		Where("id = ?", actorID).
+		Set("handle", handle)
+	n, err := t.execUpdate(ctx, b, "renaming actor %q", actorID)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return core.NotFound("actor %q", actorID)
+	}
+	return nil
+}
+
 // CountOwnedAgents counts the agents a person owns, disabled ones included.
 func (t *tx) CountOwnedAgents(ctx context.Context, ownerID string) (int, error) {
 	return t.count(ctx, t.builder("actors").Where("owner_id = ?", ownerID).Where("kind = ?", string(core.ActorAgent)),

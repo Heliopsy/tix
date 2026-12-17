@@ -149,3 +149,45 @@ func TestSelfServiceTokenRoutes(t *testing.T) {
 	mustStatus(t, resp, http.StatusForbidden)
 	_ = resp.Body.Close()
 }
+
+// PUT /actors/{id}/handle renames for an admin and answers status codes a
+// client can act on for everybody else.
+func TestRenameActorRoute(t *testing.T) {
+	f := selfServiceFixture(t)
+	mo, moUser := loginToken(t, f, "mo", core.RoleMember)
+	loginToken(t, f, "nell", core.RoleMember)
+	path := strings.Replace(wire.RouteActorHandle, "{id}", "mo", 1)
+
+	for _, tc := range []struct {
+		name  string
+		token string
+		in    core.RenameActorInput
+		want  int
+	}{
+		{"a member", mo, core.RenameActorInput{Handle: "moe"}, http.StatusForbidden},
+		{"a malformed handle", "", core.RenameActorInput{Handle: "mo e"}, http.StatusBadRequest},
+		{"a taken handle", "", core.RenameActorInput{Handle: "nell"}, http.StatusConflict},
+		{"a reserved handle", "", core.RenameActorInput{Handle: "local"}, http.StatusConflict},
+		{"an admin", "", core.RenameActorInput{Handle: "moe"}, http.StatusOK},
+	} {
+		var resp *http.Response
+		if tc.token == "" {
+			resp = f.call(http.MethodPut, path, tc.in)
+		} else {
+			resp = f.do(http.MethodPut, path, f.hostA, tc.token, tc.in)
+		}
+		if resp.StatusCode != tc.want {
+			t.Errorf("%s: status %d, want %d: %s", tc.name, resp.StatusCode, tc.want, readBody(t, resp))
+			continue
+		}
+		if tc.want != http.StatusOK {
+			_ = resp.Body.Close()
+			continue
+		}
+		var renamed core.Actor
+		decodeBody(t, resp, &renamed)
+		if renamed.ID != moUser.ID || renamed.Handle != "moe" {
+			t.Errorf("renamed = %+v, want mo's identifier under moe", renamed)
+		}
+	}
+}

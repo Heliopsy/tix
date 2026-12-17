@@ -14,6 +14,7 @@ import (
 
 	"github.com/heliopsy/tix/internal/auth"
 	"github.com/heliopsy/tix/internal/core"
+	"github.com/heliopsy/tix/internal/store"
 	extsync "github.com/heliopsy/tix/internal/sync"
 	"github.com/heliopsy/tix/internal/sync/openproject"
 )
@@ -24,6 +25,7 @@ type openProjectFixture struct {
 	local  *Local
 	ctx    context.Context
 	source *core.SyncSource
+	scope  core.TenantScope
 	jane   string
 	john   string
 
@@ -37,9 +39,9 @@ func newOpenProjectFixture(t *testing.T, unknown string) *openProjectFixture {
 	if err != nil {
 		t.Fatalf("minting key: %v", err)
 	}
-	l, _, _, actor := newLocalWith(t, WithTOTPKey(key), WithSyncHost(SyncHost{Trusted: true}))
+	l, _, scope, actor := newLocalWith(t, WithTOTPKey(key), WithSyncHost(SyncHost{Trusted: true}))
 	ctx := core.WithActor(context.Background(), actor)
-	f := &openProjectFixture{local: l, ctx: ctx, pages: map[string]string{}}
+	f := &openProjectFixture{local: l, ctx: ctx, scope: scope, pages: map[string]string{}}
 
 	if _, err := l.PutWorkflow(ctx, core.WorkflowInput{Key: "stock", Name: "Stock", Definition: BuiltinWorkflow()}); err != nil {
 		t.Fatalf("creating workflow: %v", err)
@@ -285,10 +287,7 @@ func TestRunSyncPlaceholderCarriesTheAssignmentAcrossRuns(t *testing.T) {
 
 func TestRunSyncPlaceholderNeverTakesOverAnAccount(t *testing.T) {
 	f := newOpenProjectFixture(t, "placeholder")
-	holder, err := f.local.CreateUser(f.ctx, core.CreateUserInput{Email: "squat@corp.test", Handle: "ext-nobody-known"})
-	if err != nil {
-		t.Fatalf("creating account: %v", err)
-	}
+	holder := f.seedActor(t, core.Actor{Kind: core.ActorUser, Handle: "ext-nobody-known"}, "squat@corp.test")
 	res := f.run(t, false)
 	task := f.byTitle(t)["Fix the sign-in loop"]
 	if task.AssigneeActorID == holder.ID || task.AssigneeActorID != "" {
@@ -299,6 +298,52 @@ func TestRunSyncPlaceholderNeverTakesOverAnAccount(t *testing.T) {
 	}
 	if !anyContains(res.Warnings, "which a tix account holds") {
 		t.Errorf("warnings = %v", res.Warnings)
+	}
+}
+
+// seedActor writes an actor straight to the store, with an account when email
+// is set, as a database from before the ext- prefix was reserved may hold.
+func (f *openProjectFixture) seedActor(t *testing.T, a core.Actor, email string) core.Actor {
+	t.Helper()
+	ctx := context.Background()
+	if err := f.local.store.Update(ctx, f.scope, func(tx store.Tx) error {
+		if email != "" {
+			u := &core.User{ID: f.local.ids.New(), Email: email}
+			if err := tx.CreateUser(ctx, u, ""); err != nil {
+				return err
+			}
+			a.ID, a.UserID = u.ID, u.ID
+		}
+		return tx.CreateActor(ctx, &a)
+	}); err != nil {
+		t.Fatalf("seeding %s: %v", a.Handle, err)
+	}
+	return a
+}
+
+// An agent a person owns is theirs to run, not a directory entry an import
+// may hand work to: it is never matched by handle, and never taken for a
+// placeholder even when it carries the prefix. An unowned agent still matches.
+func TestRunSyncNeverMatchesAnOwnedAgent(t *testing.T) {
+	for _, tc := range []struct {
+		name, title, handle, owner, unknown string
+		matched                             bool
+	}{
+		{"owned agent by handle", "robo", "robo", "jane", "unassigned", false},
+		{"owned agent under the prefix", "Nobody Known", "ext-nobody-known", "jane", "placeholder", false},
+		{"unowned agent by handle", "robo", "robo", "", "unassigned", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newOpenProjectFixture(t, tc.unknown)
+			owner := map[string]string{"jane": f.jane}[tc.owner]
+			agent := f.seedActor(t, core.Actor{Kind: core.ActorAgent, Handle: tc.handle, OwnerID: owner}, "")
+			f.bump("2", `"title": "Nobody Known"`, `"title": "`+tc.title+`"`)
+			f.run(t, false)
+			got := f.byTitle(t)["Fix the sign-in loop"].AssigneeActorID
+			if (got == agent.ID) != tc.matched {
+				t.Errorf("assignee = %q, agent %q; want matched %v", got, agent.ID, tc.matched)
+			}
+		})
 	}
 }
 

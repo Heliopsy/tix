@@ -21,6 +21,23 @@ func BuiltInActor(a *Actor) bool {
 	return a != nil && a.Kind == ActorUser && a.UserID == "" && a.OwnerID == ""
 }
 
+// KeepsItsHandle reports whether an actor is one tix created for itself and
+// finds by handle, so renaming it would have the next start create another.
+// An actor that merely holds one of those handles may be renamed.
+func KeepsItsHandle(a *Actor) bool {
+	switch {
+	case a == nil:
+		return false
+	case a.Kind == ActorSystem:
+		return true
+	case a.Handle == SCIMAgentHandle:
+		return a.Kind == ActorAgent && a.OwnerID == ""
+	case ReservedHandle(a.Handle):
+		return BuiltInActor(a)
+	}
+	return false
+}
+
 // ReservedHandle reports whether a handle belongs to an actor tix creates for
 // itself, and so is refused for anybody else.
 func ReservedHandle(handle string) bool {

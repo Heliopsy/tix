@@ -1680,7 +1680,9 @@ for a reader holding `token:admin`, to its API tokens and SSH keys, and lists it
 entries worded as the activity feed words them, with **All activity** leading to the feed narrowed to it.
 A reader without `audit:read` is told the list needs that scope and still sees the rest. An agent's screen
 names its owner; the owner gets the link to its tokens and the pairing, and a reader holding `token:admin`
-gets **Hand over**, which gives the agent to another member or back to the admins. The directory's
+gets **Hand over**, which gives the agent to another member or back to the admins. A reader holding
+`user:admin` gets **Rename** on anybody but tix's own actors, which gives the actor a new handle and keeps its
+identifier (see [tenancy.md](tenancy.md#renaming-a-handle)). The directory's
 **New agent** creates an agent the reader owns, for a member or admin. Like the
 directory it never says what the actor may do: that is its own business, and yours is in Settings under
 Profile.

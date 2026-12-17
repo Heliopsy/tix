@@ -13,12 +13,14 @@ import (
 
 // RouteActors is the directory screen: the people and the agents of this
 // tenant, which is also what the assignee picker draws its handles from.
-// RouteActor is one actor's screen, by identifier or handle, and
-// RouteActorOwner hands an agent to another person.
+// RouteActor is one actor's screen, by identifier or handle,
+// RouteActorOwner hands an agent to another person, and RouteActorHandle
+// renames a person or an agent.
 const (
-	RouteActors     = "/actors"
-	RouteActor      = "/actors/{id}"
-	RouteActorOwner = "/actors/{id}/owner"
+	RouteActors      = "/actors"
+	RouteActor       = "/actors/{id}"
+	RouteActorOwner  = "/actors/{id}/owner"
+	RouteActorHandle = "/actors/{id}/handle"
 )
 
 // actorRoutes are the directory and the actor screen.
@@ -28,6 +30,8 @@ func (h *handler) actorRoutes() []route {
 		post(RouteActors, h.createAgent, "CreateAgent", "ListActors"),
 		get(RouteActor, "actor.html", h.showActor, "GetActor", "ListAudit", "GetTask", "ListProjects"),
 		post(RouteActorOwner, h.setAgentOwner, "SetAgentOwner", "GetActor", "ListActors", "ListAudit", "GetTask",
+			"ListProjects"),
+		post(RouteActorHandle, h.renameActor, "RenameActor", "GetActor", "ListActors", "ListAudit", "GetTask",
 			"ListProjects"),
 	}, h.avatarRoutes()...)
 }
@@ -56,6 +60,9 @@ type actorView struct {
 	// Transfer is the hand-over form, set for a reader who may give the agent
 	// to somebody else.
 	Transfer *agentTransfer
+	// CanRename offers the rename dialog, to a reader holding user:admin, on
+	// any actor but tix's own.
+	CanRename bool
 	// CanPair offers pairing the mobile app as this actor, a service
 	// account, with the token form's fields.
 	CanPair bool
@@ -132,6 +139,7 @@ func (h *handler) renderActor(w http.ResponseWriter, r *http.Request, id string,
 			return err
 		}
 	}
+	data.CanRename = renamableBy(reader, target)
 	if data.CanPair = data.CanTokens && target.Kind == core.ActorAgent; data.CanPair {
 		data.Form, data.Expiry = newTokenForm(), tokenExpiryChoices
 		if d := dialogOf(r).For(actorPairDialog); d.Refused() {
@@ -242,6 +250,29 @@ func (h *handler) setAgentOwner(w http.ResponseWriter, r *http.Request) error {
 	}
 	redirect(w, r, actorPath(agent.ID), "agent handed over")
 	return nil
+}
+
+// renameActor gives the actor the handle typed and draws its screen again. A
+// refusal comes back in the dialog with what was typed.
+func (h *handler) renameActor(w http.ResponseWriter, r *http.Request) error {
+	id := r.PathValue("id")
+	actor, err := h.svc.RenameActor(r.Context(), id, core.RenameActorInput{Handle: field(r, "handle")})
+	if err != nil {
+		return h.refuseIn(w, r, actorRenameDialog, actorPath(id), err, h.showActor)
+	}
+	redirect(w, r, actorPath(actor.ID), "handle changed")
+	return nil
+}
+
+// actorRenameDialog is the actor screen's rename dialog.
+const actorRenameDialog = "actor-rename"
+
+// renamableBy reports whether the actor screen offers renaming: to a reader
+// holding user:admin, not pinned to a project, on anybody but tix's own
+// actors, which the service refuses.
+func renamableBy(reader, target *core.Actor) bool {
+	return reader != nil && reader.HasScope(core.ScopeUserAdmin) && !reader.ScopedToProject() &&
+		!core.KeepsItsHandle(target)
 }
 
 // agentTransferDialog is the agent screen's hand-over dialog.

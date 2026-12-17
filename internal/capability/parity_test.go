@@ -688,6 +688,7 @@ var recordedShortfalls = map[string][]capability.Surface{
 	// scopes, which the cli, the api and the browser's actor screen choose.
 	"CreatePairing": {capability.SurfaceTUI},
 	"ListSSHKeys":   {capability.SurfaceTUI},
+	"RenameActor":   {capability.SurfaceTUI},
 }
 
 // TestEveryLimitationIsJustified keeps the recorded shortfalls attributable,

@@ -1318,6 +1318,16 @@ var registry = []Operation{
 		},
 	},
 	{
+		Name: "actor.rename", Method: "RenameActor",
+		Scope: core.ScopeUserAdmin,
+		CLI:   "tix actor rename",
+		HTTP:  apiPut(wire.RouteActorHandle),
+		Web:   webPost(web.RouteActorHandle),
+		TUI:   "people",
+		Limits: []Limitation{{SurfaceTUI, "the people screen's edit form renames a person; an agent has no " +
+			"terminal screen, so tix actor rename OLD NEW renames one, over the same ssh connection too"}},
+	},
+	{
 		Name: "user.create", Method: "CreateUser", Contract: Contract{Status: http.StatusCreated},
 		Scope: core.ScopeUserAdmin,
 		CLI:   "tix user create",

@@ -171,6 +171,11 @@ func (c *Client) SetAgentOwner(ctx context.Context, ref string, in core.SetAgent
 	return call[core.Actor](ctx, c, http.MethodPut, routePath(wire.RouteActorOwner, "id", ref), nil, in)
 }
 
+// RenameActor gives a person or an agent a new handle.
+func (c *Client) RenameActor(ctx context.Context, ref string, in core.RenameActorInput) (*core.Actor, error) {
+	return call[core.Actor](ctx, c, http.MethodPut, routePath(wire.RouteActorHandle, "id", ref), nil, in)
+}
+
 // CreatePairing issues a one-time code for the mobile app.
 func (c *Client) CreatePairing(ctx context.Context, in core.CreatePairingInput) (*core.IssuedPairing, error) {
 	return call[core.IssuedPairing](ctx, c, http.MethodPost, wire.RoutePairings, nil, in)

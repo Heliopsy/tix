@@ -4,6 +4,7 @@ package connect
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/heliopsy/tix/internal/core"
@@ -104,8 +105,27 @@ func TestInTenantRefusesASquattedLocalActor(t *testing.T) {
 			}); err != nil {
 				t.Fatalf("squatting: %v", err)
 			}
-			if acme, err := conn.InTenant(ctx, "acme"); !core.IsKind(err, core.KindConflict) {
+			acme, err := conn.InTenant(ctx, "acme")
+			if !core.IsKind(err, core.KindConflict) {
 				t.Fatalf("InTenant over a squatted local actor = %+v, %v; want a conflict", acme, err)
+			}
+			if want := "tix user rename local NEW"; !strings.Contains(err.Error(), want) {
+				t.Errorf("the refusal reads %q; want it to name %q", err, want)
+			}
+
+			admin := &core.Actor{ID: "acme-admin", TenantID: tenant.ID, Kind: core.ActorUser, Role: core.RoleAdmin,
+				Scopes: core.RoleAdmin.Scopes()}
+			moved, err := conn.Service.RenameActor(core.WithActor(ctx, admin), LocalHandle,
+				core.RenameActorInput{Handle: "was-local"})
+			if err != nil || moved.ID != squatter.ID || moved.Handle != "was-local" {
+				t.Fatalf("renaming the squatter = %+v, %v; want %s under was-local", moved, err, squatter.ID)
+			}
+			acme, err = conn.InTenant(ctx, "acme")
+			if err != nil || acme.Actor.Handle != LocalHandle || acme.Actor.ID == squatter.ID {
+				t.Fatalf("InTenant after the rename = %+v, %v; want a fresh local actor", acme, err)
+			}
+			if _, err := acme.Service.CreateProject(acme.Context(ctx), core.CreateProjectInput{Key: "ops", Name: "Ops"}); err != nil {
+				t.Fatalf("working without a token after the rename: %v", err)
 			}
 		})
 	}

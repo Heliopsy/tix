@@ -107,3 +107,36 @@ func actorTransferCmd(g *globals) *cobra.Command {
 	cmd.Flags().BoolVar(&none, "none", false, "leave the agent to the tenant's admins")
 	return cmd
 }
+
+// actorRenameCmd builds rename under tix actor and tix user, which run the
+// same operation: a person is an actor, and so is an agent.
+func actorRenameCmd(g *globals, group string) *cobra.Command {
+	return &cobra.Command{
+		Use:   "rename OLD NEW",
+		Short: "Give a person or an agent a new handle",
+		Long: "Give a person or an agent of this tenant a new handle. It keeps its identifier, so its tasks, tokens, " +
+			"SSH keys and history follow it; comments that mention the old handle and saved filters that name it " +
+			"keep the old text. The handles local, visitor, system and scim, and any starting ext-, are refused, " +
+			"and tix's own actors keep theirs. This is how a tenant where a person holds local gets the command " +
+			"line without a token back. Needs user:admin.\n\n" +
+			"Exit codes: 2 invalid handle or one of tix's own actors, 3 unknown actor, 4 handle already in use, " +
+			"5 permission denied.",
+		Example: "  tix " + group + " rename local ada\n  tix " + group + " rename ci-bot deploy-bot",
+		Args:    exactArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			in := core.RenameActorInput{Handle: args[1]}
+			if err := in.Validate(); err != nil {
+				return err
+			}
+			conn, ctx, err := g.dial(cmd)
+			if err != nil {
+				return err
+			}
+			actor, err := conn.Service.RenameActor(ctx, args[0], in)
+			if err != nil {
+				return err
+			}
+			return g.render(cmd, actor)
+		},
+	}
+}

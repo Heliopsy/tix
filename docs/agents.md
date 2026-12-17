@@ -448,9 +448,11 @@ line, the API and the browser. Names are per actor, not per tenant, so another p
 refused nor revealed to you, and the admin listing names each token's owner beside it. A revoked token
 keeps its name in the listing and releases it, which is what lets a rotated token keep its name.
 
-`tix token rotate NAME` looks for the name among the tokens you may manage: yours first, then your agents',
-and every token for `token:admin`. When several of those carry it, the command asks for the identifier or
-`--actor`.
+`tix token rotate NAME` looks for the name among the tokens you may manage, in this order: yours, then your
+agents', then those of agents nobody owns. Another person's token, or one of an agent somebody else owns, is
+picked by name only with `--actor`, so a member who mints a token under the name an admin rotates by cannot
+make the admin's rotation fail or land on the wrong token. When two tokens of the same rank carry the name,
+the command asks for the identifier or `--actor`.
 
 Give a token an expiry. It is the only control that bounds what a leaked token can do while nobody has
 noticed, and an agent's credential is by definition held somewhere you do not watch.
@@ -569,10 +571,12 @@ tix actor transfer ci-bot --none                # back to the tenant's admins
 Without `token:admin`, the listing shows your tokens and your agents', and nobody else's; a token that is
 neither yours nor your agent's is answered as not found when you try to revoke or rotate it. Token names are
 per actor, so a name somebody else uses is free for you. The audit trail records the issuer as before, and
-`agent.create` and `agent.owner` for the agents.
+`agent.create` and `agent.owner` for the agents. A `user:admin` renames an agent, or a person, with
+`tix actor rename OLD NEW`; it keeps its identifier, so its tokens go on working.
 
 A person without `token:admin` owns at most 20 agents. The handles `local`, `visitor`, `system` and `scim`
-belong to tix's own actors and are refused to every person and agent.
+belong to tix's own actors and are refused to every person and agent, and so is any handle starting `ext-`,
+which names the placeholders an import creates. A person signing in with such a name gets `ext_` instead.
 
 ### Revoking somebody else's token
 

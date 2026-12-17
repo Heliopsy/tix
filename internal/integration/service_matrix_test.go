@@ -2400,6 +2400,27 @@ var serviceScenarios = []svcScenario{
 		},
 	},
 	{
+		name:   "an agent is renamed and keeps its identifier",
+		covers: []string{"RenameActor"},
+		run: func(t *testing.T, tg target, h *matrixHarness) (sig, error) {
+			agent, err := tg.svc.CreateAgent(tg.ctx, core.CreateAgentInput{Handle: "rename-bot"})
+			mustf(t, tg, err, "creating the agent")
+			renamed, err := tg.svc.RenameActor(tg.ctx, agent.Handle, core.RenameActorInput{Handle: "Renamed-Bot"})
+			if err != nil {
+				return nil, err
+			}
+			_, taken := tg.svc.RenameActor(tg.ctx, renamed.ID, core.RenameActorInput{Handle: h.adminActor.Handle})
+			_, reserved := tg.svc.RenameActor(tg.ctx, renamed.ID, core.RenameActorInput{Handle: "ext-bot"})
+			_, badHandle := tg.svc.RenameActor(tg.ctx, renamed.ID, core.RenameActorInput{Handle: "rename bot"})
+			_, unknown := tg.svc.RenameActor(tg.ctx, "no-such-actor", core.RenameActorInput{Handle: "whoever"})
+			return sig{
+				"same_id": renamed.ID == agent.ID, "handle": renamed.Handle,
+				"taken": core.KindOf(taken), "reserved": core.KindOf(reserved),
+				"bad_handle": core.KindOf(badHandle), "unknown": core.KindOf(unknown),
+			}, nil
+		},
+	},
+	{
 		name:   "revoking a token stops it authenticating",
 		covers: []string{"CreateToken", "RevokeToken", "ListTokens"},
 		run: func(t *testing.T, tg target, h *matrixHarness) (sig, error) {
