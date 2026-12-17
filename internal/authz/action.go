@@ -44,6 +44,10 @@ const (
 	// reads no more than its owner may, so reading tasks is authority enough;
 	// it reaches every project the owner reads, so it is not confinable.
 	ActionDAVPassword Action = "dav.password"
+	// ActionAvatarSelf sets and removes the caller's own picture. Every role
+	// may, as with a calendar feed, so reading tasks is authority enough; the
+	// picture shows across the tenant, so it is not confinable.
+	ActionAvatarSelf Action = "avatar.self"
 	// ActionInboxRead reads and changes the caller's own inbox. An inbox is
 	// the caller's alone and spans projects, so it needs only task:read and
 	// is not confinable.
@@ -60,6 +64,15 @@ const (
 	// project.write does, but a new project is not the one a pinned token is
 	// confined to, so it is not confinable.
 	ActionProjectCreate Action = "project.create"
+	// ActionProjectGrant reads and changes who may use a project: its grants
+	// and whether it is restricted. A project's manager may, so a grant
+	// decides it, but a pinned token may not: it would hand out the project
+	// it is confined to.
+	ActionProjectGrant Action = "project.grant"
+	// ActionProjectDelete removes a project for good. A token pinned to the
+	// project may, as it may change it, but a manager grant may not: only
+	// the tenant-wide project:write decides it.
+	ActionProjectDelete Action = "project.delete"
 
 	ActionWorkflowRead  Action = "workflow.read"
 	ActionWorkflowWrite Action = "workflow.write"
@@ -128,12 +141,15 @@ var actionScopes = map[Action]core.Scope{
 	ActionFilterManage:        core.ScopeTenantAdmin,
 	ActionCalendarFeed:        core.ScopeTaskRead,
 	ActionDAVPassword:         core.ScopeTaskRead,
+	ActionAvatarSelf:          core.ScopeTaskRead,
 	ActionInboxRead:           core.ScopeTaskRead,
 	ActionTemplateTenantWrite: core.ScopeTaskWrite,
 
 	ActionProjectRead:   core.ScopeProjectRead,
 	ActionProjectWrite:  core.ScopeProjectWrite,
 	ActionProjectCreate: core.ScopeProjectWrite,
+	ActionProjectGrant:  core.ScopeProjectWrite,
+	ActionProjectDelete: core.ScopeProjectWrite,
 
 	ActionWorkflowRead:  core.ScopeWorkflowRead,
 	ActionWorkflowWrite: core.ScopeWorkflowWrite,
@@ -198,8 +214,9 @@ var projectConfinable = map[Action]bool{
 	ActionTaskApprove: true,
 	ActionTaskStar:    true,
 
-	ActionProjectRead:  true,
-	ActionProjectWrite: true,
+	ActionProjectRead:   true,
+	ActionProjectWrite:  true,
+	ActionProjectDelete: true,
 
 	ActionWorkflowRead: true,
 
@@ -220,13 +237,20 @@ var projectConfinable = map[Action]bool{
 // action at all. An unknown action is not confinable.
 func (a Action) ProjectConfinable() bool { return projectConfinable[a] }
 
+// ProjectGranted reports whether a project grant decides the action on a
+// project: every confinable action, and administering the project's grants,
+// which a pinned token is refused but a project's manager is not.
+func (a Action) ProjectGranted() bool {
+	return (projectConfinable[a] && a != ActionProjectDelete) || a == ActionProjectGrant
+}
+
 // allActions is the action vocabulary in a stable order.
 var allActions = []Action{
 	ActionTaskRead, ActionTaskCreate, ActionTaskUpdate, ActionTaskTransition,
 	ActionTaskClaim, ActionTaskDelete, ActionTaskReclaim, ActionTaskApprove, ActionTaskStar, ActionViewArrange,
-	ActionFilterSave, ActionFilterManage, ActionCalendarFeed, ActionDAVPassword, ActionInboxRead,
+	ActionFilterSave, ActionFilterManage, ActionCalendarFeed, ActionDAVPassword, ActionAvatarSelf, ActionInboxRead,
 	ActionTemplateTenantWrite,
-	ActionProjectRead, ActionProjectWrite, ActionProjectCreate,
+	ActionProjectRead, ActionProjectWrite, ActionProjectCreate, ActionProjectGrant, ActionProjectDelete,
 	ActionWorkflowRead, ActionWorkflowWrite,
 	ActionFieldWrite, ActionCommentWrite, ActionArtifactWrite,
 	ActionEventSubscribe, ActionAuditRead,

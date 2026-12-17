@@ -376,6 +376,13 @@ func (f *fixture) actorFor(name string) *core.Actor {
 			as.ID = id
 			return copyActor(as, core.RoleMember.Scopes(), core.RoleMember)
 		}
+		if id, ok := strings.CutPrefix(name, "viewer:"); ok {
+			// A person signed in with the tenant role viewer and nothing
+			// else, so a project grant can raise as well as narrow them.
+			as := f.actorA
+			as.ID = id
+			return copyActor(as, nil, core.RoleViewer)
+		}
 		if id, ok := strings.CutPrefix(name, "actor:"); ok {
 			as := f.actorA
 			as.ID = id

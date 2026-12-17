@@ -192,6 +192,28 @@ type ProjectService interface {
 	// not starred is left as it is, with nothing written.
 	UnstarProject(ctx context.Context, ref string) error
 
+	// GetProjectAccess returns who may use a project beyond what their tenant
+	// role says: whether it is restricted, and every grant on it. It needs
+	// the manager role in the project, or a tenant admin; a project the caller
+	// may not see is not_found.
+	GetProjectAccess(ctx context.Context, ref string) (*ProjectAccess, error)
+	// PutProjectGrant gives one actor, by handle, or every member of one
+	// group, as group:NAME, a role in a project: none, viewer, member,
+	// maintainer or manager. The role replaces what their tenant role gives
+	// them in that project, upwards or downwards; a grant to an actor wins
+	// over its groups', and the highest of its groups' wins over its tenant
+	// role. Tenant admins are never narrowed. Setting the role a subject
+	// already holds writes nothing.
+	PutProjectGrant(ctx context.Context, ref string, in ProjectGrantInput) (*ProjectGrant, error)
+	// RemoveProjectGrant removes the grant one actor or group holds on a
+	// project, which takes effect on the subject's next request and closes
+	// its live event streams. A subject holding no grant is not_found.
+	RemoveProjectGrant(ctx context.Context, ref, subject string) error
+	// SetProjectRestricted restricts a project to tenant admins and the
+	// subjects of its grants, or opens it to the whole tenant again. Anybody
+	// else is told the project, its tasks and its events do not exist.
+	SetProjectRestricted(ctx context.Context, ref string, in ProjectRestrictionInput) (*Project, error)
+
 	// PutFieldDef creates or replaces a custom field definition on a project,
 	// keyed by its field key. A default value must fit the field's type.
 	PutFieldDef(ctx context.Context, projectRef string, in FieldDefInput) (*FieldDef, error)
@@ -444,6 +466,22 @@ type AuthService interface {
 	// typed from memory. Like GetActor it returns the naming fields only,
 	// never authority.
 	ListActors(ctx context.Context, page Page) ([]Actor, string, error)
+
+	// SetActorAvatar sets an actor's picture, by identifier or handle; an
+	// empty reference means the caller. The upload is a PNG, JPEG or WebP of
+	// at most 1 MiB and 4096 pixels on each side, whose name and declared type,
+	// when given, agree with its bytes. It is stored re-encoded as a 128x128
+	// PNG, so none of its metadata is kept. Anybody sets their own picture;
+	// another actor's needs user:admin.
+	SetActorAvatar(ctx context.Context, actor string, file AvatarFile) (*Actor, error)
+	// RemoveActorAvatar removes an actor's picture, so it is drawn with its
+	// monogram again; an empty reference means the caller. Anybody removes
+	// their own; another actor's needs user:admin.
+	RemoveActorAvatar(ctx context.Context, actor string) error
+	// GetActorAvatar returns an actor's picture, a 128x128 PNG; an empty
+	// reference means the caller. Any signed-in caller of the tenant reads it.
+	// An actor without a picture, and one of another tenant, is not found.
+	GetActorAvatar(ctx context.Context, actor string) (*AvatarImage, error)
 
 	// CreateUser creates a user, its actor in this tenant and a membership with
 	// the given role. A handle already in use is a conflict.

@@ -104,7 +104,7 @@ func (l *Local) bulkOne(ctx context.Context, in core.BulkTaskInput, raw string, 
 // taken: a batch cannot stop to ask which, and either one is a legal journey
 // the audit trail records hop by hop.
 func (l *Local) bulkMove(ctx context.Context, ref core.TaskRef, to string) ([]core.OpenDependency, error) {
-	actor, err := core.RequireActor(ctx)
+	actor, err := l.caller(ctx)
 	if err != nil {
 		return nil, err
 	}

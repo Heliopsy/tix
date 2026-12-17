@@ -279,6 +279,9 @@ func (rt *Router) limitBody(next http.Handler) http.Handler {
 		} else if _, pattern := rt.artifacts.Handler(r); pattern != "" {
 			limit = config.ArtifactBodyLimit(rt.cfg.MaxArtifactBytes, limit)
 			r = withTooLargeMessage(r, config.ArtifactLimitRefusal(rt.cfg.MaxArtifactBytes))
+		} else if _, pattern := rt.avatars.Handler(r); pattern != "" {
+			limit = max(avatarBodyLimit, limit)
+			r = withTooLargeMessage(r, avatarLimitRefusal)
 		}
 		if r.ContentLength > limit {
 			writeStatusError(w, http.StatusRequestEntityTooLarge, core.KindInvalid, tooLargeMessage(r))

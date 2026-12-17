@@ -530,6 +530,9 @@ func (h *handler) buildTasksView(r *http.Request) (tasksView, error) {
 // grouped by deadline. My work asks its fixed question through the same
 // listingFilter, on a copy of the request that carries it.
 func (h *handler) buildTaskScreen(r *http.Request, mine bool, scope *taskScope) (tasksView, error) {
+	if scope != nil {
+		r = withProjectRole(r, &scope.Project)
+	}
 	held := mine && r.URL.Query().Get(HeldParam) != ""
 	asked := r
 	view := screenView(r, scope)
@@ -764,10 +767,13 @@ func inTrash(r *http.Request) bool {
 }
 
 // readerHasScope answers whether the signed-in reader holds a scope, so a
-// control the service would refuse is not drawn. The service still checks.
+// control the service would refuse is not drawn. On a project's own screen
+// the reader's role in that project answers for the scopes a role decides.
+// The service still checks.
 func readerHasScope(r *http.Request) func(core.Scope) bool {
-	actor, ok := core.ActorFrom(r.Context())
-	return func(s core.Scope) bool { return ok && actor.HasScope(s) }
+	actor, _ := core.ActorFrom(r.Context())
+	role, _ := r.Context().Value(projectRoleKey{}).(core.ProjectRole)
+	return hasInProject(actor, role)
 }
 
 // rowActors lists every actor the listing names: whoever holds a lease on a

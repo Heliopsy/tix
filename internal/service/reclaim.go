@@ -108,7 +108,7 @@ func (l *Local) reclaimTarget(ctx context.Context, tx store.Tx, ref core.TaskRef
 	if task.Deleted() {
 		return nil, core.NotFound("task %q", ref.String())
 	}
-	actor, err := core.RequireActor(ctx)
+	actor, err := l.caller(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +118,7 @@ func (l *Local) reclaimTarget(ctx context.Context, tx store.Tx, ref core.TaskRef
 		OwnerID:   task.CreatorActorID,
 	}); err != nil {
 		noteDenied(ctx, actor, err)
-		return nil, unseenTask(ctx, task, err)
+		return nil, l.unseenTask(ctx, task, err)
 	}
 	return task, nil
 }

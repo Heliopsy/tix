@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -62,13 +63,14 @@ func (l *Local) exportSnapshot(ctx context.Context, actor *core.Actor, in core.E
 		if err != nil {
 			return err
 		}
+		projects = slices.DeleteFunc(projects, func(p core.Project) bool { return actor.HidesProject(p.ID) })
 		if err := writeWorkflows(ctx, tx, enc, projects, len(in.ProjectRefs) > 0); err != nil {
 			return err
 		}
 		if err := writeProjects(ctx, tx, enc, projects); err != nil {
 			return err
 		}
-		if err := writeTags(ctx, tx, enc); err != nil {
+		if err := writeTags(ctx, tx, enc, actor.Projects); err != nil {
 			return err
 		}
 		return writeTasks(ctx, tx, enc, projects, in)
@@ -178,8 +180,9 @@ func writeProjects(ctx context.Context, tx store.Tx, enc *transfer.Encoder, proj
 }
 
 // writeTags emits the tenant's tags in name order.
-func writeTags(ctx context.Context, tx store.Tx, enc *transfer.Encoder) error {
+func writeTags(ctx context.Context, tx store.Tx, enc *transfer.Encoder, seen core.ProjectScopes) error {
 	tags, err := tx.ListTags(ctx)
+	tags = slices.DeleteFunc(tags, func(t core.Tag) bool { return seen.Hides(t.ProjectID) })
 	if err != nil {
 		return err
 	}

@@ -78,6 +78,14 @@ unstar KEY`): yours alone, it lists the project first for you and sets
 `starred` in its JSON. The whole filter language, deadlines and sorting are in
 [reference/queries.md](queries.md).
 
+A project can be restricted to the people granted it. One you have no grant
+on is simply missing (exit 3), and project JSON carries `restricted` and
+`your_role` (`none`, `viewer`, `member`, `maintainer`, `manager`). A manager of
+the project or a tenant admin reads and changes who may use it: `tix project
+access KEY`, `tix project grant KEY HANDLE|group:NAME ROLE`, `tix project
+ungrant KEY SUBJECT`, `tix project restrict KEY` and `tix project unrestrict
+KEY`. Anyone else gets exit 5.
+
 A project's JSON may carry an icon as one of `icon` (an emoji or monogram),
 `icon_name` (a built-in symbol such as `rocket`) or `icon_image` (the digest of
 an uploaded image, fetched with `tix project icon KEY --out FILE`). Set one with
@@ -85,6 +93,11 @@ an uploaded image, fetched with `tix project icon KEY --out FILE`). Set one with
 others. None of it affects how tasks are listed or claimed. A tenant carries
 the same three fields, set with `tix tenant edit REF --icon`, `--icon-name` or
 `--icon-file` and fetched with `tix tenant icon REF --out FILE`.
+
+An actor's JSON may carry `avatar_image`, the digest of its picture, fetched
+with `tix actor avatar REF --out FILE`. An agent's picture is set by somebody
+holding `user:admin` (`tix account avatar set FILE --actor HANDLE`); it changes
+nothing about the work.
 
 **Titles are literal unless you pass `--parse`.** `tix task add` stores the
 title you give it, `#`, `@` and `!` included, so pass issue titles and commit

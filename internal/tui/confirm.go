@@ -40,6 +40,9 @@ const (
 	confirmRotateToken
 	confirmImport
 	confirmOverwrite
+	confirmRemoveGrant
+	confirmRestrict
+	confirmUnrestrict
 )
 
 // confirmVerbs are what each confirmation says it will do, in the words the
@@ -73,6 +76,10 @@ var confirmVerbs = map[confirmKind]string{
 	confirmRotateToken:      "rotate",
 	confirmImport:           "import",
 	confirmOverwrite:        "overwrite",
+
+	confirmRemoveGrant: "remove the grant of",
+	confirmRestrict:    "restrict project",
+	confirmUnrestrict:  "open project",
 }
 
 // Confirm is one destructive action held back until the reader agrees to it.

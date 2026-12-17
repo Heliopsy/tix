@@ -71,6 +71,9 @@ const (
 
 	RouteActors = APIPrefix + "/actors"
 	RouteActor  = APIPrefix + "/actors/{id}"
+	// RouteActorAvatar is an actor's picture; ActorSelf in place of the
+	// identifier means the caller.
+	RouteActorAvatar = APIPrefix + "/actors/{id}/avatar"
 
 	RouteUsers = APIPrefix + "/users"
 	RouteUser  = APIPrefix + "/users/{id}"
@@ -137,6 +140,14 @@ const (
 	RouteProjectField    = APIPrefix + "/projects/{ref}/fields/{key}"
 	// RouteProjectStar sets (PUT) and clears (DELETE) the caller's own star.
 	RouteProjectStar = APIPrefix + "/projects/{ref}/star"
+	// RouteProjectAccess reads whether a project is restricted and its grants.
+	RouteProjectAccess = APIPrefix + "/projects/{ref}/access"
+	// RouteProjectRestriction restricts (PUT) a project or opens it again.
+	RouteProjectRestriction = APIPrefix + "/projects/{ref}/restriction"
+	// RouteProjectGrants sets (PUT) one subject's role in a project.
+	RouteProjectGrants = APIPrefix + "/projects/{ref}/grants"
+	// RouteProjectGrant removes (DELETE) one subject's grant on a project.
+	RouteProjectGrant = APIPrefix + "/projects/{ref}/grants/{subject}"
 	// RouteStarredProjects lists the projects the caller starred.
 	RouteStarredProjects = APIPrefix + "/me/starred-projects"
 
@@ -390,6 +401,10 @@ const HeaderContentDisposition = "Content-Disposition"
 // letter and an identifier is alphanumeric, so this can never be mistaken for
 // either. It is also unreserved in RFC 3986 and needs no escaping.
 const TenantSelf = "~"
+
+// ActorSelf is the actor reference that means "the caller", for the routes
+// whose contract lets an empty actor reference mean that.
+const ActorSelf = "~"
 
 // ContentCSV is the media type a task listing is served as when a client asks
 // for CSV.

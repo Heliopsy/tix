@@ -114,6 +114,9 @@ type InboxFilter struct {
 	Kinds []InboxKind `json:"kinds,omitempty" yaml:"kinds,omitempty"`
 	// Page is the cursor and size of the page asked for.
 	Page Page `json:"page,omitempty" yaml:"page,omitempty"`
+	// HiddenProjectIDs are projects whose tasks' items the reader may not
+	// see. The service sets it from the reader's grants, never from the wire.
+	HiddenProjectIDs []string `json:"-" yaml:"-"`
 }
 
 // InboxCount is how many of the caller's items are unread.

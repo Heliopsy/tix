@@ -395,6 +395,12 @@ func (s displayService) GetActor(a0 context.Context, a1 string) (*core.Actor, er
 	return output.ForDisplayText(r0), r1
 }
 
+// GetActorAvatar returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) GetActorAvatar(a0 context.Context, a1 string) (*core.AvatarImage, error) {
+	r0, r1 := s.Service.GetActorAvatar(a0, a1)
+	return output.ForDisplayText(r0), r1
+}
+
 // GetCalendarFeed returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) GetCalendarFeed(a0 context.Context) (*core.CalendarFeed, error) {
 	r0, r1 := s.Service.GetCalendarFeed(a0)
@@ -422,6 +428,12 @@ func (s displayService) GetInboxPrefs(a0 context.Context) (*core.InboxPrefs, err
 // GetProject returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) GetProject(a0 context.Context, a1 string) (*core.Project, error) {
 	r0, r1 := s.Service.GetProject(a0, a1)
+	return output.ForDisplayText(r0), r1
+}
+
+// GetProjectAccess returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) GetProjectAccess(a0 context.Context, a1 string) (*core.ProjectAccess, error) {
+	r0, r1 := s.Service.GetProjectAccess(a0, a1)
 	return output.ForDisplayText(r0), r1
 }
 
@@ -833,6 +845,12 @@ func (s displayService) PutInboxPrefs(a0 context.Context, a1 core.InboxPrefsInpu
 	return output.ForDisplayText(r0), r1
 }
 
+// PutProjectGrant returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) PutProjectGrant(a0 context.Context, a1 string, a2 core.ProjectGrantInput) (*core.ProjectGrant, error) {
+	r0, r1 := s.Service.PutProjectGrant(a0, a1, a2)
+	return output.ForDisplayText(r0), r1
+}
+
 // PutRetention returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) PutRetention(a0 context.Context, a1 core.RetentionPolicy) (*core.RetentionPolicy, error) {
 	r0, r1 := s.Service.PutRetention(a0, a1)
@@ -917,6 +935,12 @@ func (s displayService) ReleaseLease(a0 context.Context, a1 core.TaskRef, a2 str
 	return r0
 }
 
+// RemoveActorAvatar returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) RemoveActorAvatar(a0 context.Context, a1 string) error {
+	r0 := s.Service.RemoveActorAvatar(a0, a1)
+	return r0
+}
+
 // RemoveDependency returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) RemoveDependency(a0 context.Context, a1 core.TaskRef, a2 core.TaskRef) error {
 	r0 := s.Service.RemoveDependency(a0, a1, a2)
@@ -932,6 +956,12 @@ func (s displayService) RemoveDomain(a0 context.Context, a1 string) error {
 // RemoveMember returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) RemoveMember(a0 context.Context, a1 string) error {
 	r0 := s.Service.RemoveMember(a0, a1)
+	return r0
+}
+
+// RemoveProjectGrant returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) RemoveProjectGrant(a0 context.Context, a1 string, a2 string) error {
+	r0 := s.Service.RemoveProjectGrant(a0, a1, a2)
 	return r0
 }
 
@@ -1079,6 +1109,12 @@ func (s displayService) SessionPolicy(a0 context.Context) (*core.SessionPolicy, 
 	return output.ForDisplayText(r0), r1
 }
 
+// SetActorAvatar returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) SetActorAvatar(a0 context.Context, a1 string, a2 core.AvatarFile) (*core.Actor, error) {
+	r0, r1 := s.Service.SetActorAvatar(a0, a1, a2)
+	return output.ForDisplayText(r0), r1
+}
+
 // SetCalendarFeedFilter returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) SetCalendarFeedFilter(a0 context.Context, a1 core.CalendarFeedInput) (*core.CalendarFeed, error) {
 	r0, r1 := s.Service.SetCalendarFeedFilter(a0, a1)
@@ -1088,6 +1124,12 @@ func (s displayService) SetCalendarFeedFilter(a0 context.Context, a1 core.Calend
 // SetGroupPref returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) SetGroupPref(a0 context.Context, a1 string, a2 string, a3 core.GroupPrefInput) (*core.GroupPref, error) {
 	r0, r1 := s.Service.SetGroupPref(a0, a1, a2, a3)
+	return output.ForDisplayText(r0), r1
+}
+
+// SetProjectRestricted returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) SetProjectRestricted(a0 context.Context, a1 string, a2 core.ProjectRestrictionInput) (*core.Project, error) {
+	r0, r1 := s.Service.SetProjectRestricted(a0, a1, a2)
 	return output.ForDisplayText(r0), r1
 }
 

@@ -186,6 +186,12 @@ func (t *tableFormatter) format(w io.Writer, data any, p Painter) error {
 		return renderRows(w, p, templateHeader, []core.TaskTemplate{v}, templateRow)
 	case core.ProjectDeletion:
 		return renderProjectDeletion(w, p, &v)
+	case core.ProjectAccess:
+		return renderProjectAccess(w, p, &v)
+	case []core.ProjectGrant:
+		return renderRows(w, p, projectGrantHeader, v, p.projectGrantRow)
+	case core.ProjectGrant:
+		return renderRows(w, p, projectGrantHeader, []core.ProjectGrant{v}, p.projectGrantRow)
 	case []core.SavedFilter:
 		return renderRows(w, p, savedFilterHeader, v, savedFilterRow)
 	case core.SavedFilter:
@@ -208,7 +214,7 @@ func (t *tableFormatter) format(w io.Writer, data any, p Painter) error {
 
 var (
 	taskHeader     = table.Row{"REF", "TITLE", "STATUS", "PRIORITY", "ASSIGNEE", "TAGS", "DUE", "REPEAT", "UPDATED", "WAITING"}
-	projectHeader  = table.Row{"KEY", "NAME", "WORKFLOW", "COLOR", "ICON", "ARCHIVED", "CREATED", "UPDATED"}
+	projectHeader  = table.Row{"KEY", "NAME", "WORKFLOW", "COLOR", "ICON", "ARCHIVED", "RESTRICTED", "CREATED", "UPDATED"}
 	workflowHeader = table.Row{"KEY", "NAME", "INITIAL", "STATES", "TRANSITIONS", "BUILTIN", "UPDATED"}
 	commentHeader  = table.Row{"ID", "TASK", "AUTHOR", "BODY", "REACTIONS", "CREATED"}
 	tokenHeader    = table.Row{"ID", "NAME", "ACTOR", "SCOPES", "PROJECT", "CLAIM", "CREATED", "EXPIRES", "LAST USED",
@@ -635,7 +641,8 @@ func (p Painter) projectRow(project core.Project) table.Row {
 	return table.Row{
 		key, truncate(project.Name, 40), project.WorkflowID,
 		p.Swatch(project.Color), projectIconCell(project),
-		yesNo(project.Archived()), p.style.Format(project.CreatedAt), p.style.Format(project.UpdatedAt),
+		yesNo(project.Archived()), yesNo(project.Restricted), p.style.Format(project.CreatedAt),
+		p.style.Format(project.UpdatedAt),
 	}
 }
 

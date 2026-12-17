@@ -62,6 +62,10 @@ var transferLimits = []Limitation{{SurfaceTUI,
 const ssoOverSSH = "an ssh session is already signed in by its key, and tix login writes a token into a local configuration the server has no business touching"
 
 // davInTUI is why app passwords are managed outside the terminal interface.
+// avatarInTUI is why the terminal interface draws no picture and keeps names
+// as text.
+const avatarInTUI = "a terminal cannot draw a picture reliably, so the terminal interface keeps names as text"
+
 const davInTUI = "an app password is pasted into a phone or mail client, which the terminal is neither; the cli and the settings screen manage it"
 
 // ssoInTUI is why a provider is configured outside the terminal interface,
@@ -95,6 +99,7 @@ const (
 	tplStatus    = "status.html"
 	tplSettings  = "settings.html"
 	tplProjDel   = "projectdelete.html"
+	tplProjSet   = "projectsettings.html"
 	tplInbox     = "inbox.html"
 	tplChannel   = "channel.html"
 	tplTemplates = "templates.html"
@@ -329,6 +334,38 @@ var registry = []Operation{
 		HTTP:  apiDelete(wire.RouteProjectStar),
 		Web:   webPost(web.RouteProjectUnstar),
 		TUI:   "projects",
+	},
+	{
+		Name: "project.access", Method: "GetProjectAccess",
+		Scope: core.ScopeProjectWrite,
+		CLI:   "tix project access",
+		HTTP:  apiGet(wire.RouteProjectAccess),
+		Web:   webGet(web.RouteProjectSettings, tplProjSet),
+		TUI:   "project",
+	},
+	{
+		Name: "project.grant", Method: "PutProjectGrant",
+		Scope: core.ScopeProjectWrite,
+		CLI:   "tix project grant",
+		HTTP:  apiPut(wire.RouteProjectGrants),
+		Web:   webPost(web.RouteProjectGrant),
+		TUI:   "project",
+	},
+	{
+		Name: "project.ungrant", Method: "RemoveProjectGrant",
+		Scope: core.ScopeProjectWrite,
+		CLI:   "tix project ungrant",
+		HTTP:  apiDelete(wire.RouteProjectGrant),
+		Web:   webPost(web.RouteProjectUngrant),
+		TUI:   "project",
+	},
+	{
+		Name: "project.restrict", Method: "SetProjectRestricted",
+		Scope: core.ScopeProjectWrite,
+		CLI:   "tix project restrict",
+		HTTP:  apiPut(wire.RouteProjectRestriction),
+		Web:   webPost(web.RouteProjectRestrict),
+		TUI:   "project",
 	},
 	{
 		Name: "project.update", Method: "UpdateProject",
@@ -1217,6 +1254,39 @@ var registry = []Operation{
 		// name to a handle, which is this lookup and nothing else.
 		TUI: "detail",
 		Web: webGet(web.RouteActor, tplActor),
+	},
+	{
+		Name: "actor.avatar.set", Method: "SetActorAvatar",
+		// task:read is the least it needs: the caller's own picture. Another
+		// actor's needs user:admin as well, which the service decides.
+		Scope: core.ScopeTaskRead,
+		CLI:   "tix account avatar set",
+		HTTP:  apiPut(wire.RouteActorAvatar),
+		Web:   webPost(web.RouteActorAvatar),
+		Exempt: []Exemption{
+			off(SurfaceTUI, avatarInTUI+"; tix account avatar set FILE uploads one, and over the same ssh connection "+
+				"ssh HOST account avatar set - < FILE"),
+		},
+	},
+	{
+		Name: "actor.avatar.remove", Method: "RemoveActorAvatar",
+		Scope: core.ScopeTaskRead,
+		CLI:   "tix account avatar rm",
+		HTTP:  apiDelete(wire.RouteActorAvatar),
+		Web:   webPost(web.RouteActorAvatarRemove),
+		Exempt: []Exemption{
+			off(SurfaceTUI, avatarInTUI+"; tix account avatar rm removes one, from a shell or over the same ssh connection"),
+		},
+	},
+	{
+		Name: "actor.avatar", Method: "GetActorAvatar", Contract: Contract{Resp: None{}, Status: http.StatusOK, Content: contentImage, Also: map[int]any{http.StatusNotModified: None{}}},
+		// No scope: the directory needs none, and a picture is part of it.
+		CLI:  "tix actor avatar",
+		HTTP: apiGet(wire.RouteActorAvatar),
+		Web:  webAsset(web.RouteActorAvatar),
+		Exempt: []Exemption{
+			off(SurfaceTUI, avatarInTUI+"; tix actor avatar REF saves one"),
+		},
 	},
 	{
 		Name: "user.create", Method: "CreateUser", Contract: Contract{Status: http.StatusCreated},

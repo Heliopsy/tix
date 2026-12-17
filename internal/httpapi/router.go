@@ -71,6 +71,10 @@ type Config struct {
 	MaxArtifactBytes int64
 	ArtifactRoutes   []string
 
+	// AvatarRoutes are further mux patterns that upload a picture, the
+	// browser's form among them, and take a body sized to carry one.
+	AvatarRoutes []string
+
 	// SecureCookies forces the session and CSRF cookies Secure regardless of
 	// the scheme a request arrived on. It is the floor, not the ceiling: a
 	// request whose effective scheme is https gets a Secure cookie anyway.
@@ -140,6 +144,8 @@ type Router struct {
 	imports *http.ServeMux
 	// artifacts matches the routes that carry an artifact blob.
 	artifacts *http.ServeMux
+	// avatars matches the route that uploads a picture.
+	avatars *http.ServeMux
 	// refusals holds back repeats of one refusal record.
 	refusals *logging.Dedupe
 	// untrustedHTTPS is set once an untrusted peer has reported https.
@@ -230,6 +236,10 @@ func New(cfg Config) (*Router, error) {
 	rt.artifacts = http.NewServeMux()
 	for _, pattern := range append([]string{http.MethodPut + " " + wire.RouteTaskArtifacts}, cfg.ArtifactRoutes...) {
 		rt.artifacts.Handle(pattern, http.NotFoundHandler())
+	}
+	rt.avatars = http.NewServeMux()
+	for _, pattern := range append([]string{http.MethodPut + " " + wire.RouteActorAvatar}, cfg.AvatarRoutes...) {
+		rt.avatars.Handle(pattern, http.NotFoundHandler())
 	}
 	rt.register()
 	rt.handler = chain(rt.mux,

@@ -213,6 +213,9 @@ type User struct {
 	// DisplayName is the name shown for the user. Empty means the email is shown
 	// instead.
 	DisplayName string `json:"display_name,omitempty" yaml:"display_name,omitempty"`
+	// AvatarImage is the digest of the user's picture in this tenant, when
+	// one is set; the picture is read from GET /api/v1/actors/{id}/avatar.
+	AvatarImage string `json:"avatar_image,omitempty" yaml:"avatar_image,omitempty"`
 	// CreatedAt is when the user was created, RFC 3339.
 	CreatedAt time.Time `json:"created_at" yaml:"created_at"`
 	// UpdatedAt is when the user was last changed, RFC 3339.
@@ -352,6 +355,14 @@ type Project struct {
 	// else's. Only a read that knows its reader sets it, so it is omitted
 	// rather than false wherever nobody asked.
 	Starred bool `json:"starred,omitempty" yaml:"starred,omitempty"`
+
+	// Restricted is true when only tenant admins and the subjects of the
+	// project's grants may see it.
+	Restricted bool `json:"restricted,omitempty" yaml:"restricted,omitempty"`
+	// YourRole is the reading actor's own role in the project: what a grant
+	// gives it there, or what its tenant role amounts to. Only a read that
+	// knows its reader sets it.
+	YourRole ProjectRole `json:"your_role,omitempty" yaml:"your_role,omitempty"`
 }
 
 // Archived reports whether the project is archived.
@@ -1140,6 +1151,10 @@ const (
 	EventProjectUpdated  EventType = "project.updated"
 	EventWorkflowUpdated EventType = "workflow.updated"
 	EventFieldUpdated    EventType = "field.updated"
+	// EventProjectAccessChanged records a project restricted or opened, or a
+	// grant on it set or removed. A live connection re-reads what its
+	// credential may see on it before it delivers anything further.
+	EventProjectAccessChanged EventType = "project.access_changed"
 
 	EventWebhookDelivered EventType = "webhook.delivered"
 	EventImportCompleted  EventType = "import.completed"
@@ -1180,6 +1195,7 @@ var eventTypes = []EventType{
 	EventInboxUpdated,
 	EventTemplateUpdated,
 	EventWebhookPing,
+	EventProjectAccessChanged,
 }
 
 // EventTypes returns the complete event vocabulary. Callers outside this
@@ -1244,6 +1260,10 @@ type AuditEntry struct {
 	Via Via `json:"via" yaml:"via"`
 	// OccurredAt is when the change was made, RFC 3339.
 	OccurredAt time.Time `json:"occurred_at" yaml:"occurred_at"`
+	// ProjectID is the project the changed record belongs to, which decides
+	// who may read the entry. Empty for a record of the tenant's own. Never
+	// serialised.
+	ProjectID string `json:"-" yaml:"-"`
 }
 
 // WebhookEndpoint is a registered delivery target.

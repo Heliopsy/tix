@@ -22,6 +22,17 @@ type profileView struct {
 	// Token names it; anything else is the browser's session.
 	ViaToken bool
 	Token    string
+	// AvatarError is the reason a picture upload was refused, drawn beside
+	// its file control.
+	AvatarError string
+	// CSRF is the token the picture forms carry.
+	CSRF string
+}
+
+// Picture is the reader's own picture controls.
+func (p profileView) Picture() avatarForm {
+	return avatarForm{Avatar: newAvatar(p.Actor.ID, p.Actor.AvatarImage, actorLabel(&p.Actor), "avatar profile-avatar"),
+		Back: avatarBackSettings, Error: p.AvatarError, CSRF: p.CSRF}
 }
 
 // ActorHref is the reader's own actor screen.
@@ -34,7 +45,7 @@ func (h *handler) buildProfile(r *http.Request) (profileView, error) {
 		return profileView{}, err
 	}
 	out := profileView{Actor: *me, Scopes: grantedScopes(me),
-		ViaToken: me.TokenID != "", Token: me.TokenName}
+		ViaToken: me.TokenID != "", Token: me.TokenName, CSRF: csrfFrom(r)}
 	out.TenantKey, out.TenantName = me.TenantKey, me.TenantName
 	return out, nil
 }

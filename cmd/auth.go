@@ -26,7 +26,7 @@ func newActorCmd(g *globals) *cobra.Command {
 		Args:    noArgs,
 		RunE:    helpRunner,
 	}
-	cmd.AddCommand(actorLsCmd(g), actorShowCmd(g))
+	cmd.AddCommand(actorLsCmd(g), actorShowCmd(g), actorAvatarCmd(g))
 	return cmd
 }
 

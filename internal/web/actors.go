@@ -21,10 +21,10 @@ const (
 
 // actorRoutes are the directory and the actor screen.
 func (h *handler) actorRoutes() []route {
-	return []route{
+	return append([]route{
 		get(RouteActors, "actors.html", h.showActors, "ListActors"),
 		get(RouteActor, "actor.html", h.showActor, "GetActor", "ListAudit", "GetTask", "ListProjects"),
-	}
+	}, h.avatarRoutes()...)
 }
 
 // actorRecentEntries is how many audit entries the actor screen asks for.
@@ -49,6 +49,26 @@ type actorView struct {
 	Picker  scopePicker
 	Expiry  []tokenExpiry
 	Form    tokenForm
+	// Picture is the actor's picture controls, set when the reader may
+	// change it.
+	Picture *avatarForm
+}
+
+// Avatar is the actor drawn beside its heading.
+func (v actorView) Avatar() avatarView {
+	return newAvatar(v.Target.ID, v.Target.AvatarImage, actorLabel(v.Target), "avatar actor-avatar")
+}
+
+// actorLabel is what an actor is called: its name, or its handle.
+func actorLabel(a *core.Actor) string {
+	switch {
+	case a.DisplayName != "":
+		return a.DisplayName
+	case a.Handle != "":
+		return a.Handle
+	default:
+		return core.FriendlyName(a.ID)
+	}
 }
 
 // TasksHref is the task list narrowed to this actor's work.
@@ -73,7 +93,13 @@ func (v actorView) KeysHref() string {
 // and what it did last. GetActor answers naming fields only, so nothing here
 // says what the actor may do.
 func (h *handler) showActor(w http.ResponseWriter, r *http.Request) error {
-	target, err := h.svc.GetActor(r.Context(), r.PathValue("id"))
+	return h.renderActor(w, r, r.PathValue("id"), http.StatusOK, "")
+}
+
+// renderActor draws one actor's screen, with a refused picture's reason
+// beside its file control when there is one.
+func (h *handler) renderActor(w http.ResponseWriter, r *http.Request, id string, status int, avatarError string) error {
+	target, err := h.svc.GetActor(r.Context(), id)
 	if err != nil {
 		return err
 	}
@@ -95,6 +121,9 @@ func (h *handler) showActor(w http.ResponseWriter, r *http.Request) error {
 		}
 		data.Picker = newScopePicker(reader, data.Form.Scopes)
 	}
+	if mayChangeAvatar(reader, target) {
+		data.Picture = &avatarForm{Avatar: data.Avatar(), Error: avatarError, CSRF: csrfFrom(r)}
+	}
 	if data.CanAudit {
 		feed, err := h.buildActivityViewFor(r, activityQuery{Actor: target.ID}, "", actorRecentEntries)
 		if err != nil {
@@ -106,7 +135,7 @@ func (h *handler) showActor(w http.ResponseWriter, r *http.Request) error {
 	if title == "" {
 		title = core.FriendlyName(target.ID)
 	}
-	return h.render(w, r, "actor.html", title, data)
+	return h.renderStatus(w, r, status, "actor.html", title, data)
 }
 
 // actorsView is what the directory screen renders.
@@ -140,7 +169,13 @@ func (h *handler) showActors(w http.ResponseWriter, r *http.Request) error {
 // apart. Either way the identifier stays on the element as its title.
 type actorNames struct {
 	labels    map[string]string
+	pictures  map[string]string
 	directory func() []string
+}
+
+// Avatar is one actor drawn as its picture, or as the monogram of its label.
+func (n actorNames) Avatar(id string) avatarView {
+	return newAvatar(id, n.pictures[id], n.Label(id), "avatar")
 }
 
 // Label returns the words to show for one actor identifier.
@@ -169,7 +204,8 @@ func (n actorNames) Handles() []string {
 // absent, so the screen falls back to its generated name rather than failing
 // over a label.
 func (h *handler) resolveActors(r *http.Request, ids ...string) actorNames {
-	out := actorNames{labels: make(map[string]string, len(ids)), directory: h.actorHandles(r)}
+	out := actorNames{labels: make(map[string]string, len(ids)), pictures: make(map[string]string, len(ids)),
+		directory: h.actorHandles(r)}
 	for _, id := range ids {
 		if id == "" {
 			continue
@@ -183,6 +219,7 @@ func (h *handler) resolveActors(r *http.Request, ids ...string) actorNames {
 			continue
 		}
 		out.labels[id] = actor.Handle
+		out.pictures[id] = actor.AvatarImage
 	}
 	return out
 }

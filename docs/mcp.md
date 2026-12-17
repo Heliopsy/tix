@@ -390,6 +390,7 @@ Operations that do not speak JSON are left out, whatever the overlay says. Use t
 
 | Left out | Because it |
 | --- | --- |
+| `actor_avatar` | answers an image (`tix actor avatar`) |
 | `bundle_export` | answers a bundle stream (`tix bundle export`) |
 | `bundle_import` | reads a bundle stream (`tix bundle import`) |
 | `calendar_read` | answers an iCalendar feed |

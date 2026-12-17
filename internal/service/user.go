@@ -104,6 +104,7 @@ func asMember(u *core.User, a *core.Actor) *core.User {
 	out := *u
 	out.ID = a.ID
 	out.DisplayName = a.DisplayName
+	out.AvatarImage = a.AvatarImage
 	if out.DisabledAt == nil && a.DisabledAt != nil {
 		out.DisabledAt = a.DisabledAt
 	}

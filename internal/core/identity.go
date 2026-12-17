@@ -189,6 +189,9 @@ type Actor struct {
 	Handle string `json:"handle" yaml:"handle"`
 	// DisplayName is the human-readable name, when one is set.
 	DisplayName string `json:"display_name,omitempty" yaml:"display_name,omitempty"`
+	// AvatarImage is the digest of the actor's picture, when one is set; the
+	// picture is read from GET /api/v1/actors/{id}/avatar.
+	AvatarImage string `json:"avatar_image,omitempty" yaml:"avatar_image,omitempty"`
 	// Scopes are the scopes granted directly, as an API token's are; empty
 	// when authority comes from Role alone.
 	Scopes []Scope `json:"scopes,omitempty" yaml:"scopes,omitempty"`
@@ -211,6 +214,10 @@ type Actor struct {
 	// ProjectID restricts the actor to one project when set, as a
 	// project-scoped token does.
 	ProjectID string `json:"project_id,omitempty" yaml:"project_id,omitempty"`
+	// Projects is what the actor holds in the projects where a grant or a
+	// restriction replaces its tenant authority. Only the service sets it,
+	// from the store, on every call; it is never serialised.
+	Projects ProjectScopes `json:"-" yaml:"-"`
 	// GlobalAdmin reports, on the answer to WhoAmI, that the actor may act as a
 	// global admin right now. It is a report for interfaces deciding what to
 	// offer; authorization never reads it, and asks the store instead.
@@ -280,6 +287,21 @@ func (a *Actor) HasScope(s Scope) bool {
 
 // ScopedToProject reports whether the actor is restricted to a single project.
 func (a *Actor) ScopedToProject() bool { return a != nil && a.ProjectID != "" }
+
+// HidesProject reports whether the actor may not see the project at all:
+// it is pinned to another one, or a grant or restriction keeps it out.
+func (a *Actor) HidesProject(projectID string) bool {
+	if a == nil || projectID == "" {
+		return false
+	}
+	return (a.ScopedToProject() && a.ProjectID != projectID) || a.Projects.Hides(projectID)
+}
+
+// ReadsEveryProject reports whether no pin, grant or restriction keeps any
+// project of the tenant from the actor.
+func (a *Actor) ReadsEveryProject() bool {
+	return a != nil && !a.ScopedToProject() && len(a.Projects.Hidden()) == 0
+}
 
 // SystemActor builds the actor that imports, sweeps and pruning act as.
 func SystemActor(tenantID string) *Actor {

@@ -119,7 +119,7 @@
      shows the version alone. */}}
 {{define "account"}}
 <div class="side-account">
-  <button type="button" class="account-open" popovertarget="account-menu" data-account-open data-rail-name="{{.Actor.Handle}}" aria-label="{{t "Account menu for %s" .Actor.Handle}}"><span class="account-avatar" aria-hidden="true">{{monogram (or .Actor.DisplayName .Actor.Handle)}}</span><span class="account-handle rail-label">{{.Actor.Handle}}</span><span class="account-chev" aria-hidden="true"></span></button>
+  <button type="button" class="account-open" popovertarget="account-menu" data-account-open data-rail-name="{{.Actor.Handle}}" aria-label="{{t "Account menu for %s" .Actor.Handle}}">{{template "avatar" (avatar .Actor.ID .MyAvatar (or .Actor.DisplayName .Actor.Handle) "account-avatar")}}<span class="account-handle rail-label">{{.Actor.Handle}}</span><span class="account-chev" aria-hidden="true"></span></button>
   <div id="account-menu" class="flowmenu accountmenu" popover>
     <p class="flowhead">{{if .Actor.DisplayName}}{{.Actor.DisplayName}} &middot; {{end}}{{.Actor.Handle}}</p>
     <ul class="accountlist">
@@ -258,6 +258,41 @@
 {{/* The Preview toggle beside a Markdown textarea, revealed by
      assets/markdown.js. Without a script there is nothing to toggle to. */}}
 {{define "md-preview"}}<button type="button" class="link mdtoggle" data-md-preview="{{.}}" data-md-pane="{{.}}-preview" aria-pressed="false" aria-controls="{{.}}-preview" hidden>{{t "Preview"}}</button>{{end}}
+{{/* avatar is one actor drawn as its picture, or as the monogram of its
+     label when it has none, at the size and shape its class gives either.
+     The picture names the actor in its alt text; the monogram is hidden from
+     assistive technology because the name is written beside it. */}}
+{{define "avatar"}}{{if .Digest}}<img class="{{.Class}} avatar-pic" src="{{.Src}}" alt="{{.Label}}" width="128" height="128" loading="lazy" decoding="async">{{else}}<span class="{{.Class}}" aria-hidden="true">{{monogram .Label}}</span>{{end}}{{end}}
+
+{{/* avatar-form is the Picture controls of one actor, on Settings and on the
+     actor screen: the picture, the upload with any refusal beside it, and
+     while there is a picture, the button removing it. */}}
+{{define "avatar-form"}}
+<form class="setrow avatar-upload" method="post" action="{{.Action}}" enctype="multipart/form-data" hx-boost="false">
+  {{template "csrf" .CSRF}}
+  {{with .Back}}<input type="hidden" name="back" value="{{.}}">{{end}}
+  <div class="setrow-text">
+    <div class="setname-line"><label class="setname" for="avatar-file">{{t "Picture"}}</label>{{template "field-info" "Drawn instead of the monogram wherever this name appears. A PNG, JPEG or WebP image of at most 1 MiB and 4096 pixels on each side. It is cropped to its centre square and stored as a 128 pixel PNG, so its metadata, such as where a photo was taken, is not kept."}}</div>
+    <span class="sethelp" id="avatar-help">{{t "PNG, JPEG or WebP, at most 1 MiB."}}</span>
+    {{if .Error}}<span class="field-error" id="avatar-error" role="alert">{{.Error}}</span>{{end}}
+  </div>
+  <div class="setrow-ctl avatar-ctl">
+    {{template "avatar" .Avatar}}
+    <input id="avatar-file" type="file" name="avatar" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" required aria-describedby="avatar-help{{if .Error}} avatar-error{{end}}"{{if .Error}} aria-invalid="true"{{end}}>
+    <button class="secondary" type="submit">{{t "Upload"}}</button>
+  </div>
+</form>
+{{if .Avatar.Digest}}<form class="setrow" method="post" action="{{.RemoveAction}}" hx-boost="false">
+  {{template "csrf" .CSRF}}
+  {{with .Back}}<input type="hidden" name="back" value="{{.}}">{{end}}
+  <div class="setrow-text">
+    <span class="setname">{{t "Remove picture"}}</span>
+    <span class="sethelp" id="avatar-remove-help">{{t "The monogram is drawn again."}}</span>
+  </div>
+  <div class="setrow-ctl"><button class="danger" type="submit" aria-describedby="avatar-remove-help">{{t "Remove picture"}}</button></div>
+</form>{{end}}
+{{end}}
+
 {{define "csrf"}}<input type="hidden" name="csrf_token" value="{{.}}">{{end}}
 
 {{/* star is one task's personal star toggle. A plain form and a real button,

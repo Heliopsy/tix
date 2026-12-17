@@ -194,7 +194,8 @@ func (t *tx) AppendAudit(ctx context.Context, e *core.AuditEntry) error {
 		Set("via_kind", string(e.Via.Kind)).
 		Set("via_token", e.Via.TokenName).
 		Set("via_detail", viaDetail).
-		Set("occurred_at", sqlb.TimeText(e.OccurredAt))
+		Set("occurred_at", sqlb.TimeText(e.OccurredAt)).
+		Set("project_id", e.ProjectID)
 	res, err := t.execInsert(ctx, ins, "appending audit entry %q", e.Action)
 	if err != nil {
 		return err
@@ -237,6 +238,7 @@ func (t *tx) ListAudit(ctx context.Context, f core.AuditFilter) ([]core.AuditEnt
 		b.WhereIn("source", sources)
 	}
 	sqlb.ApplyVia(b, f.Vias, f.Tokens)
+	b.WhereNotIn("project_id", f.HiddenProjectIDs)
 	if f.Since != nil {
 		b.Where("occurred_at >= ?", sqlb.TimeText(*f.Since))
 	}

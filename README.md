@@ -158,8 +158,9 @@ by a test that fails the build when an operation lacks a binding.
 An inbox of mentions, assignments, comments and status changes, statistics, tenant theming, a ctrl+k
 command palette and a live event stream in the browser, an actor directory, multi-step status moves, bulk
 actions, CSV export, tasks that repeat when they are done, quick-add syntax, Markdown descriptions with
-checklists you tick in place, tasks as to-do lists over CalDAV, a QR code that connects the tix mobile app,
-per-browser dates, lease badges, shell completion, self-update and seedable demonstration data.
+checklists you tick in place, tasks as to-do lists over CalDAV, per-browser dates, lease badges, shell
+completion, self-update, seedable demonstration data, per-project roles with restricted projects for
+people, agents and SCIM or single sign-on groups, and a QR code that connects the tix mobile app.
 [docs/features.md](docs/features.md) describes each one and why it is there.
 
 ## Screenshots

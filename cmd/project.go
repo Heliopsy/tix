@@ -77,7 +77,9 @@ func newProjectCmd(g *globals) *cobra.Command {
 	}
 	cmd.AddCommand(projectCreateCmd(g), projectLsCmd(g), projectShowCmd(g),
 		projectEditCmd(g), projectIconCmd(g), projectArchiveCmd(g), projectRmCmd(g),
-		projectStarCmd(g, true), projectStarCmd(g, false))
+		projectStarCmd(g, true), projectStarCmd(g, false),
+		projectAccessCmd(g), projectGrantCmd(g), projectUngrantCmd(g),
+		projectRestrictCmd(g, true), projectRestrictCmd(g, false))
 	return cmd
 }
 

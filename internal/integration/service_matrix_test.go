@@ -8,6 +8,8 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"fmt"
+	"image"
+	"image/png"
 	"reflect"
 	"slices"
 	"sort"
@@ -505,6 +507,41 @@ var serviceScenarios = []svcScenario{
 		},
 	},
 	{
+		name: "project access round-trip",
+		covers: []string{"CreateProject", "GetProjectAccess", "PutProjectGrant", "RemoveProjectGrant",
+			"SetProjectRestricted"},
+		run: func(t *testing.T, tg target, h *matrixHarness) (sig, error) {
+			p := h.newProject(t, tg)
+			restricted, err := tg.svc.SetProjectRestricted(tg.ctx, p.Key, core.ProjectRestrictionInput{Restricted: true})
+			if err != nil {
+				return nil, err
+			}
+			for _, role := range []core.ProjectRole{core.ProjectRoleMember, core.ProjectRoleMaintainer} {
+				if _, err := tg.svc.PutProjectGrant(tg.ctx, p.Key,
+					core.ProjectGrantInput{Subject: "group:Matrix", Role: role}); err != nil {
+					return nil, err
+				}
+			}
+			access, err := tg.svc.GetProjectAccess(tg.ctx, p.Key)
+			if err != nil {
+				return nil, err
+			}
+			grants := make([]string, 0, len(access.Grants))
+			for _, g := range access.Grants {
+				grants = append(grants, g.Subject+"="+string(g.Role))
+			}
+			_, badRole := tg.svc.PutProjectGrant(tg.ctx, p.Key, core.ProjectGrantInput{Subject: "group:x", Role: "owner"})
+			if err := tg.svc.RemoveProjectGrant(tg.ctx, p.Key, "group:matrix"); err != nil {
+				return nil, err
+			}
+			again := tg.svc.RemoveProjectGrant(tg.ctx, p.Key, "group:matrix")
+			_, missing := tg.svc.GetProjectAccess(tg.ctx, "no-such-project")
+			return sig{"restricted": restricted.Restricted, "access_restricted": access.Restricted, "grants": grants,
+				"bad_role": core.KindOf(badRole), "removed_again": core.KindOf(again),
+				"missing": core.KindOf(missing)}, nil
+		},
+	},
+	{
 		name:   "project icon round-trip",
 		covers: []string{"CreateProject", "UpdateProject", "GetProjectIcon"},
 		run: func(t *testing.T, tg target, h *matrixHarness) (sig, error) {
@@ -530,6 +567,39 @@ var serviceScenarios = []svcScenario{
 				"digest_match": pictured.IconImage == img.Digest,
 				"type":         img.ContentType,
 				"bytes":        string(img.Data),
+			}, nil
+		},
+	},
+	{
+		name:   "actor avatar round-trip",
+		covers: []string{"SetActorAvatar", "GetActorAvatar", "RemoveActorAvatar"},
+		run: func(t *testing.T, tg target, h *matrixHarness) (sig, error) {
+			_, missing := tg.svc.GetActorAvatar(tg.ctx, "")
+			var upload bytes.Buffer
+			if err := png.Encode(&upload, image.NewGray(image.Rect(0, 0, 48, 32))); err != nil {
+				t.Fatal(err)
+			}
+			_, refused := tg.svc.SetActorAvatar(tg.ctx, "", core.AvatarFile{Name: "me.jpg", Data: upload.Bytes()})
+			actor, err := tg.svc.SetActorAvatar(tg.ctx, "", core.AvatarFile{Name: "me.png", Data: upload.Bytes()})
+			if err != nil {
+				return nil, err
+			}
+			img, err := tg.svc.GetActorAvatar(tg.ctx, "")
+			if err != nil {
+				return nil, err
+			}
+			cfg, err := png.DecodeConfig(bytes.NewReader(img.Data))
+			mustf(t, tg, err, "decoding the stored picture")
+			mustf(t, tg, tg.svc.RemoveActorAvatar(tg.ctx, ""), "removing the picture")
+			_, gone := tg.svc.GetActorAvatar(tg.ctx, "")
+			return sig{
+				"missing":      core.KindOf(missing),
+				"refused":      core.KindOf(refused),
+				"digest_match": actor.AvatarImage == img.Digest && img.Digest == core.AvatarDigest(img.Data),
+				"type":         img.ContentType,
+				"side":         cfg.Width,
+				"square":       cfg.Width == cfg.Height,
+				"gone":         core.KindOf(gone),
 			}, nil
 		},
 	},
