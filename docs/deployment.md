@@ -570,7 +570,7 @@ build:
 ```sh
 podman volume create tix-data
 podman run -d --name tix -p 127.0.0.1:8080:8080 -v tix-data:/data \
-  ghcr.io/heliopsy/tix:0.74.0  # x-release-please-version
+  ghcr.io/heliopsy/tix:0.75.0  # x-release-please-version
 ```
 
 That is the whole command. The image already carries the database path, the bind address and the subcommand,
@@ -583,7 +583,7 @@ what they are.
 
 | Tag | Moves |
 | --- | --- |
-| `ghcr.io/heliopsy/tix:0.74.0` | never: one release, one digest |
+| `ghcr.io/heliopsy/tix:0.75.0` | never: one release, one digest |
 | `ghcr.io/heliopsy/tix:MAJOR.MINOR` | forward over every patch in that minor series |
 | `ghcr.io/heliopsy/tix:latest` | forward over every release, including across a breaking change |
 
@@ -643,7 +643,7 @@ If you mount a host directory, chown it to the image's user first:
 ```sh
 chown 65532:65532 /srv/tix-data      # rootless podman: podman unshare chown 65532:65532 /srv/tix-data
 podman run -d --name tix -p 127.0.0.1:8080:8080 -v /srv/tix-data:/data \
-  ghcr.io/heliopsy/tix:0.74.0  # x-release-please-version
+  ghcr.io/heliopsy/tix:0.75.0  # x-release-please-version
 ```
 
 Prefer a named volume unless you have a reason to want the files where you can see them. In Kubernetes the
@@ -680,7 +680,7 @@ say what you expect that to be, or you have checked nothing:
 cosign verify \
   --certificate-identity 'https://github.com/Heliopsy/tix/.github/workflows/release.yaml@refs/heads/main' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  ghcr.io/heliopsy/tix:0.74.0
+  ghcr.io/heliopsy/tix:0.75.0
 ```
 
 <!-- x-release-please-end -->
@@ -706,7 +706,7 @@ them do:
 <!-- x-release-please-start-version -->
 
 ```sh
-digest=$(podman manifest inspect ghcr.io/heliopsy/tix:0.74.0 \
+digest=$(podman manifest inspect ghcr.io/heliopsy/tix:0.75.0 \
   | jq -r '.manifests[] | select(.platform.architecture == "arm64") | .digest')
 cosign verify \
   --certificate-identity 'https://github.com/Heliopsy/tix/.github/workflows/release.yaml@refs/heads/main' \
@@ -777,7 +777,7 @@ spec:
         fsGroup: 65532
       containers:
         - name: tix
-          image: ghcr.io/heliopsy/tix:0.74.0
+          image: ghcr.io/heliopsy/tix:0.75.0
           ports:
             - containerPort: 8080
           volumeMounts:

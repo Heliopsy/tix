@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.75.0](https://github.com/Heliopsy/tix/compare/v0.74.0...v0.75.0) (2026-12-17)
+
+
+### Features
+
+* **auth:** pair the tix mobile app with a one-time QR code ([#443](https://github.com/Heliopsy/tix/issues/443)) ([c9cbe58](https://github.com/Heliopsy/tix/commit/c9cbe586a9dc308d049e266086cb16e3213e0433))
+* **avatar:** profile pictures for people and agents ([#437](https://github.com/Heliopsy/tix/issues/437)) ([443388a](https://github.com/Heliopsy/tix/commit/443388a5b074fd54bb3f619bf7fb5d1c9b92f04c))
+* per-project permissions with roles, grants and restricted projects ([#440](https://github.com/Heliopsy/tix/issues/440)) ([323cbfb](https://github.com/Heliopsy/tix/commit/323cbfb8a6a3f980b6178ae3850149122dcea10c))
+
 ## [0.74.0](https://github.com/Heliopsy/tix/compare/v0.73.0...v0.74.0) (2026-12-16)
 
 
