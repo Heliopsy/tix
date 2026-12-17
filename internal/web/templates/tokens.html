@@ -6,10 +6,12 @@
 </div>
 {{with .Data.Secret}}{{template "secret" .}}{{end}}
 {{template "actor-filter" .Data.Filter}}
-{{if and .Data.Owners (not .Data.Filter.Active)}}
+{{if and .Data.Tenant (not .Data.Filter.Active)}}
 {{/* Said once, above the table, because the reader needs to know that the
      rows are not all theirs before they read any of them. */}}
 <p class="meta">{{t "You hold tenant:admin, so this lists every token of the tenant and whose it is. Revoking somebody else's is recorded as such."}}</p>
+{{else if and .Data.Owners (not .Data.Filter.Active)}}
+<p class="meta">{{t "This lists your tokens and those of the agents you own."}}</p>
 {{end}}
 {{if not .Data.Whole}}
 {{/* Above the table, beside the claim it qualifies: this tenant has more
@@ -100,6 +102,10 @@
 {{template "dlg-start" $sh}}
 <form method="post" action="/admin/tokens">
   {{template "csrf" .CSRF}}
+  {{/* Filtered to an actor, the form issues for that actor: an agent the
+       reader owns, or anybody for a reader holding token:admin. The service
+       decides which. */}}
+  {{if .Data.Filter.Active}}<input type="hidden" name="actor" value="{{.Data.Filter.Value}}"><p class="meta">{{t "The token acts as %s." (or .Data.Filter.Label .Data.Filter.Value)}}</p>{{end}}
   {{with .Data.Errors.On ""}}{{template "field-error" .}}{{end}}
   <label for="name">{{t "Name"}}</label>
   <input id="name" name="name" value="{{.Data.Form.Name}}" required{{with .Data.Errors.On "name"}} aria-invalid="true" aria-describedby="{{.ID}}"{{end}}>

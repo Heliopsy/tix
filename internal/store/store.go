@@ -649,6 +649,8 @@ type AuthTx interface {
 	ListAccountLog(ctx context.Context, userID string, page core.Page) ([]core.AccountLogEntry, error)
 	// UpdateActor writes an actor's display name and disabled state.
 	UpdateActor(ctx context.Context, a *core.Actor) error
+	// SetActorOwner writes the person who owns an agent; empty clears it.
+	SetActorOwner(ctx context.Context, actorID, ownerID string) error
 	// GetActorByUser returns this tenant's actor for an account.
 	GetActorByUser(ctx context.Context, userID string) (*core.Actor, error)
 	GetActorByHandle(ctx context.Context, handle string) (*core.Actor, error)

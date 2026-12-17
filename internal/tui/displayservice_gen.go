@@ -149,6 +149,12 @@ func (s displayService) CountInbox(a0 context.Context) (*core.InboxCount, error)
 	return output.ForDisplayText(r0), r1
 }
 
+// CreateAgent returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) CreateAgent(a0 context.Context, a1 core.CreateAgentInput) (*core.Actor, error) {
+	r0, r1 := s.Service.CreateAgent(a0, a1)
+	return output.ForDisplayText(r0), r1
+}
+
 // CreateCalendarFeed returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) CreateCalendarFeed(a0 context.Context, a1 core.CalendarFeedInput) (*core.IssuedCalendarFeed, error) {
 	r0, r1 := s.Service.CreateCalendarFeed(a0, a1)
@@ -1112,6 +1118,12 @@ func (s displayService) SessionPolicy(a0 context.Context) (*core.SessionPolicy, 
 // SetActorAvatar returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) SetActorAvatar(a0 context.Context, a1 string, a2 core.AvatarFile) (*core.Actor, error) {
 	r0, r1 := s.Service.SetActorAvatar(a0, a1, a2)
+	return output.ForDisplayText(r0), r1
+}
+
+// SetAgentOwner returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) SetAgentOwner(a0 context.Context, a1 string, a2 core.SetAgentOwnerInput) (*core.Actor, error) {
+	r0, r1 := s.Service.SetAgentOwner(a0, a1, a2)
 	return output.ForDisplayText(r0), r1
 }
 

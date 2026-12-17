@@ -109,10 +109,10 @@ func tokenActor(ctx context.Context, tx store.Tx, actor *core.Actor, ref string)
 // --project accepts either the project's key or its identifier, resolved the
 // same way a task reference resolves a project key.
 func (l *Local) CreateToken(ctx context.Context, in core.CreateTokenInput) (*core.IssuedToken, error) {
-	// The coarse scoping check runs on the reference as given, before it is
-	// resolved, so a project-scoped actor is refused for a mismatched project
-	// without disclosing whether that project even exists.
-	actor, err := l.authorize(ctx, authz.ActionTokenAdmin, authz.Resource{ProjectID: in.ProjectID})
+	// The coarse check runs on the caller's own holding and the project as
+	// given, before either is resolved, so a pinned or script token is refused
+	// without disclosing whether the actor or the project even exists.
+	actor, err := l.tokenCaller(ctx, authz.TokenHolder{ProjectID: in.ProjectID})
 	if err != nil {
 		return nil, err
 	}
@@ -133,11 +133,14 @@ func (l *Local) CreateToken(ctx context.Context, in core.CreateTokenInput) (*cor
 		if err != nil {
 			return err
 		}
+		if err := l.mayManageTokensOf(ctx, actor, target, in.ProjectID); err != nil {
+			return err
+		}
 		if err := checkMintTarget(ctx, m.tx, actor, target, in.Scopes); err != nil {
 			return err
 		}
 		if strings.TrimSpace(in.ProjectID) != "" {
-			project, err := lookupProject(ctx, m.tx, in.ProjectID)
+			project, err := pinnableProject(ctx, m.tx, in.ProjectID)
 			if err != nil {
 				return err
 			}
@@ -145,6 +148,9 @@ func (l *Local) CreateToken(ctx context.Context, in core.CreateTokenInput) (*cor
 		}
 		in.ActorID = target.ID
 		if err := checkTokenName(ctx, m.tx, in.Name); err != nil {
+			return err
+		}
+		if in.ExpiresAt, err = l.selfServiceExpiry(ctx, m.tx, actor, in.ExpiresAt); err != nil {
 			return err
 		}
 		issuer, err := tokenIssuer(ctx, m.tx, actor, target.ID, "")
@@ -172,6 +178,77 @@ func (l *Local) CreateToken(ctx context.Context, in core.CreateTokenInput) (*cor
 		return nil, err
 	}
 	return out, nil
+}
+
+// tokenCaller is the caller of a token operation, with its project scopes,
+// once the policy has allowed it to manage a token held as h. An empty
+// holder actor means the caller's own, the coarse check made before the
+// holder is known; the precise one is mayManageTokensOf.
+func (l *Local) tokenCaller(ctx context.Context, h authz.TokenHolder) (*core.Actor, error) {
+	actor, err := l.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if h.ActorID == "" {
+		h.ActorID = actor.ID
+	}
+	if err := l.policy.CanManageToken(actor, h); err != nil {
+		noteDenied(ctx, actor, err)
+		return nil, err
+	}
+	if err := l.requireFactor(ctx, actor); err != nil {
+		return nil, err
+	}
+	return actor, nil
+}
+
+// holderOf is whose a token acting as target is: the actor, and its owner
+// when it is an agent.
+func holderOf(target *core.Actor, projectID string) authz.TokenHolder {
+	h := authz.TokenHolder{ActorID: target.ID, ProjectID: projectID}
+	if target.Kind == core.ActorAgent {
+		h.OwnerID = target.OwnerID
+	}
+	return h
+}
+
+// mayManageTokensOf asks the policy whether the caller may manage the tokens
+// acting as target, now that it is resolved.
+func (l *Local) mayManageTokensOf(ctx context.Context, actor, target *core.Actor, projectID string) error {
+	if err := l.policy.CanManageToken(actor, holderOf(target, projectID)); err != nil {
+		noteDenied(ctx, actor, err)
+		return err
+	}
+	return nil
+}
+
+// strangersToken answers a token the caller may not manage. Without
+// token:admin a token that is neither the caller's nor its agent's is not
+// found, as an identifier naming nothing is, so trying one discloses neither
+// that it exists nor whose it is. refused is the policy's answer otherwise.
+func strangersToken(actor *core.Actor, h authz.TokenHolder, ref string, refused error) error {
+	if h.Speaks(actor) || actor.HasScope(core.ScopeTokenAdmin) {
+		return refused
+	}
+	return core.NotFound("api token %q", ref)
+}
+
+// pinnableProject resolves the project a token is pinned to. A project hidden
+// from the caller, by a restriction, a grant of none or the caller's own pin,
+// is not found, as lookupProject answers it: a token cannot reach a project
+// its issuer cannot see.
+func pinnableProject(ctx context.Context, tx store.Tx, ref string) (*core.Project, error) {
+	return lookupProject(ctx, tx, ref)
+}
+
+// selfServiceExpiry caps a token minted by a token without token:admin at the
+// minting token's own expiry, as an app password is, so a person's sign-in
+// token cannot mint a credential that outlives it.
+func (l *Local) selfServiceExpiry(ctx context.Context, tx store.Tx, actor *core.Actor, expires *time.Time) (*time.Time, error) {
+	if actor.HasScope(core.ScopeTokenAdmin) {
+		return expires, nil
+	}
+	return withinMinter(ctx, tx, actor, expires)
 }
 
 // checkMintScopes is the ceiling on what a caller may mint, checked before the
@@ -239,7 +316,7 @@ func scopeStrings(scopes []core.Scope) []string {
 // ListTokens returns an actor's tokens as metadata only. An empty actor means
 // the caller's own.
 func (l *Local) ListTokens(ctx context.Context, actorID string) ([]core.APIToken, error) {
-	actor, err := l.authorize(ctx, authz.ActionTokenAdmin, authz.Resource{})
+	actor, err := l.tokenCaller(ctx, authz.TokenHolder{})
 	if err != nil {
 		return nil, err
 	}
@@ -247,6 +324,9 @@ func (l *Local) ListTokens(ctx context.Context, actorID string) ([]core.APIToken
 	if err := l.read(ctx, actor, func(tx store.Tx) error {
 		target, err := tokenActor(ctx, tx, actor, actorID)
 		if err != nil {
+			return err
+		}
+		if err := l.mayManageTokensOf(ctx, actor, target, ""); err != nil {
 			return err
 		}
 		found, err := tx.ListTokens(ctx, target.ID)
@@ -264,7 +344,7 @@ func (l *Local) ListTokens(ctx context.Context, actorID string) ([]core.APIToken
 // RevokeToken revokes a token of this tenant. A token that is already revoked
 // stays revoked, and an identifier of another tenant is reported missing.
 func (l *Local) RevokeToken(ctx context.Context, id string) error {
-	actor, err := l.authorize(ctx, authz.ActionTokenAdmin, authz.Resource{})
+	actor, err := l.tokenCaller(ctx, authz.TokenHolder{})
 	if err != nil {
 		return err
 	}
@@ -275,6 +355,14 @@ func (l *Local) RevokeToken(ctx context.Context, id string) error {
 		existing, err := m.tx.GetToken(ctx, id)
 		if err != nil {
 			return err
+		}
+		holder, err := tokenHolderOf(ctx, m.tx, existing)
+		if err != nil {
+			return err
+		}
+		if err := l.policy.CanManageToken(actor, holder); err != nil {
+			noteDenied(ctx, actor, err)
+			return strangersToken(actor, holder, id, err)
 		}
 		if err := m.tx.RevokeToken(ctx, id, m.now); err != nil {
 			return err
@@ -289,10 +377,23 @@ func (l *Local) RevokeToken(ctx context.Context, id string) error {
 	})
 }
 
+// tokenHolderOf is whose a stored token is. A token whose actor is gone has
+// no owner to speak for it.
+func tokenHolderOf(ctx context.Context, tx store.Tx, tok *core.APIToken) (authz.TokenHolder, error) {
+	a, err := tx.GetActor(ctx, tok.ActorID)
+	switch {
+	case core.IsKind(err, core.KindNotFound):
+		return authz.TokenHolder{ActorID: tok.ActorID, ProjectID: tok.ProjectID}, nil
+	case err != nil:
+		return authz.TokenHolder{}, err
+	}
+	return holderOf(a, tok.ProjectID), nil
+}
+
 // RotateToken replaces a live token with a new one of the same name, scopes
 // and project, retiring the old one at once or after a grace window.
 func (l *Local) RotateToken(ctx context.Context, ref string, in core.RotateTokenInput) (*core.IssuedToken, error) {
-	actor, err := core.RequireActor(ctx)
+	actor, err := l.caller(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -306,16 +407,22 @@ func (l *Local) RotateToken(ctx context.Context, ref string, in core.RotateToken
 	if err := in.Validate(); err != nil {
 		return nil, err
 	}
-	var old *core.APIToken
+	var (
+		old    *core.APIToken
+		holder authz.TokenHolder
+	)
 	if err := l.read(ctx, actor, func(tx store.Tx) error {
-		old, err = rotationSubject(ctx, tx, ref, in.ActorID)
+		if old, err = rotationSubject(ctx, tx, ref, in.ActorID); err != nil {
+			return err
+		}
+		holder, err = tokenHolderOf(ctx, tx, old)
 		return err
 	}); err != nil {
 		return nil, err
 	}
-	if err := l.policy.CanRotateToken(actor, old.ActorID, old.ProjectID); err != nil {
+	if err := l.policy.CanRotateToken(actor, holder); err != nil {
 		noteDenied(ctx, actor, err)
-		return nil, err
+		return nil, strangersToken(actor, holder, ref, err)
 	}
 	if err := l.checkMintScopes(ctx, actor, old.Scopes); err != nil {
 		return nil, err

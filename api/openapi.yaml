@@ -12,6 +12,7 @@ info:
 tags:
   - name: account
   - name: actor
+  - name: agent
   - name: api
   - name: artifact
   - name: audit
@@ -585,6 +586,68 @@ paths:
         - actor
       x-tix-openspec:
         - http-api
+    post:
+      description: |-
+        CreateAgent adds an agent, a service account with no sign-in, owned by the caller. A member or admin may; a viewer may not. The owner manages the agent's tokens without token:admin, and every token acting as it is held on each request to what the owner may do now.
+
+        Command line: `tix actor create`.
+      operationId: agent.create
+      parameters:
+        - description: 'Client-chosen key, such as a UUID, that makes retrying this
+            write safe: a repeat of the same request replays the first answer. See
+            Retrying safely in docs/api.md.'
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 200
+            minLength: 1
+            pattern: ^[ -~]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAgentInput'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Actor'
+          description: Actor is the authenticated identity performing an operation.
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - task:write
+        - session:
+            - task:write
+      summary: CreateAgent adds an agent, a service account with no sign-in, owned
+        by the caller
+      tags:
+        - agent
   /api/v1/actors/{id}:
     get:
       description: |-
@@ -805,6 +868,75 @@ paths:
         empty reference means the caller
       tags:
         - actor
+  /api/v1/actors/{id}/owner:
+    put:
+      description: |-
+        SetAgentOwner gives an agent to another person of the tenant, or with an empty owner leaves it to the admins. It needs token:admin, and the agent's tokens answer to the new owner from the next request.
+
+        Command line: `tix actor transfer`.
+      operationId: agent.owner
+      parameters:
+        - description: Actor ID.
+          in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: 'Client-chosen key, such as a UUID, that makes retrying this
+            write safe: a repeat of the same request replays the first answer. See
+            Retrying safely in docs/api.md.'
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 200
+            minLength: 1
+            pattern: ^[ -~]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetAgentOwnerInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Actor'
+          description: Actor is the authenticated identity performing an operation.
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - token:admin
+        - session:
+            - token:admin
+      summary: SetAgentOwner gives an agent to another person of the tenant, or with
+        an empty owner leaves it to the admins
+      tags:
+        - agent
   /api/v1/artifact-limits:
     get:
       description: |-
@@ -13164,7 +13296,7 @@ paths:
   /api/v1/tokens:
     get:
       description: |-
-        ListTokens lists an actor's API tokens as metadata only, never their values. An empty actor means the caller.
+        ListTokens lists an actor's API tokens as metadata only, never their values. An empty actor means the caller; an agent the caller owns needs nothing more, and anybody else's needs token:admin.
 
         Command line: `tix token ls`.
       operationId: token.list
@@ -13224,17 +13356,15 @@ paths:
         "504":
           $ref: '#/components/responses/Error504'
       security:
-        - bearer:
-            - token:admin
-        - session:
-            - token:admin
+        - bearer: []
+        - session: []
       summary: ListTokens lists an actor's API tokens as metadata only, never their
         values
       tags:
         - token
     post:
       description: |-
-        CreateToken mints an API token with the given scopes, optionally pinned to one project, and returns its secret value exactly once. A token cannot carry scopes its creator lacks, and a name already in use is a conflict.
+        CreateToken mints an API token with the given scopes, optionally pinned to one project, and returns its secret value exactly once. Anybody signed in may mint their own, and an agent's owner the agent's; any other actor's needs token:admin. A token cannot carry scopes its creator lacks, and a name already in use is a conflict.
 
         Command line: `tix token create`.
 
@@ -13288,10 +13418,8 @@ paths:
         "504":
           $ref: '#/components/responses/Error504'
       security:
-        - bearer:
-            - token:admin
-        - session:
-            - token:admin
+        - bearer: []
+        - session: []
       summary: CreateToken mints an API token with the given scopes, optionally pinned
         to one project, and returns its secret value exactly once
       tags:
@@ -13301,7 +13429,7 @@ paths:
   /api/v1/tokens/{id}:
     delete:
       description: |-
-        RevokeToken revokes an API token of this tenant. Revoking a revoked token changes nothing.
+        RevokeToken revokes an API token of this tenant. Revoking a revoked token changes nothing. Without token:admin a token that is neither the caller's nor its agent's is not found.
 
         Command line: `tix token rm`.
       operationId: token.revoke
@@ -13345,17 +13473,15 @@ paths:
         "504":
           $ref: '#/components/responses/Error504'
       security:
-        - bearer:
-            - token:admin
-        - session:
-            - token:admin
+        - bearer: []
+        - session: []
       summary: RevokeToken revokes an API token of this tenant
       tags:
         - token
   /api/v1/tokens/{id}/rotate:
     post:
       description: |-
-        RotateToken replaces a live API token, addressed by identifier or name, with a new one of the same name, scopes and project and the same lifetime counted from now, and returns its value once. The old token stops at once, or after a grace of up to 24h so whatever holds it can swap. A token's own actor may rotate it; another actor's needs token:admin, and the new token never carries a scope its rotator lacks.
+        RotateToken replaces a live API token, addressed by identifier or name, with a new one of the same name, scopes and project and the same lifetime counted from now, and returns its value once. The old token stops at once, or after a grace of up to 24h so whatever holds it can swap. A token's own actor may rotate it, a person their agent's, and anybody else's needs token:admin; the new token never carries a scope its rotator lacks.
 
         Command line: `tix token rotate`.
 
@@ -15430,6 +15556,11 @@ components:
           items:
             $ref: '#/components/schemas/AccountMembership'
           type: array
+        owner_id:
+          description: OwnerID is the person who owns an agent, who manages its tokens
+            and to whose rights its tokens are held. Empty for a person, and for an
+            agent only admins manage.
+          type: string
         project_id:
           description: ProjectID restricts the actor to one project when set, as a
             project-scoped token does.
@@ -16347,6 +16478,17 @@ components:
           description: WithSubtasks copies the source's subtasks too, as subtasks
             of the copy.
           type: boolean
+      type: object
+    CreateAgentInput:
+      description: CreateAgentInput is what an agent is created from.
+      properties:
+        display_name:
+          description: DisplayName is the name shown for the agent.
+          type: string
+        handle:
+          description: 'Handle is the agent''s unique short name in the tenant, lowercased:
+            letters, digits, ''.'', ''_'' and ''-'', starting with a letter or digit.'
+          type: string
       type: object
     CreateDAVPasswordInput:
       description: CreateDAVPasswordInput names a new app password and what it exposes.
@@ -19860,6 +20002,14 @@ components:
         ttl:
           description: TTL is how long a sign-in lasts from the moment it is made,
             and again from each use while MaxLifetime allows.
+          type: string
+      type: object
+    SetAgentOwnerInput:
+      description: SetAgentOwnerInput names an agent's new owner.
+      properties:
+        owner:
+          description: Owner is the person who will own the agent, by handle or identifier.
+            Empty leaves the agent to the tenant's admins.
           type: string
       type: object
     SignInOptions:

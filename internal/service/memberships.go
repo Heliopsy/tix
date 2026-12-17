@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"slices"
 
 	"github.com/heliopsy/tix/internal/authz"
 	"github.com/heliopsy/tix/internal/core"
@@ -149,8 +150,9 @@ func StandingWithdrawn(ctx context.Context, tx store.Tx, actorID string) (bool, 
 // to be a member of the tenant still, and its scopes are narrowed to what the
 // membership's role grants today, so removing or demoting somebody reaches the
 // tokens they minted before. A token minted for another actor, an agent's
-// above all, is held the same way to the person who issued it. A token with no
-// issuer acting as an agent holds what it was minted with.
+// above all, is held the same way to the person who issued it, and a token
+// acting as an agent somebody owns to its owner as well, whoever issued it. A
+// token with neither acting as an agent holds what it was minted with.
 func TokenStanding(ctx context.Context, tx store.Tx, tok *core.APIToken) (*core.APIToken, error) {
 	withdrawn, err := StandingWithdrawn(ctx, tx, tok.ActorID)
 	if err != nil || withdrawn {
@@ -168,18 +170,31 @@ func TokenStanding(ctx context.Context, tx store.Tx, tok *core.APIToken) (*core.
 		}
 		out.Scopes = authz.New().TokenScopes(out.Scopes, role)
 	}
-	if tok.IssuedBy == "" || tok.IssuedBy == tok.ActorID {
-		return &out, nil
+	for _, person := range tokenAnswersTo(a, tok) {
+		if withdrawn, err := StandingWithdrawn(ctx, tx, person); err != nil || withdrawn {
+			return nil, err
+		}
+		role, err := memberRole(ctx, tx, person)
+		if err != nil || role == "" {
+			return nil, err
+		}
+		out.Scopes = authz.New().IssuedScopes(out.Scopes, role)
 	}
-	if withdrawn, err := StandingWithdrawn(ctx, tx, tok.IssuedBy); err != nil || withdrawn {
-		return nil, err
-	}
-	role, err := memberRole(ctx, tx, tok.IssuedBy)
-	if err != nil || role == "" {
-		return nil, err
-	}
-	out.Scopes = authz.New().IssuedScopes(out.Scopes, role)
 	return &out, nil
+}
+
+// tokenAnswersTo are the people other than its own actor whose rights bound a
+// token: the person who issued it for another actor, and the owner of the
+// agent it acts as.
+func tokenAnswersTo(holder *core.Actor, tok *core.APIToken) []string {
+	var out []string
+	if tok.IssuedBy != "" && tok.IssuedBy != tok.ActorID {
+		out = append(out, tok.IssuedBy)
+	}
+	if holder.Kind == core.ActorAgent && holder.OwnerID != "" && !slices.Contains(out, holder.OwnerID) {
+		out = append(out, holder.OwnerID)
+	}
+	return out
 }
 
 // memberRole is an actor's role in the tenant, empty when it is not a member.

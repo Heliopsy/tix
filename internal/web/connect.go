@@ -274,7 +274,7 @@ func (h *handler) renderConnect(w http.ResponseWriter, r *http.Request, status i
 		Rotate:   onboard.Rotate(),
 		Export:   onboard.Snippet{ID: "token-export", Lang: "sh", Text: "export TIX_TOKEN=" + tokenSlot},
 		CLI:      onboard.CLI(t), Login: onboard.Login(t, h.email(r)), SSH: onboard.SSH(t), REST: onboard.REST(t),
-		CanIssue: actor.HasScope(core.ScopeTokenAdmin), Picker: newScopePicker(actor, form.Scopes),
+		CanIssue: mayIssueOwnToken(actor), Picker: newScopePicker(actor, form.Scopes),
 		Form: form, Expiry: tokenExpiryChoices, Errors: errs, Secret: issuedTokenSecret(issued)}
 	v.Panes, v.Tab = q.panes()
 	if v.Secret != nil {

@@ -85,8 +85,9 @@ func (f davFixture) create(t *testing.T, ctx context.Context, in core.CreateDAVP
 
 func TestAMemberCreatesAnAppPasswordWithoutTokenAdmin(t *testing.T) {
 	f := newDAVFixture(t)
-	if _, err := f.l.CreateToken(f.member, core.CreateTokenInput{Name: "x", Scopes: []core.Scope{core.ScopeTaskRead}}); !core.IsKind(err, core.KindForbidden) {
-		t.Fatalf("the member could create an ordinary token: %v", err)
+	if _, err := f.l.CreateToken(f.member, core.CreateTokenInput{Name: "x", ActorID: "system",
+		Scopes: []core.Scope{core.ScopeTaskRead}}); err == nil {
+		t.Fatal("the member could create an ordinary token for another actor")
 	}
 	p := f.create(t, f.member, core.CreateDAVPasswordInput{Name: "iPhone"})
 	if p.ActorID != f.actor.ID || !slices.Equal(p.Scopes, []core.Scope{core.ScopeCaldav}) ||

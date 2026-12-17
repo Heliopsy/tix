@@ -84,7 +84,7 @@ func pairingInput(form tokenForm, actor string) (core.CreatePairingInput, error)
 // issue form, which it shares every field with.
 func (h *handler) pairToken(w http.ResponseWriter, r *http.Request) error {
 	form := tokenFormOf(r)
-	in, err := pairingInput(form, "")
+	in, err := pairingInput(form, field(r, actorFilterParam))
 	if err == nil && len(in.Scopes) == 0 {
 		err = core.Invalid("a token requires at least one scope").WithDetail(core.DetailField, "scopes")
 	}
@@ -95,7 +95,7 @@ func (h *handler) pairToken(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return h.refuseToken(w, r, form, err)
 	}
-	return h.renderPairing(w, r, issued, RouteTokens)
+	return h.renderPairing(w, r, issued, tokensBack(r))
 }
 
 // pairActor pairs a token for the actor whose screen it was made from.

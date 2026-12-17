@@ -40,7 +40,7 @@ Managing your own tokens without `token:admin` SHALL need a session, or an API t
 
 ### Requirement: A pinned token needs the project to be visible to its issuer
 
-A token pinned to a project SHALL be refused unless the caller holds `project:read` in that project once grants and restrictions are applied, and a project hidden from the caller SHALL be answered as not found.
+A token pinned to a project SHALL be refused unless that project is visible to the caller once its pin, grants and restrictions are applied, and a project hidden from the caller SHALL be answered as not found.
 
 #### Scenario: A restricted project the member cannot see
 

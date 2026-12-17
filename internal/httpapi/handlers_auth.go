@@ -102,6 +102,8 @@ func (rt *Router) registerAuthRoutes() {
 
 	rt.mux.HandleFunc("GET "+wire.RouteActors, rt.handleListActors)
 	rt.mux.HandleFunc("GET "+wire.RouteActor, rt.handleGetActor)
+	rt.mux.HandleFunc("POST "+wire.RouteActors, rt.handleCreateAgent)
+	rt.mux.HandleFunc("PUT "+wire.RouteActorOwner, rt.handleSetAgentOwner)
 	rt.mux.HandleFunc("PUT "+wire.RouteActorAvatar, rt.handleSetActorAvatar)
 	rt.mux.HandleFunc("DELETE "+wire.RouteActorAvatar, rt.handleRemoveActorAvatar)
 	rt.mux.HandleFunc("GET "+wire.RouteActorAvatar, rt.handleGetActorAvatar)
@@ -413,6 +415,34 @@ func (rt *Router) handleListTokens(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeList(w, r, tokens, "")
+}
+
+// handleCreateAgent adds an agent owned by the caller.
+func (rt *Router) handleCreateAgent(w http.ResponseWriter, r *http.Request) {
+	var in core.CreateAgentInput
+	if !readJSON(w, r, &in) {
+		return
+	}
+	agent, err := rt.cfg.Service.CreateAgent(r.Context(), in)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusCreated, agent)
+}
+
+// handleSetAgentOwner gives an agent to another person, or to nobody.
+func (rt *Router) handleSetAgentOwner(w http.ResponseWriter, r *http.Request) {
+	var in core.SetAgentOwnerInput
+	if !readJSON(w, r, &in) {
+		return
+	}
+	agent, err := rt.cfg.Service.SetAgentOwner(r.Context(), r.PathValue("id"), in)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, agent)
 }
 
 // handleCreateToken mints an API token, returning its value exactly once.

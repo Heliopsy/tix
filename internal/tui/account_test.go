@@ -511,19 +511,52 @@ func TestTheSecondFactorIsRemovedAndItsCodesReplacedBehindAConfirmation(t *testi
 	}
 }
 
-func TestAReaderWithoutTokenAdminIsOfferedNoTokenOrKey(t *testing.T) {
+// A viewer issues their own tokens, on the scopes a viewer holds, and still
+// enrols no key, which needs token:admin.
+func TestAViewerIsOfferedATokenButNoKey(t *testing.T) {
 	t.Parallel()
 	viewer := &core.Actor{ID: "v", Kind: core.ActorUser, Role: core.RoleViewer}
-	may := func(method string) bool { return resolveActions(viewer)[method] }
-	form := AccountAddForm(may, &core.TOTPStatus{})
+	m := Model{actor: viewer, allowed: resolveActions(viewer)}
+	form := AccountAddForm(m.mayAdd, &core.TOTPStatus{})
 	if !form.Open() {
 		t.Fatal("a reader who may enrol a factor was offered nothing")
 	}
-	if got := form.Fields[0].Options; slices.Contains(got, addToken) || slices.Contains(got, addKey) {
-		t.Errorf("a viewer is offered %v", got)
+	got := form.Fields[0].Options
+	if !slices.Contains(got, addToken) {
+		t.Errorf("a viewer is not offered their own token: %v", got)
+	}
+	if slices.Contains(got, addKey) {
+		t.Errorf("a viewer is offered a key: %v", got)
 	}
 	if AccountAddForm(func(string) bool { return false }, nil).Open() {
 		t.Error("a reader who may do nothing was offered a form")
+	}
+}
+
+// A token that does not speak for its person, a script's or a pinned one, is
+// not offered issuing another; the login token and token:admin are.
+func TestOnlyACredentialSpeakingForItsPersonIsOfferedAToken(t *testing.T) {
+	t.Parallel()
+	token := func(pin string, scopes ...core.Scope) *core.Actor {
+		return &core.Actor{ID: "m", Kind: core.ActorAgent, TokenID: "tok", ProjectID: pin, Scopes: scopes}
+	}
+	for _, tc := range []struct {
+		name  string
+		actor *core.Actor
+		want  bool
+	}{
+		{"session", &core.Actor{ID: "m", Kind: core.ActorUser, Role: core.RoleMember}, true},
+		{"login token", token("", core.ScopeTaskRead, core.ScopeAccountRead), true},
+		{"script token", token("", core.ScopeTaskRead, core.ScopeTaskWrite), false},
+		{"pinned login token", token("p1", core.ScopeTaskRead, core.ScopeAccountRead), false},
+		{"token:admin", token("", core.ScopeTokenAdmin, core.ScopeTaskRead), true},
+	} {
+		m := Model{actor: tc.actor, allowed: resolveActions(tc.actor)}
+		form := AccountAddForm(m.mayAdd, nil)
+		got := form.Open() && slices.Contains(form.Fields[0].Options, addToken)
+		if got != tc.want {
+			t.Errorf("%s: offered a token = %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }
 

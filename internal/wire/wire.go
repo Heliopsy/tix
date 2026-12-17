@@ -71,6 +71,8 @@ const (
 
 	RouteActors = APIPrefix + "/actors"
 	RouteActor  = APIPrefix + "/actors/{id}"
+	// RouteActorOwner is the person who owns an agent.
+	RouteActorOwner = APIPrefix + "/actors/{id}/owner"
 	// RouteActorAvatar is an actor's picture; ActorSelf in place of the
 	// identifier means the caller.
 	RouteActorAvatar = APIPrefix + "/actors/{id}/avatar"

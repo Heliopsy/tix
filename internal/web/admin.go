@@ -735,6 +735,8 @@ type tokensView struct {
 	// Owners reports whether this listing spans actors other than the reader,
 	// which is what puts the owner column on the table.
 	Owners bool
+	// Tenant reports that the listing is every token of the tenant.
+	Tenant bool
 	// Whole is false when the listing could not reach every actor's tokens, so
 	// the screen says the table is short rather than presenting it as every
 	// token of the tenant.
@@ -832,9 +834,10 @@ func (h *handler) showTokens(w http.ResponseWriter, r *http.Request) error {
 //
 // A reader holding tenant:admin sees the tenant's tokens, because the
 // credential that has to stop working now is usually somebody else's: it is
-// the one that leaked. Anybody else sees their own, which is all this screen
-// ever showed. The command line has taken another actor's identifier all
-// along, so the browser was the one surface useless in an incident.
+// the one that leaked. Anybody else sees their own and those of the agents
+// they own, which the service lets them manage. The command line has taken
+// another actor's identifier all along, so the browser was the one surface
+// useless in an incident.
 //
 // Reaching the tenant's tokens is ListActors plus a listing per actor rather
 // than one query, because the service's contract is per-actor on every
@@ -855,23 +858,16 @@ func (h *handler) tokenListing(r *http.Request, actor *core.Actor, filter *actor
 		}
 		return tokenList{Rows: h.labelTokens(r, actor, tokens), Owners: target.ID != actor.ID, Whole: true}, nil
 	}
-	if !actor.HasScope(core.ScopeTenantAdmin) {
-		tokens, err := h.svc.ListTokens(r.Context(), actor.ID)
-		if err != nil {
-			return tokenList{}, err
-		}
-		return tokenList{Rows: h.labelTokens(r, actor, tokens), Whole: true}, nil
-	}
 	actors, whole, err := h.allActors(r)
 	if err != nil {
 		return tokenList{}, err
 	}
-	ids := make([]string, 0, len(actors)+1)
+	tenant := actor.HasScope(core.ScopeTenantAdmin)
+	ids := []string{actor.ID}
 	for _, a := range actors {
-		ids = append(ids, a.ID)
-	}
-	if !slices.Contains(ids, actor.ID) {
-		ids = append(ids, actor.ID)
+		if a.ID != actor.ID && (tenant || ownsAgent(actor, &a)) {
+			ids = append(ids, a.ID)
+		}
 	}
 	var all []core.APIToken
 	for _, id := range ids {
@@ -881,7 +877,8 @@ func (h *handler) tokenListing(r *http.Request, actor *core.Actor, filter *actor
 		}
 		all = append(all, tokens...)
 	}
-	return tokenList{Rows: h.labelTokens(r, actor, all), Owners: true, Whole: whole}, nil
+	return tokenList{Rows: h.labelTokens(r, actor, all), Owners: len(ids) > 1, Tenant: tenant,
+		Whole: whole || !tenant}, nil
 }
 
 // tokenList is the token table one reader may see: the rows, whether it
@@ -890,6 +887,9 @@ func (h *handler) tokenListing(r *http.Request, actor *core.Actor, filter *actor
 type tokenList struct {
 	Rows   []tokenRow
 	Owners bool
+	// Tenant reports that the listing is the whole tenant's, read by a
+	// tenant admin, rather than the reader's and their agents'.
+	Tenant bool
 	// Whole is false when the actor directory is longer than allActors walked,
 	// so some actor's tokens are missing from Rows. The listing says so rather
 	// than reading as every token of the tenant.
@@ -967,7 +967,7 @@ func (h *handler) renderTokens(w http.ResponseWriter, r *http.Request, status in
 		Tokens: list.Rows, Picker: newScopePicker(actor, form.Scopes), Expiry: tokenExpiryChoices,
 		Graces: onboard.RotateGraces,
 		Secret: issuedTokenSecret(issued), Form: form, Errors: errs,
-		Owners: list.Owners, Whole: list.Whole, Filter: filter})
+		Owners: list.Owners, Tenant: list.Tenant, Whole: list.Whole, Filter: filter})
 }
 
 // refuseToken answers a submission the reader can fix by drawing the screen
@@ -1002,14 +1002,24 @@ func (h *handler) createToken(w http.ResponseWriter, r *http.Request) error {
 		return h.refuseToken(w, r, form, err)
 	}
 	issued, err := h.svc.CreateToken(r.Context(), core.CreateTokenInput{
-		Name: form.Name, Scopes: form.Scopes, ExpiresAt: expiresAt, RequireClaim: form.RequireClaim})
+		Name: form.Name, Scopes: form.Scopes, ExpiresAt: expiresAt, RequireClaim: form.RequireClaim,
+		ActorID: field(r, actorFilterParam)})
 	if err != nil {
 		return h.refuseToken(w, r, form, err)
 	}
 	// #nosec G124 -- one-time value, HttpOnly, cleared by the screen that shows it
 	http.SetCookie(w, oneTimeCookie(issuedTokenCookie, RouteTokens, issuedValue(issued.Token, issued.Scopes), h.secureCookie(r)))
-	redirect(w, r, RouteTokens, "token issued")
+	redirect(w, r, tokensBack(r), "token issued")
 	return nil
+}
+
+// tokensBack is the token screen a submission came from, filtered to the
+// actor it named.
+func tokensBack(r *http.Request) string {
+	if actor := field(r, actorFilterParam); actor != "" {
+		return RouteTokens + "?" + url.Values{actorFilterParam: {actor}}.Encode()
+	}
+	return RouteTokens
 }
 
 // revokeToken revokes an API token.
@@ -1032,10 +1042,7 @@ func (h *handler) rotateToken(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	back := RouteTokens
-	if actor := field(r, actorFilterParam); actor != "" {
-		back += "?" + url.Values{actorFilterParam: {actor}}.Encode()
-	}
+	back := tokensBack(r)
 	// #nosec G124 -- one-time value, HttpOnly, cleared by the screen that shows it
 	http.SetCookie(w, oneTimeCookie(issuedTokenCookie, RouteTokens, issuedValue(issued.Token, issued.Scopes), h.secureCookie(r)))
 	redirect(w, r, back, "token rotated")

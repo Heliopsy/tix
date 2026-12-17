@@ -66,6 +66,11 @@ const ssoOverSSH = "an ssh session is already signed in by its key, and tix logi
 // as text.
 const avatarInTUI = "a terminal cannot draw a picture reliably, so the terminal interface keeps names as text"
 
+// agentsInTUI is why agents are created and handed over outside the terminal
+// interface.
+const agentsInTUI = "the terminal interface has no directory view to add an actor to or hand one over from; " +
+	"its account view manages the reader's own tokens"
+
 const davInTUI = "an app password is pasted into a phone or mail client, which the terminal is neither; the cli and the settings screen manage it"
 
 // ssoInTUI is why a provider is configured outside the terminal interface,
@@ -1289,6 +1294,30 @@ var registry = []Operation{
 		},
 	},
 	{
+		Name: "agent.create", Method: "CreateAgent", Contract: Contract{Status: http.StatusCreated},
+		// task:write is what the service refuses a reader holding nothing
+		// for: a member may create an agent and a viewer may not. token:admin
+		// may as well, which the service decides.
+		Scope: core.ScopeTaskWrite,
+		CLI:   "tix actor create",
+		HTTP:  apiPost(wire.RouteActors),
+		Web:   webPost(web.RouteActors),
+		Exempt: []Exemption{
+			off(SurfaceTUI, agentsInTUI+"; tix actor create HANDLE adds one, over the same ssh connection too"),
+		},
+	},
+	{
+		Name: "agent.owner", Method: "SetAgentOwner",
+		Scope: core.ScopeTokenAdmin,
+		CLI:   "tix actor transfer",
+		HTTP:  apiPut(wire.RouteActorOwner),
+		Web:   webPost(web.RouteActorOwner),
+		Exempt: []Exemption{
+			off(SurfaceTUI, agentsInTUI+"; tix actor transfer HANDLE --owner PERSON hands one over, over the same ssh "+
+				"connection too"),
+		},
+	},
+	{
 		Name: "user.create", Method: "CreateUser", Contract: Contract{Status: http.StatusCreated},
 		Scope: core.ScopeUserAdmin,
 		CLI:   "tix user create",
@@ -1813,29 +1842,26 @@ var registry = []Operation{
 
 	{
 		Name: "token.create", Method: "CreateToken", Contract: Contract{Status: http.StatusCreated},
-		Scope: core.ScopeTokenAdmin,
-		CLI:   "tix token create",
-		HTTP:  apiPost(wire.RouteTokens),
-		Web:   webPost(web.RouteTokens),
-		TUI:   "account",
+		CLI:  "tix token create",
+		HTTP: apiPost(wire.RouteTokens),
+		Web:  webPost(web.RouteTokens),
+		TUI:  "account",
 	},
 	{
 		Name: "token.list", Method: "ListTokens", Contract: Contract{Query: httpapi.ActorQuery{}},
-		Scope: core.ScopeTokenAdmin,
-		CLI:   "tix token ls",
-		HTTP:  apiGet(wire.RouteTokens),
-		Web:   webGet(web.RouteTokens, tplTokens),
+		CLI:  "tix token ls",
+		HTTP: apiGet(wire.RouteTokens),
+		Web:  webGet(web.RouteTokens, tplTokens),
 		Limits: []Limitation{{SurfaceTUI, "the account view lists the signed-in actor's own tokens, " +
 			"where the cli and the api take another actor's identifier"}},
 		TUI: "account",
 	},
 	{
 		Name: "token.revoke", Method: "RevokeToken",
-		Scope: core.ScopeTokenAdmin,
-		CLI:   "tix token rm",
-		HTTP:  apiDelete(wire.RouteToken),
-		Web:   webPost(web.RouteTokenRevoke),
-		TUI:   "account",
+		CLI:  "tix token rm",
+		HTTP: apiDelete(wire.RouteToken),
+		Web:  webPost(web.RouteTokenRevoke),
+		TUI:  "account",
 	},
 	{
 		Name: "token.rotate", Method: "RotateToken", Contract: Contract{Status: http.StatusCreated, OptionalBody: true},

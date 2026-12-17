@@ -192,6 +192,10 @@ type Actor struct {
 	// AvatarImage is the digest of the actor's picture, when one is set; the
 	// picture is read from GET /api/v1/actors/{id}/avatar.
 	AvatarImage string `json:"avatar_image,omitempty" yaml:"avatar_image,omitempty"`
+	// OwnerID is the person who owns an agent, who manages its tokens and to
+	// whose rights its tokens are held. Empty for a person, and for an agent
+	// only admins manage.
+	OwnerID string `json:"owner_id,omitempty" yaml:"owner_id,omitempty"`
 	// Scopes are the scopes granted directly, as an API token's are; empty
 	// when authority comes from Role alone.
 	Scopes []Scope `json:"scopes,omitempty" yaml:"scopes,omitempty"`

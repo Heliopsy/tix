@@ -133,12 +133,8 @@ func TestAnAdministratorRotatesAnAgentsToken(t *testing.T) {
 
 	member := &core.Actor{ID: admin.ID, TenantID: admin.TenantID, Kind: core.ActorUser, Role: core.RoleMember}
 	_, err = l.RotateToken(authContext(member), issued.ID, core.RotateTokenInput{})
-	if !core.IsKind(err, core.KindForbidden) {
-		t.Fatalf("a member rotating an agent's token = %v, want forbidden", err)
-	}
-	var cerr *core.Error
-	if !errors.As(err, &cerr) || cerr.Details["scope"] != string(core.ScopeTokenAdmin) {
-		t.Errorf("the refusal %v does not name token:admin", err)
+	if !core.IsKind(err, core.KindNotFound) {
+		t.Fatalf("a member rotating an agent's token they do not own = %v, want not found", err)
 	}
 }
 

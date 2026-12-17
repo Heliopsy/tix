@@ -14,18 +14,20 @@ import (
 	sqlb "github.com/heliopsy/tix/internal/store/sql"
 )
 
-var actorColumns = []string{"id", "tenant_id", "kind", "handle", "display_name", "user_id", "disabled_at", "avatar_image"}
+var actorColumns = []string{"id", "tenant_id", "kind", "handle", "display_name", "user_id", "disabled_at", "avatar_image", "owner_id"}
 
 func scanActor(s scanner) (core.Actor, error) {
 	var (
 		a        core.Actor
 		userID   sql.NullString
+		owner    sql.NullString
 		disabled sql.NullTime
 	)
-	if err := s.Scan(&a.ID, &a.TenantID, &a.Kind, &a.Handle, &a.DisplayName, &userID, &disabled, &a.AvatarImage); err != nil {
+	if err := s.Scan(&a.ID, &a.TenantID, &a.Kind, &a.Handle, &a.DisplayName, &userID, &disabled, &a.AvatarImage, &owner); err != nil {
 		return core.Actor{}, mapErr(err, "scanning actor")
 	}
 	a.UserID = userID.String
+	a.OwnerID = owner.String
 	a.DisabledAt = scanNullTime(disabled)
 	return a, nil
 }
@@ -42,9 +44,25 @@ func (t *tx) CreateActor(ctx context.Context, a *core.Actor) error {
 		Set("handle", a.Handle).
 		Set("display_name", a.DisplayName).
 		Set("user_id", sqlb.NullText(a.UserID)).
+		Set("owner_id", sqlb.NullText(a.OwnerID)).
 		Set("created_at", t.now())
 	_, err := t.execInsert(ctx, ins, "creating actor %q", a.Handle)
 	return err
+}
+
+// SetActorOwner writes the person who owns an agent, or clears it.
+func (t *tx) SetActorOwner(ctx context.Context, actorID, ownerID string) error {
+	b := t.builder("actors").
+		Where("id = ?", actorID).
+		Set("owner_id", sqlb.NullText(ownerID))
+	n, err := t.execUpdate(ctx, b, "setting the owner of actor %q", actorID)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return core.NotFound("actor %q", actorID)
+	}
+	return nil
 }
 
 // GetActor returns an actor by identifier.

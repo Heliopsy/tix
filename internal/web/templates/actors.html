@@ -1,5 +1,9 @@
 {{define "content"}}
-<div class="headtip"><h1>{{t "Directory"}}</h1>{{template "tip" (tip "Directory" "Every person and agent in this tenant that work can be assigned to. Use the handle or the id after assignee: in a filter to find their tasks." "docs/filtering.md")}}{{template "help" $}}</div>
+<div class="pagehead">
+  <div class="pagehead-title"><div class="headtip"><h1>{{t "Directory"}}</h1>{{template "tip" (tip "Directory" "Every person and agent in this tenant that work can be assigned to. Use the handle or the id after assignee: in a filter to find their tasks." "docs/filtering.md")}}</div></div>
+  {{if .Data.CanCreate}}<div class="pagehead-tools">{{template "dlg-open" (opener "agent-new" (t "New agent") "plus" "" .Here)}}</div>{{end}}
+  {{template "help" $}}
+</div>
 {{/* Kind is on every row because it is the one thing the identifier does not
      say: work is assigned to agents as often as to people, and a handle
      alone does not tell the two apart. */}}
@@ -20,4 +24,25 @@
   </tbody>
 </table>
 {{template "pager" .Data.Pager}}
+
+{{if .Data.CanCreate}}
+{{/* An agent is a service account: an actor with no sign-in that works
+     through the tokens its owner issues it. The reader creating it owns it. */}}
+{{$d := .Dialog.For "agent-new"}}
+{{$sh := shell "agent-new" (t "New agent") "" .Dialog .Here}}
+{{template "dlg-start" $sh}}
+<form method="post" action="/actors">
+  {{template "csrf" .CSRF}}
+  <div class="headtip"><p>{{t "An agent is a service account for a script or an AI agent. It has no password: it works through the tokens you issue it, and those never do more than you may."}}</p>{{template "tip" (tip "Agents" "You own the agents you create: you issue, rotate and revoke their tokens, and they stop when your access does. An admin can hand an agent to somebody else." "docs/agents.md")}}</div>
+  {{with $d.Errors.On ""}}{{template "field-error" .}}{{end}}
+  <label for="agent-handle">{{t "Handle"}}</label>
+  <input id="agent-handle" name="handle" value="{{$d.Value "handle"}}" required autocomplete="off" spellcheck="false"{{$d.Errors.Attrs "handle"}}>
+  {{with $d.Errors.On "handle"}}{{template "field-error" .}}{{end}}
+  <label for="agent-name">{{t "Name"}}</label>
+  <input id="agent-name" name="display_name" value="{{$d.Value "display_name"}}"{{$d.Errors.Attrs "display_name"}}>
+  {{with $d.Errors.On "display_name"}}{{template "field-error" .}}{{end}}
+  <div class="actiondlg-foot">{{template "dlg-cancel" $sh.Back}}<button type="submit">{{t "Create agent"}}</button></div>
+</form>
+{{template "dlg-end"}}
+{{end}}
 {{end}}

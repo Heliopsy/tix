@@ -13,17 +13,22 @@ import (
 
 // RouteActors is the directory screen: the people and the agents of this
 // tenant, which is also what the assignee picker draws its handles from.
-// RouteActor is one actor's screen, by identifier or handle.
+// RouteActor is one actor's screen, by identifier or handle, and
+// RouteActorOwner hands an agent to another person.
 const (
-	RouteActors = "/actors"
-	RouteActor  = "/actors/{id}"
+	RouteActors     = "/actors"
+	RouteActor      = "/actors/{id}"
+	RouteActorOwner = "/actors/{id}/owner"
 )
 
 // actorRoutes are the directory and the actor screen.
 func (h *handler) actorRoutes() []route {
 	return append([]route{
 		get(RouteActors, "actors.html", h.showActors, "ListActors"),
+		post(RouteActors, h.createAgent, "CreateAgent", "ListActors"),
 		get(RouteActor, "actor.html", h.showActor, "GetActor", "ListAudit", "GetTask", "ListProjects"),
+		post(RouteActorOwner, h.setAgentOwner, "SetAgentOwner", "GetActor", "ListActors", "ListAudit", "GetTask",
+			"ListProjects"),
 	}, h.avatarRoutes()...)
 }
 
@@ -40,9 +45,17 @@ type actorView struct {
 	Self bool
 	// CanAudit and CanCredentials say whether the reader holds audit:read
 	// and token:admin, which decide the activity list and the credential
-	// links.
+	// links. CanTokens is the tokens link alone, which an agent's owner is
+	// offered as well.
 	CanAudit       bool
 	CanCredentials bool
+	CanTokens      bool
+	// Owner names the person who owns an agent, empty for a person and for
+	// an agent only admins manage.
+	Owner string
+	// Transfer is the hand-over form, set for a reader who may give the agent
+	// to somebody else.
+	Transfer *agentTransfer
 	// CanPair offers pairing the mobile app as this actor, a service
 	// account, with the token form's fields.
 	CanPair bool
@@ -104,12 +117,22 @@ func (h *handler) renderActor(w http.ResponseWriter, r *http.Request, id string,
 		return err
 	}
 	reader, _ := core.ActorFrom(r.Context())
+	owns := ownsAgent(reader, target)
 	data := actorView{Target: target,
 		Self:           reader != nil && reader.ID == target.ID,
 		CanAudit:       reader.HasScope(core.ScopeAuditRead),
 		CanCredentials: reader.HasScope(core.ScopeTokenAdmin) && target.Kind != core.ActorSystem,
 	}
-	if data.CanPair = data.CanCredentials && target.Kind == core.ActorAgent; data.CanPair {
+	data.CanTokens = data.CanCredentials || owns
+	if target.OwnerID != "" {
+		data.Owner = h.resolveActors(r, target.OwnerID).Label(target.OwnerID)
+	}
+	if transferable(reader, target) {
+		if data.Transfer, err = h.agentTransferFor(r, target); err != nil {
+			return err
+		}
+	}
+	if data.CanPair = data.CanTokens && target.Kind == core.ActorAgent; data.CanPair {
 		data.Form, data.Expiry = newTokenForm(), tokenExpiryChoices
 		if d := dialogOf(r).For(actorPairDialog); d.Refused() {
 			data.Form.Scopes = nil
@@ -142,6 +165,9 @@ func (h *handler) renderActor(w http.ResponseWriter, r *http.Request, id string,
 type actorsView struct {
 	Actors []core.Actor
 	Pager  pager
+	// CanCreate offers the New agent action, to a reader the service would
+	// let create one.
+	CanCreate bool
 }
 
 // showActors renders this tenant's directory.
@@ -158,8 +184,99 @@ func (h *handler) showActors(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	reader, _ := core.ActorFrom(r.Context())
 	return h.render(w, r, "actors.html", "Directory", actorsView{
-		Actors: actors, Pager: newPager(r, RouteActors, next, len(actors), "actors", SizeParam).counted(pos, size)})
+		Actors: actors, Pager: newPager(r, RouteActors, next, len(actors), "actors", SizeParam).counted(pos, size),
+		CanCreate: mayCreateAgent(reader)})
+}
+
+// agentNewDialog is the directory's New agent dialog.
+const agentNewDialog = "agent-new"
+
+// createAgent adds an agent the reader owns and opens its screen. A refusal
+// the reader can fix comes back in the dialog with what they typed.
+func (h *handler) createAgent(w http.ResponseWriter, r *http.Request) error {
+	agent, err := h.svc.CreateAgent(r.Context(), core.CreateAgentInput{
+		Handle: field(r, "handle"), DisplayName: field(r, "display_name")})
+	if err != nil {
+		return h.refuseIn(w, r, agentNewDialog, RouteActors, err, h.showActors)
+	}
+	redirect(w, r, actorPath(agent.ID), "agent created")
+	return nil
+}
+
+// actorPath is the address of one actor's screen.
+func actorPath(id string) string { return "/actors/" + url.PathEscape(id) }
+
+// agentTransfer is the hand-over form on an agent's screen: the people it
+// may go to, and whose it is now.
+type agentTransfer struct {
+	People  []core.Actor
+	Current string
+}
+
+// agentTransferFor lists the people of the tenant an agent may be given to.
+// The service decides who may own one; the list only spares the reader from
+// typing a handle.
+func (h *handler) agentTransferFor(r *http.Request, target *core.Actor) (*agentTransfer, error) {
+	actors, _, err := h.allActors(r)
+	if err != nil {
+		return nil, err
+	}
+	out := &agentTransfer{Current: target.OwnerID}
+	for _, a := range actors {
+		if a.Kind == core.ActorUser {
+			out.People = append(out.People, a)
+		}
+	}
+	return out, nil
+}
+
+// setAgentOwner hands an agent to the person chosen, or to nobody, and draws
+// its screen again.
+func (h *handler) setAgentOwner(w http.ResponseWriter, r *http.Request) error {
+	id := r.PathValue("id")
+	agent, err := h.svc.SetAgentOwner(r.Context(), id, core.SetAgentOwnerInput{Owner: field(r, "owner")})
+	if err != nil {
+		return h.refuseIn(w, r, agentTransferDialog, actorPath(id), err, h.showActor)
+	}
+	redirect(w, r, actorPath(agent.ID), "agent handed over")
+	return nil
+}
+
+// agentTransferDialog is the agent screen's hand-over dialog.
+const agentTransferDialog = "agent-transfer"
+
+// speaksForSelf reports whether the reader's credential speaks for the person
+// behind it: a session, or a token naming account:read that is not pinned to
+// a project. The service asks the same before it lets anybody manage their
+// own tokens or create an agent; this only decides what a screen offers.
+func speaksForSelf(a *core.Actor) bool {
+	return a != nil && (a.TokenID == "" || a.HasScope(core.ScopeAccountRead) && !a.ScopedToProject())
+}
+
+// mayIssueOwnToken reports whether a screen offers the reader a token of
+// their own: anybody whose credential speaks for them, or holds token:admin.
+func mayIssueOwnToken(a *core.Actor) bool {
+	return a != nil && (speaksForSelf(a) || a.HasScope(core.ScopeTokenAdmin) && !a.ScopedToProject())
+}
+
+// mayCreateAgent reports whether the directory offers the New agent action.
+func mayCreateAgent(a *core.Actor) bool {
+	return a != nil && (a.HasScope(core.ScopeTokenAdmin) && !a.ScopedToProject() ||
+		a.HasScope(core.ScopeTaskWrite) && speaksForSelf(a))
+}
+
+// ownsAgent reports whether the reader owns the agent.
+func ownsAgent(reader, target *core.Actor) bool {
+	return reader != nil && target.Kind == core.ActorAgent && target.OwnerID != "" &&
+		target.OwnerID == reader.ID && speaksForSelf(reader)
+}
+
+// transferable reports whether the agent's screen offers handing it over.
+func transferable(reader, target *core.Actor) bool {
+	return reader != nil && reader.HasScope(core.ScopeTokenAdmin) && !reader.ScopedToProject() &&
+		target.Kind == core.ActorAgent && target.Handle != core.SCIMAgentHandle
 }
 
 // actorNames labels the actor identifiers one screen shows. A handle is used

@@ -18,9 +18,9 @@ Anything else goes through `CanManageToken`.
 
 The ceiling on scopes is `checkMintScopes`/`checkMintTarget`, unchanged: every scope held by the
 caller, `global:admin` only for a global admin holder, `account:read` only for the caller's own
-person, `scim:provision` only from a tenant admin. A pinned token additionally needs the caller to
-hold `project:read` in that project once grants and restrictions are applied, so a member cannot
-mint a token for a restricted project they cannot see.
+person, `scim:provision` only from a tenant admin. A pinned token additionally needs the project to be
+visible to the caller once its pin, grants and restrictions are applied (a hidden one is not found),
+so a member cannot mint a token for a restricted project they cannot see.
 
 ### Not found, not forbidden
 

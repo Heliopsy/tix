@@ -54,11 +54,11 @@ func (l *Local) GetActor(ctx context.Context, id string) (*core.Actor, error) {
 	return out, nil
 }
 
-// actorNaming is the part of an actor the directory answers with: who it is
-// and its picture, never what it may do.
+// actorNaming is the part of an actor the directory answers with: who it is,
+// its picture and, for an agent, whose it is, never what it may do.
 func actorNaming(a *core.Actor) *core.Actor {
 	return &core.Actor{ID: a.ID, TenantID: a.TenantID, Kind: a.Kind,
-		Handle: a.Handle, DisplayName: a.DisplayName, AvatarImage: a.AvatarImage}
+		Handle: a.Handle, DisplayName: a.DisplayName, AvatarImage: a.AvatarImage, OwnerID: a.OwnerID}
 }
 
 // lookupActor resolves an actor by identifier or by handle, accepting a
