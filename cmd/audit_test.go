@@ -127,3 +127,31 @@ func TestTenantDialerOpensTheNamedTenant(t *testing.T) {
 		t.Fatal("the dialled connection cannot be closed")
 	}
 }
+
+func TestAuditFacetsListTheVocabulary(t *testing.T) {
+	c := auditCLI(t)
+	got := c.mustRun("audit", "facets", "-o", "json")
+	for _, want := range []string{`"type": "task"`, `"label": "Tasks"`, `"value": "task.update"`, `"actors"`} {
+		if !strings.Contains(got.out, want) {
+			t.Errorf("the facets lack %s:\n%.2000s", want, got.out)
+		}
+	}
+}
+
+func TestAuditListsATaskAndAProjectReadably(t *testing.T) {
+	c := auditCLI(t)
+	got := c.mustRun("audit", "ls", "--task", "default-1", "--display", "-o", "ndjson")
+	if !strings.Contains(got.out, `"title":"rotate the certificates"`) || strings.Contains(got.out, "router") {
+		t.Errorf("--task default-1 --display does not name that task alone:\n%s", got.out)
+	}
+	byProject := c.mustRun("audit", "ls", "--project", "default", "--subject-type", "task", "-o", "ndjson")
+	if !strings.Contains(byProject.out, "router") || strings.Contains(byProject.out, `"subject_type":"project"`) {
+		t.Errorf("--project default --subject-type task:\n%s", byProject.out)
+	}
+	if r := c.run("audit", "ls", "--project", "nope"); r.code != core.ExitNotFound {
+		t.Errorf("an unknown project exited %d, want %d: %s", r.code, core.ExitNotFound, r.err)
+	}
+	if r := c.run("audit", "ls", "--via", "pigeon"); r.code != core.ExitUsage {
+		t.Errorf("an unknown channel exited %d, want %d: %s", r.code, core.ExitUsage, r.err)
+	}
+}

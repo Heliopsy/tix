@@ -185,6 +185,16 @@ func TestSentenceWordsEachShape(t *testing.T) {
 		{[]core.AuditEntry{{Action: "webhook.put"}}, "raj changed X"},
 		{[]core.AuditEntry{{Action: "domain.remove"}}, "raj deleted X"},
 		{[]core.AuditEntry{{Action: "token.create"}}, "raj created X"},
+		{[]core.AuditEntry{{Action: "task.create"}}, "raj created X"},
+		{[]core.AuditEntry{{Action: "task.delete"}}, "raj deleted X"},
+		{[]core.AuditEntry{{Action: "task.restore"}}, "raj restored X"},
+		{[]core.AuditEntry{{Action: "task.claim"}}, "raj claimed X"},
+		{[]core.AuditEntry{{Action: "task.release"}}, "raj released the claim on X"},
+		{[]core.AuditEntry{{Action: "task.lease_renew"}}, "raj renewed the claim on X"},
+		{[]core.AuditEntry{{Action: "task.reclaim"}}, "raj reclaimed the lease on X"},
+		{[]core.AuditEntry{{Action: "user.logout"}}, "raj signed out"},
+		{[]core.AuditEntry{{Action: "member.remove"}}, "raj removed X from the tenant"},
+		{[]core.AuditEntry{{Action: "task.update"}}, "raj updated X"},
 	} {
 		if got := activity.Sentence("raj", "X", false, tc.hops, nil, upper); got != tc.want {
 			t.Errorf("Sentence = %q, want %q", got, tc.want)
@@ -196,5 +206,32 @@ func TestAvatarURLIsAbsentWithoutAPicture(t *testing.T) {
 	t.Parallel()
 	if got := activity.AvatarURL("a1", ""); got != "" {
 		t.Errorf("AvatarURL without a digest = %q", got)
+	}
+}
+
+func TestAPageKeepsOnlyTheActorsItCouldRead(t *testing.T) {
+	t.Parallel()
+	entries := []core.AuditEntry{{ActorID: "a1", SubjectType: "task", SubjectID: "t1"}, {ActorID: "ghost"}}
+	page := activity.NewPage(context.Background(), newDirectory(false), projects, entries, "a2")
+	actors := page.Actors()
+	if len(actors) != 2 || actors["a1"] == nil || actors["a2"] == nil {
+		t.Errorf("actors = %v, want a1 and a2 and not the unknown one", actors)
+	}
+	if got := page.AuditActor("ghost"); got == nil || got.Name != core.FriendlyName("ghost") || got.Handle != "" {
+		t.Errorf("an actor the reader could not find reads %+v, want its generated name and no handle", got)
+	}
+	if page.ActorLabel("") != "" || page.AuditActor("") != nil {
+		t.Error("no actor at all is named")
+	}
+}
+
+func TestChangedFieldsReadEitherSnapshot(t *testing.T) {
+	t.Parallel()
+	e := core.AuditEntry{Before: json.RawMessage(`{"title":"a","gone":1}`), After: json.RawMessage(`{"title":"b","new":2}`)}
+	if got := strings.Join(activity.ChangedFields(e), ","); got != "gone,new,title" {
+		t.Errorf("ChangedFields = %s", got)
+	}
+	if len(activity.DecodeSnapshot(json.RawMessage(`not json`))) != 0 {
+		t.Error("an unreadable snapshot decodes to something")
 	}
 }

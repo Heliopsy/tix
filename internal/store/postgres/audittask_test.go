@@ -34,6 +34,26 @@ func TestListAuditAnswersTheWholeFilter(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("seeding: %v", err)
 	}
+	if err := s.View(ctx, f.scope, func(tx store.Tx) error {
+		actors, err := tx.ListAuditValues(ctx, "actor_id", nil, 10)
+		if err != nil || len(actors) != 1 || actors[0] != f.actor.ID {
+			t.Errorf("actor values = %v, %v; want only %s, never the empty system actor", actors, err, f.actor.ID)
+		}
+		tokens, err := tx.ListAuditValues(ctx, "via_token", nil, 10)
+		if err != nil || len(tokens) != 1 || tokens[0] != "ci" {
+			t.Errorf("token values = %v, %v; want ci", tokens, err)
+		}
+		hidden, err := tx.ListAuditValues(ctx, "actor_id", []string{f.project.ID}, 10)
+		if err != nil || len(hidden) != 1 {
+			t.Errorf("actor values outside the project = %v, %v; the comment entry is in none", hidden, err)
+		}
+		if _, err := tx.ListAuditValues(ctx, "after_state", nil, 10); err == nil {
+			t.Error("ListAuditValues read a column it does not offer")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct {
 		name   string
 		filter core.AuditFilter
