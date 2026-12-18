@@ -134,13 +134,15 @@ func (t *tx) LatestEventSeq(ctx context.Context) (int64, error) {
 
 var auditColumns = []string{
 	"seq", "tenant_id", "actor_id", "action", "subject_type", "subject_id",
-	"before_state", "after_state", "source", "via_kind", "via_detail", "occurred_at",
+	"before_state", "after_state", "source", "via_kind", "via_detail", "occurred_at", "task_id",
+	"project_id",
 }
 
 func scanAudit(s scanner) (core.AuditEntry, error) {
 	var (
 		e        core.AuditEntry
 		actor    sql.NullString
+		task     sql.NullString
 		before   sql.NullString
 		after    sql.NullString
 		viaKind  string
@@ -148,7 +150,7 @@ func scanAudit(s scanner) (core.AuditEntry, error) {
 		occurred sql.NullString
 	)
 	if err := s.Scan(&e.Seq, &e.TenantID, &actor, &e.Action, &e.SubjectType, &e.SubjectID,
-		&before, &after, &e.Source, &viaKind, &viaJSON, &occurred); err != nil {
+		&before, &after, &e.Source, &viaKind, &viaJSON, &occurred, &task, &e.ProjectID); err != nil {
 		return core.AuditEntry{}, mapErr(err, "scanning audit entry")
 	}
 	via, err := sqlb.ScanVia(viaKind, viaJSON)
@@ -157,6 +159,7 @@ func scanAudit(s scanner) (core.AuditEntry, error) {
 	}
 	e.Via = via
 	e.ActorID = sqlb.Text(actor)
+	e.TaskID = sqlb.Text(task)
 	if s := sqlb.Text(before); s != "" {
 		e.Before = json.RawMessage(s)
 	}
@@ -195,7 +198,8 @@ func (t *tx) AppendAudit(ctx context.Context, e *core.AuditEntry) error {
 		Set("via_token", e.Via.TokenName).
 		Set("via_detail", viaDetail).
 		Set("occurred_at", sqlb.TimeText(e.OccurredAt)).
-		Set("project_id", e.ProjectID)
+		Set("project_id", e.ProjectID).
+		Set("task_id", sqlb.NullText(e.TaskID))
 	res, err := t.execInsert(ctx, ins, "appending audit entry %q", e.Action)
 	if err != nil {
 		return err
@@ -218,35 +222,7 @@ func (t *tx) ListAudit(ctx context.Context, f core.AuditFilter) ([]core.AuditEnt
 		return nil, err
 	}
 	b := t.builder("audit_entries").Select(auditColumns...)
-	if f.SubjectType != "" {
-		b.Where("subject_type = ?", f.SubjectType)
-	}
-	if f.SubjectID != "" {
-		b.Where("subject_id = ?", f.SubjectID)
-	}
-	if len(f.ActorIDs) > 0 {
-		b.WhereIn("actor_id", f.ActorIDs)
-	}
-	if len(f.Actions) > 0 {
-		b.WhereIn("action", f.Actions)
-	}
-	if len(f.Sources) > 0 {
-		sources := make([]string, len(f.Sources))
-		for i, s := range f.Sources {
-			sources[i] = string(s)
-		}
-		b.WhereIn("source", sources)
-	}
-	sqlb.ApplyVia(b, f.Vias, f.Tokens)
-	b.WhereNotIn("project_id", f.HiddenProjectIDs)
-	if f.Since != nil {
-		b.Where("occurred_at >= ?", sqlb.TimeText(*f.Since))
-	}
-	if f.Until != nil {
-		b.Where("occurred_at <= ?", sqlb.TimeText(*f.Until))
-	}
-	sqlb.ApplyContains(b, f.Text,
-		"action", "subject_type", "source", "via_kind", "via_token", "before_state", "after_state")
+	sqlb.ApplyAuditFilter(b, f, func(t time.Time) any { return sqlb.TimeText(t) }, sqlb.AuditTextColumns)
 	rows, err := t.query(ctx, spec.apply(b, "seq"), "listing audit entries")
 	if err != nil {
 		return nil, err
@@ -368,4 +344,27 @@ func (t *tx) PruneDeliveries(ctx context.Context, before time.Time, limit int) (
 func (t *tx) CountEventsAfter(ctx context.Context, afterSeq int64) (int64, error) {
 	n, err := t.count(ctx, t.builder("events").Where("seq > ?", afterSeq), "counting events")
 	return int64(n), err
+}
+
+// ListAuditValues lists the distinct non-empty values of actor_id or
+// via_token over the entries outside the hidden projects.
+func (t *tx) ListAuditValues(ctx context.Context, column string, hiddenProjectIDs []string, limit int) ([]string, error) {
+	b, err := sqlb.AuditValues(t.builder("audit_entries"), column, hiddenProjectIDs, limit)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := t.query(ctx, b, "listing audit %s values", column)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := []string{}
+	for rows.Next() {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			return nil, mapErr(err, "scanning an audit value")
+		}
+		out = append(out, v)
+	}
+	return out, mapRowsErr(rows, "listing audit values")
 }

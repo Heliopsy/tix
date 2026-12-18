@@ -1264,6 +1264,12 @@ type AuditEntry struct {
 	// who may read the entry. Empty for a record of the tenant's own. Never
 	// serialised.
 	ProjectID string `json:"-" yaml:"-"`
+	// TaskID is the task the entry is about: the task itself, or the task a
+	// comment or artifact hangs off. Absent for any other record.
+	TaskID string `json:"task_id,omitempty" yaml:"task_id,omitempty"`
+	// Display is the entry as a person reads it, present when the listing
+	// asked for it.
+	Display *AuditDisplay `json:"display,omitempty" yaml:"display,omitempty"`
 }
 
 // WebhookEndpoint is a registered delivery target.

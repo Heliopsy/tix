@@ -64,6 +64,7 @@ func TestRouteHappyPaths(t *testing.T) {
 		{"list members", http.MethodGet, wire.RouteMembers, nil, http.StatusOK},
 		{"list domains", http.MethodGet, wire.RouteDomains, nil, http.StatusOK},
 		{"list audit", http.MethodGet, wire.RouteAudit, nil, http.StatusOK},
+		{"audit facets", http.MethodGet, wire.RouteAuditFacets, nil, http.StatusOK},
 		{"get retention", http.MethodGet, wire.RouteRetention, nil, http.StatusOK},
 		{"prune", http.MethodPost, wire.RoutePrune, core.PruneInput{DryRun: true}, http.StatusOK},
 		{"sweep", http.MethodPost, wire.RouteClaimSweep, httpapi.SweepRequest{Limit: 10}, http.StatusOK},

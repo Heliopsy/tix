@@ -134,22 +134,43 @@ type TaskListQuery struct {
 // QueryPrefixes names the parameter families a task listing reads by prefix.
 func (TaskListQuery) QueryPrefixes() []string { return []string{FieldFilterPrefix} }
 
-// AuditQuery is the filter an audit listing reads.
+// AuditQuery is the filter an audit listing reads. Values of one parameter
+// are alternatives and parameters are conjunctions. Exclusions are written in
+// filter, the one language every surface shares.
 type AuditQuery struct {
 	PageQuery
-	// SubjectType keeps entries about one kind of record, such as task,
-	// project or workflow.
-	SubjectType string `query:"subject_type"`
+	// Filter is an activity filter expression, the language of `tix audit ls
+	// --filter`: actor:, kind:, action: (task.* for a prefix), project:,
+	// task:, source:, via:, token:, since:, until: and bare words, each
+	// negated with a leading -. It applies together with every other
+	// parameter. An unreadable expression is a 400 naming the term.
+	Filter string `query:"filter"`
+	// SubjectType keeps entries about a kind of record, such as task,
+	// comment or project; repeat it for several. GET /audit/facets lists
+	// the kinds.
+	SubjectType []string `query:"subject_type"`
 	// SubjectID keeps entries about one record, named by its ID.
 	SubjectID string `query:"subject_id"`
-	// ActorID keeps entries recorded by an actor, named by ID; repeat it for
-	// several.
+	// Project keeps entries about records in a project, named by key or
+	// ID; repeat it for several. An unknown project is an error.
+	Project []string `query:"project"`
+	// ProjectID is project under its older name.
+	ProjectID []string `query:"project_id"`
+	// Task keeps everything about a task, named by reference such as
+	// INFRA-5 or by ID: its own entries and those of its comments and
+	// artifacts. Repeat it for several.
+	Task []string `query:"task"`
+	// ActorID keeps entries recorded by an actor, named by ID, handle or me;
+	// repeat it for several.
 	ActorID []string `query:"actor_id"`
-	// Action keeps entries of an action such as task.create or
-	// project.update; repeat it for several.
+	// Action keeps entries of an action such as task.create, or of every
+	// action starting with a prefix written task.*; repeat it for several.
 	Action []string `query:"action"`
 	// Text is a case-insensitive substring searched for in the action, the
-	// kind of record, the source and the recorded before and after values.
+	// kind of record, the source, the channel, the token name and the
+	// recorded before and after values. It also finds the entries of an
+	// actor whose handle or name holds it, and, when it is a task reference,
+	// the task's comments and artifacts.
 	Text string `query:"text"`
 	// Source keeps entries that arrived from a surface: cli, api, web, tui or
 	// system; repeat it for several.
@@ -165,6 +186,10 @@ type AuditQuery struct {
 	Since time.Time `query:"since"`
 	// Until keeps entries recorded at or before an RFC 3339 instant.
 	Until time.Time `query:"until"`
+	// Display is true to have each entry carry display: a one-sentence
+	// summary, the record's label, task reference and web link, its project
+	// and its actor with their picture, as the web Activity screen shows it.
+	Display bool `query:"display"`
 }
 
 // TaskAuditQuery is the filter a task's own audit trail reads.

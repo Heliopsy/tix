@@ -4,58 +4,15 @@ package web
 
 import (
 	"html/template"
-	"strconv"
-	"strings"
 	"time"
 
+	"github.com/heliopsy/tix/internal/activity"
 	"github.com/heliopsy/tix/internal/core"
 )
 
-// noisyFields change on every mutation and name nothing a reader would act
-// on, so they never appear in a history sentence or its field summary. They
-// still appear in a row's raw disclosure, because the full record still has
-// to be inspectable.
-var noisyFields = map[string]bool{
-	"updated_at":   true,
-	"version":      true,
-	"completed_at": true, // implied by a move into a terminal state
-}
-
-// fieldLabels names the task fields a history sentence may mention. A field
-// missing here falls back to its raw key with underscores turned to spaces,
-// which stays legible without needing an entry for every custom field.
-var fieldLabels = map[string]string{
-	"title":             "the title",
-	"body":              "the description",
-	"priority":          "the priority",
-	"assignee_actor_id": "the assignee",
-	"tags":              "the tags",
-	"due_at":            "the due date",
-	"recurrence":        "the repeat rule",
-	"custom_fields":     "a custom field",
-	"depends_on":        "a dependency",
-	"blocked":           "the blocked state",
-}
-
-// fieldLabel names one changed field for a sentence.
-func fieldLabel(key string) string {
-	if label, ok := fieldLabels[key]; ok {
-		return label
-	}
-	return strings.ReplaceAll(key, "_", " ")
-}
-
 // meaningfulFields drops the noisy bookkeeping fields from a changed-field
 // list, preserving order.
-func meaningfulFields(fields []string) []string {
-	out := make([]string, 0, len(fields))
-	for _, f := range fields {
-		if !noisyFields[f] {
-			out = append(out, f)
-		}
-	}
-	return out
-}
+func meaningfulFields(fields []string) []string { return activity.MeaningfulFields(fields) }
 
 // historyGroup is what one line of the history view renders: a single user
 // action, which may have produced more than one audit entry.
@@ -153,15 +110,7 @@ func continuesChain(groups []historyGroup, row historyRow) bool {
 }
 
 // stringField reads one string field out of an audit snapshot.
-func stringField(raw []byte, key string) (string, bool) {
-	m := decodeSnapshot(raw)
-	v, ok := m[key]
-	if !ok {
-		return "", false
-	}
-	s, ok := v.(string)
-	return s, ok
-}
+func stringField(raw []byte, key string) (string, bool) { return activity.StringField(raw, key) }
 
 // sentenceFor renders a group as the sentence the task detail page shows:
 // who, and what changed, in words rather than field names. The subject is
@@ -206,74 +155,12 @@ func sentenceForSubject(actorLabel, actorHref, subjectText, subjectHref string, 
 	if actorHref != "" {
 		actor = `<a class="who-link" href="` + esc(actorHref) + `">` + actor + `</a>`
 	}
-	first, last := g.Hops[0], g.Latest()
-	switch {
-	case first.Entry.Action == "task.transition":
-		from, _ := stringField(first.Entry.Before, "status")
-		to, _ := stringField(last.Entry.After, "status")
-		sentence := actor + " moved " + subject + " from " + esc(from) + " to " + esc(to)
-		if len(g.Hops) > 1 {
-			sentence += " (" + strconv.Itoa(len(g.Hops)) + " steps)"
-		}
-		return template.HTML(sentence) // #nosec G203 -- every dynamic piece above is escaped by hand
-	case last.Entry.Action == "task.create":
-		return template.HTML(actor + " created " + subject) // #nosec G203
-	case last.Entry.Action == "task.delete":
-		return template.HTML(actor + " deleted " + subject) // #nosec G203
-	case last.Entry.Action == "task.restore":
-		return template.HTML(actor + " restored " + subject) // #nosec G203
-	case last.Entry.Action == "task.claim":
-		return template.HTML(actor + " claimed " + subject) // #nosec G203
-	case last.Entry.Action == "task.release":
-		return template.HTML(actor + " released the claim on " + subject) // #nosec G203
-	case last.Entry.Action == "task.lease_renew":
-		return template.HTML(actor + " renewed the claim on " + subject) // #nosec G203
-	case last.Entry.Action == "task.reclaim":
-		return template.HTML(actor + " reclaimed the lease on " + subject) // #nosec G203
-	case last.Entry.Action == "task.lease_expire":
-		return template.HTML("The claim on " + subject + " expired") // #nosec G203
-	case last.Entry.Action == "user.login":
-		return template.HTML(actor + " signed in") // #nosec G203
-	case last.Entry.Action == "user.logout":
-		return template.HTML(actor + " signed out") // #nosec G203
-	case last.Entry.Action == "member.add":
-		return template.HTML(actor + " added " + subject + " to the tenant") // #nosec G203
-	case last.Entry.Action == "member.remove":
-		return template.HTML(actor + " removed " + subject + " from the tenant") // #nosec G203
-	case last.Entry.Action == "task.update":
-		fields := meaningfulFields(last.Changed)
-		if len(fields) == 0 {
-			return template.HTML(actor + " updated " + subject) // #nosec G203
-		}
-		labels := make([]string, 0, len(fields))
-		for _, f := range fields {
-			labels = append(labels, esc(fieldLabel(f)))
-		}
-		sentence := actor + " updated " + strings.Join(labels, ", ")
-		// The task page's own sentence never names "this" a second time here,
-		// so an explicit subject is appended only when there is one to show.
-		if subjectText != "this" {
-			sentence += " on " + subject
-		}
-		return template.HTML(sentence) // #nosec G203
-	default:
-		// Every task action above is spelled out because each reads as its
-		// own sentence shape ("moved", "claimed", "released the claim on").
-		// A subject that is not a task -- a project, a workflow, a tenant,
-		// and so on (activity.go's subjectFor names them) -- writes far
-		// fewer distinct actions, and none of them need a shape of their
-		// own: the three-way split the row's own badge already uses
-		// (actionVerb) says everything a reader needs -- created, deleted,
-		// or some other change -- without a switch arm per action.
-		switch actionVerb(last.Entry.Action) {
-		case "create":
-			return template.HTML(actor + " created " + subject) // #nosec G203
-		case "delete":
-			return template.HTML(actor + " deleted " + subject) // #nosec G203
-		default:
-			return template.HTML(actor + " changed " + subject) // #nosec G203
-		}
+	hops := make([]core.AuditEntry, len(g.Hops))
+	for i, h := range g.Hops {
+		hops[i] = h.Entry
 	}
+	sentence := activity.Sentence(actor, subject, subjectText == "this", hops, g.Latest().Changed, esc)
+	return template.HTML(sentence) // #nosec G203 -- every dynamic piece is escaped by hand above or by activity.Sentence
 }
 
 // The history view used to carry its own relative-time renderer here. It now

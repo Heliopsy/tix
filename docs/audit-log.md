@@ -72,3 +72,71 @@ curl -H "Authorization: Bearer $TIX_TOKEN" "$TIX_SERVER/api/v1/audit?via=mcp&tok
 match the token's name. The Activity screen has a channel dropdown, a token box, an action box and a From and To
 time window, and every row's
 channel links to the feed narrowed to it. The table output of `tix audit ls` has a `VIA` column.
+
+Every filter, whichever surface it comes from, is answered by the server in one query, so the CLI, the
+API, the browser and the phone app list the same rows for the same question. `GET /api/v1/audit` takes
+these parameters; the repeatable ones are alternatives:
+
+| Parameter | Matches |
+| --- | --- |
+| `filter` | the activity expression of [filtering.md](filtering.md#filtering-activity), negation included; it narrows whatever the other parameters select |
+| `subject_type` | repeatable; a kind from `GET /api/v1/audit/facets` |
+| `subject_id` | one record's ID |
+| `project`, `project_id` | repeatable; a project key or ID. A task's comments and artifacts count as the project's |
+| `task` | repeatable; a task reference or ID, matching the task's own entries and its comments' and artifacts' |
+| `actor_id` | repeatable; an actor ID, a handle, or `me` |
+| `action` | repeatable; an exact action, or a prefix ending in `*` such as `task.*` |
+| `source`, `via`, `token` | repeatable; the surface, the channel and the token name |
+| `since`, `until` | RFC 3339 times bounding `occurred_at` |
+| `text` | free text over the action, kind, source and snapshots, and the names of actors |
+| `display` | `true` adds a `display` object to every entry, below |
+
+Exclusions are written in `filter`, as `-kind:comment` or `-project:infra`. A kind, channel or surface
+nothing records is a 400, and a project, task or handle that names nothing visible is a 404, so a typo
+is never an empty page. Entries about a restricted project the caller cannot see stay out whatever the
+filter says. Every entry carries `task_id` when it is about a task, a comment or an artifact.
+
+```sh
+tix audit ls --project infra --filter "action:task.* -actor:me since:7d"
+tix audit ls --task infra-5 --display -o json
+curl -H "Authorization: Bearer $TIX_TOKEN" \
+  "$TIX_SERVER/api/v1/audit?task=infra-5&filter=-kind:comment&display=true"
+```
+
+### What a picker offers
+
+`GET /api/v1/audit/facets` (`tix audit facets`) lists the values worth offering a person narrowing the
+log: every kind with its label, noun and actions, the channels and surfaces with their labels, the token
+names that appear in entries the caller can see, and the actors who made those entries, with name, handle,
+kind and avatar. The token and actor lists hold at most 500 values each.
+
+```json
+{
+  "kinds": [{"type": "task", "label": "Tasks", "noun": "a task", "actions": ["task.create", "task.update"]}],
+  "vias": [{"value": "web", "label": "web"}],
+  "sources": [{"value": "cli", "label": "CLI"}],
+  "tokens": ["ci-agent"],
+  "actors": [{"id": "01J...", "name": "Ada", "handle": "ada", "kind": "user", "avatar_url": "/api/v1/actors/01J.../avatar?v=3f2a"}]
+}
+```
+
+### A readable row
+
+With `display=true` (`tix audit ls --display`) each entry carries the sentence the Activity screen shows
+and the parts it is made of, so another client needs no table of verbs or field names of its own:
+
+```json
+"display": {
+  "summary": "ada moved INFRA-5 from todo to doing",
+  "verb": "transition",
+  "kind_label": "Tasks",
+  "subject_label": "INFRA-5",
+  "subject_ref": "INFRA-5",
+  "subject_link": "/tasks/infra-5",
+  "project": {"id": "01J...", "key": "infra", "name": "Infrastructure", "color": "blue"},
+  "actor": {"id": "01J...", "name": "ada", "handle": "ada", "kind": "user"}
+}
+```
+
+`summary` is plain text. `subject_link` is a path on the web interface, absent when the subject has no
+screen or the caller cannot see it. `actor` is absent for work the system did on its own.

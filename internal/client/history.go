@@ -13,8 +13,17 @@ import (
 // ListAudit returns one page of audit entries.
 func (c *Client) ListAudit(ctx context.Context, f core.AuditFilter) ([]core.AuditEntry, string, error) {
 	q := pageQuery(f.Page)
+	if f.Expr != "" {
+		q.Set("filter", f.Expr)
+	}
 	if f.SubjectType != "" {
-		q.Set("subject_type", f.SubjectType)
+		q.Add("subject_type", f.SubjectType)
+	}
+	setStrings(q, "subject_type", f.SubjectTypes)
+	setStrings(q, "project", f.ProjectIDs)
+	setStrings(q, "task", f.TaskIDs)
+	if f.Display {
+		q.Set("display", "true")
 	}
 	if f.SubjectID != "" {
 		q.Set("subject_id", f.SubjectID)
@@ -34,6 +43,11 @@ func (c *Client) ListAudit(ctx context.Context, f core.AuditFilter) ([]core.Audi
 	setTime(q, "since", f.Since)
 	setTime(q, "until", f.Until)
 	return list[core.AuditEntry](ctx, c, wire.RouteAudit, q)
+}
+
+// AuditFacets returns what an audit filter can be built from.
+func (c *Client) AuditFacets(ctx context.Context) (*core.AuditFacets, error) {
+	return call[core.AuditFacets](ctx, c, http.MethodGet, wire.RouteAuditFacets, nil, nil)
 }
 
 // Prune removes records past their retention window.

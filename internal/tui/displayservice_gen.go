@@ -77,6 +77,12 @@ func (s displayService) ArtifactLimits(a0 context.Context) (*core.ArtifactLimits
 	return output.ForDisplayText(r0), r1
 }
 
+// AuditFacets returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) AuditFacets(a0 context.Context) (*core.AuditFacets, error) {
+	r0, r1 := s.Service.AuditFacets(a0)
+	return output.ForDisplayText(r0), r1
+}
+
 // BeginSSOLogin returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) BeginSSOLogin(a0 context.Context, a1 core.BeginSSOInput) (*core.SSOBegin, error) {
 	r0, r1 := s.Service.BeginSSOLogin(a0, a1)

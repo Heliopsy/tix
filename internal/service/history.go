@@ -4,11 +4,13 @@ package service
 
 import (
 	"context"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 
+	"github.com/heliopsy/tix/internal/activity"
 	"github.com/heliopsy/tix/internal/authz"
 	"github.com/heliopsy/tix/internal/core"
 	"github.com/heliopsy/tix/internal/outbox"
@@ -23,7 +25,9 @@ var auditSortColumns = map[string]bool{"seq": true, "occurred_at": true}
 const defaultAuditSort = "seq"
 
 // ListAudit returns one keyset-paginated page of audit entries plus the cursor
-// that resumes the listing.
+// that resumes the listing. A filter expression, project keys, task
+// references, handles and free text are all resolved here and answered by the
+// store whole, so a page and its cursor hold exactly what the filter selects.
 func (l *Local) ListAudit(ctx context.Context, f core.AuditFilter) ([]core.AuditEntry, string, error) {
 	actor, err := l.authorize(ctx, authz.ActionAuditRead, authz.Resource{})
 	if err != nil {
@@ -33,16 +37,17 @@ func (l *Local) ListAudit(ctx context.Context, f core.AuditFilter) ([]core.Audit
 	if err != nil {
 		return nil, "", err
 	}
+	if f, err = l.prepareAuditFilter(f); err != nil {
+		return nil, "", err
+	}
 	f.Page = page
 	f.HiddenProjectIDs = hiddenAuditProjects(actor)
-	for _, v := range f.Vias {
-		if !v.Valid() {
-			return nil, "", core.Invalid("unknown access channel %q; try one of %s", v, viaNames())
-		}
-	}
 
 	var entries []core.AuditEntry
 	if err := l.read(ctx, actor, func(tx store.Tx) error {
+		if err := resolveAuditFilter(ctx, tx, actor.ID, &f); err != nil {
+			return err
+		}
 		found, err := tx.ListAudit(ctx, f)
 		if err != nil {
 			return err
@@ -52,10 +57,108 @@ func (l *Local) ListAudit(ctx context.Context, f core.AuditFilter) ([]core.Audit
 	}); err != nil {
 		return nil, "", err
 	}
+	if f.Display {
+		if err := l.displayAudit(ctx, entries); err != nil {
+			return nil, "", err
+		}
+	}
 	if len(entries) < page.Limit {
 		return entries, "", nil
 	}
 	return entries, auditCursor(entries[len(entries)-1], page), nil
+}
+
+// displayAudit fills in how each entry reads, with the same lookups the web
+// Activity screen makes, each through the service's own permission checks.
+func (l *Local) displayAudit(ctx context.Context, entries []core.AuditEntry) error {
+	projects, err := l.visibleProjects(ctx)
+	if err != nil {
+		return err
+	}
+	page := activity.NewPage(ctx, l, projects, entries)
+	for i := range entries {
+		d := page.Display(entries[i])
+		entries[i].Display = &d
+	}
+	return nil
+}
+
+// visibleProjects lists every project the caller can see, archived ones too.
+func (l *Local) visibleProjects(ctx context.Context) ([]core.Project, error) {
+	var out []core.Project
+	f := core.ProjectFilter{IncludeArchived: true, Page: core.Page{Limit: core.MaxPageLimit}}
+	for {
+		batch, next, err := l.ListProjects(ctx, f)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, batch...)
+		if next == "" {
+			return out, nil
+		}
+		f.Page.Cursor = next
+	}
+}
+
+// auditActors names the actors ids identify from one directory listing, as
+// GetActor would name each: any member may read who an actor is.
+func auditActors(ctx context.Context, tx store.Tx, ids []string) ([]core.AuditActor, error) {
+	r := &auditRefs{tx: tx}
+	if err := r.listActors(ctx); err != nil {
+		return nil, err
+	}
+	byID := make(map[string]core.Actor, len(r.all))
+	for _, a := range r.all {
+		byID[a.ID] = a
+	}
+	out := make([]core.AuditActor, 0, len(ids))
+	for _, id := range ids {
+		a, ok := byID[id]
+		if !ok {
+			out = append(out, core.AuditActor{ID: id, Name: core.FriendlyName(id)})
+			continue
+		}
+		out = append(out, core.AuditActor{ID: id, Name: a.Handle, Handle: a.Handle, Kind: a.Kind,
+			AvatarURL: activity.AvatarURL(a.ID, a.AvatarImage)})
+	}
+	return out, nil
+}
+
+// maxAuditFacetValues bounds the token names and actors a facets answer lists.
+const maxAuditFacetValues = 500
+
+// AuditFacets lists the audit vocabulary and the token names and actors the
+// caller's visible part of the log holds.
+func (l *Local) AuditFacets(ctx context.Context) (*core.AuditFacets, error) {
+	actor, err := l.authorize(ctx, authz.ActionAuditRead, authz.Resource{})
+	if err != nil {
+		return nil, err
+	}
+	hidden := hiddenAuditProjects(actor)
+	out := &core.AuditFacets{Kinds: core.AuditKinds()}
+	for _, k := range core.ViaKinds {
+		out.Vias = append(out.Vias, core.AuditChoice{Value: string(k), Label: k.Label()})
+	}
+	for _, s := range core.AuditSources {
+		out.Sources = append(out.Sources, core.AuditChoice{Value: string(s), Label: s.Label()})
+	}
+	if err := l.read(ctx, actor, func(tx store.Tx) error {
+		if out.Tokens, err = tx.ListAuditValues(ctx, "via_token", hidden, maxAuditFacetValues); err != nil {
+			return err
+		}
+		ids, err := tx.ListAuditValues(ctx, "actor_id", hidden, maxAuditFacetValues)
+		if err != nil {
+			return err
+		}
+		out.Actors, err = auditActors(ctx, tx, ids)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	sort.SliceStable(out.Actors, func(i, j int) bool {
+		return strings.ToLower(out.Actors[i].Name) < strings.ToLower(out.Actors[j].Name)
+	})
+	return out, nil
 }
 
 // normalizeAuditPage clamps the page and rejects a cursor from another ordering.

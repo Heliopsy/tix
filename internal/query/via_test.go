@@ -5,6 +5,7 @@ package query_test
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/heliopsy/tix/internal/core"
 	"github.com/heliopsy/tix/internal/query"
@@ -43,7 +44,10 @@ func TestTheActivityFilterSelectsByChannelAndToken(t *testing.T) {
 		t.Errorf("an unknown channel = %v, want invalid", err)
 	}
 	f, _ := query.ParseActivity("via:mcp token:agent")
-	pushed := f.AuditFilter(core.AuditFilter{})
+	pushed, err := f.AuditFilter(time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !slices.Equal(pushed.Vias, []core.ViaKind{core.ViaMCP}) || !slices.Equal(pushed.Tokens, []string{"agent"}) {
 		t.Errorf("the store was asked for %+v", pushed)
 	}

@@ -3,7 +3,9 @@
 package query
 
 import (
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/heliopsy/tix/internal/core"
 )
@@ -14,42 +16,51 @@ import (
 // the tenant just did and has no status, priority or due date to ask about.
 // The lexer, the negation prefix and the weak operator are shared, so the two
 // grammars are spelled the same way even where their vocabularies differ.
-var ActivityKeys = []string{"actor", "kind", "action", "type", "source", "via", "token", "text", "q"}
+var ActivityKeys = []string{
+	"actor", "kind", "action", "type", "project", "task", "source", "via", "token", "since", "until", "text", "q",
+}
 
 // ActivitySyntaxHint is the one line that tells somebody the operators exist,
 // the activity counterpart of SyntaxHint.
 func ActivitySyntaxHint() string {
 	return "prefix a term with " + NegationPrefix + " to exclude it (" + NegationPrefix +
-		"kind:webhook); bare words match anywhere in the row"
+		"kind:webhook); action:task.* matches a prefix; since:7d and until:2026-01-31 bound the time; " +
+		"bare words match anywhere in the row"
 }
 
 // ActivitySources are the surfaces a recorded change can have arrived from.
-var ActivitySources = []core.Source{
-	core.SourceWeb, core.SourceCLI, core.SourceAPI, core.SourceTUI, core.SourceSystem,
-}
+var ActivitySources = core.AuditSources
 
-// ActivityFilter selects rows of the activity feed: the audit log the CLI
-// reads and the live event tail the terminal interface draws.
+// ActivityFilter selects rows of the activity feed: the audit log every
+// surface reads and the live event tail the terminal interface draws.
+// Projects, tasks and actors are as typed, a key, reference or handle as
+// often as an identifier; the service resolves them.
 type ActivityFilter struct {
-	Text    []string
-	Actors  []string
-	Kinds   []string
-	Actions []string
-	Sources []core.Source
-	Vias    []core.ViaKind
-	Tokens  []string
-	Exclude ActivityExclusion
+	Text     []string
+	Actors   []string
+	Kinds    []string
+	Actions  []string
+	Projects []string
+	Tasks    []string
+	Sources  []core.Source
+	Vias     []core.ViaKind
+	Tokens   []string
+	Since    string
+	Until    string
+	Exclude  ActivityExclusion
 }
 
 // ActivityExclusion holds the terms an activity filter rejects rows for.
 type ActivityExclusion struct {
-	Text    []string
-	Actors  []string
-	Kinds   []string
-	Actions []string
-	Sources []core.Source
-	Vias    []core.ViaKind
-	Tokens  []string
+	Text     []string
+	Actors   []string
+	Kinds    []string
+	Actions  []string
+	Projects []string
+	Tasks    []string
+	Sources  []core.Source
+	Vias     []core.ViaKind
+	Tokens   []string
 }
 
 // ActivityRow is one row of the feed reduced to what a filter asks about, so
@@ -129,9 +140,17 @@ func (f *ActivityFilter) applyActivityTerm(key, value string, negate bool) error
 	case "actor":
 		appendTo(&f.Actors, &f.Exclude.Actors, value, negate)
 	case "kind":
-		appendTo(&f.Kinds, &f.Exclude.Kinds, value, negate)
+		kind, err := ParseKind(value)
+		if err != nil {
+			return err
+		}
+		appendTo(&f.Kinds, &f.Exclude.Kinds, kind, negate)
 	case "action", "type":
-		appendTo(&f.Actions, &f.Exclude.Actions, value, negate)
+		appendTo(&f.Actions, &f.Exclude.Actions, strings.ToLower(value), negate)
+	case "project":
+		appendTo(&f.Projects, &f.Exclude.Projects, value, negate)
+	case "task":
+		appendTo(&f.Tasks, &f.Exclude.Tasks, value, negate)
 	case "source":
 		source, err := ParseSource(value)
 		if err != nil {
@@ -154,6 +173,8 @@ func (f *ActivityFilter) applyActivityTerm(key, value string, negate bool) error
 		f.Vias = append(f.Vias, via)
 	case "token":
 		appendTo(&f.Tokens, &f.Exclude.Tokens, value, negate)
+	case "since", "until":
+		return f.applyBound(key, value, negate)
 	case "text", "q":
 		appendTo(&f.Text, &f.Exclude.Text, value, negate)
 	default:
@@ -161,6 +182,77 @@ func (f *ActivityFilter) applyActivityTerm(key, value string, negate bool) error
 			key, strings.Join(ActivityKeys, ", "))
 	}
 	return nil
+}
+
+// applyBound records a since or until term, checking it reads as a time now
+// so a typo is refused where it was typed rather than when the listing runs.
+func (f *ActivityFilter) applyBound(key, value string, negate bool) error {
+	if negate {
+		return core.Invalid("%s cannot be negated; use the other bound", key)
+	}
+	if _, err := ActivityTime(value, time.Time{}, key == "until"); err != nil {
+		return err
+	}
+	if key == "since" {
+		f.Since = value
+	} else {
+		f.Until = value
+	}
+	return nil
+}
+
+// ActivityTime reads a since or until value: an RFC 3339 instant, a date and
+// time such as 2026-01-31T09:00 or a date read in UTC, or an age such as 30m,
+// 12h, 7d or 2w counted back from now. An until date or minute includes the
+// whole of it, so until:2026-01-31 keeps that day.
+func ActivityTime(value string, now time.Time, until bool) (time.Time, error) {
+	value = strings.TrimSpace(value)
+	if t, err := time.Parse(time.RFC3339, value); err == nil {
+		return t.UTC(), nil
+	}
+	for _, unit := range []struct {
+		layout string
+		span   time.Duration
+	}{{"2006-01-02T15:04", time.Minute}, {"2006-01-02 15:04", time.Minute}, {time.DateOnly, 24 * time.Hour}} {
+		if t, err := time.Parse(unit.layout, value); err == nil {
+			if until {
+				t = t.Add(unit.span - time.Nanosecond)
+			}
+			return t.UTC(), nil
+		}
+	}
+	if age, ok := activityAge(value); ok {
+		return now.Add(-age).UTC(), nil
+	}
+	return time.Time{}, core.Invalid(
+		"time %q must be RFC 3339, a date such as 2026-01-31, or an age such as 30m, 12h, 7d or 2w", value)
+}
+
+// activityAge reads an age such as 7d: a whole number and one of m, h, d or w.
+func activityAge(value string) (time.Duration, bool) {
+	if len(value) < 2 {
+		return 0, false
+	}
+	units := map[byte]time.Duration{'m': time.Minute, 'h': time.Hour, 'd': 24 * time.Hour, 'w': 7 * 24 * time.Hour}
+	unit, ok := units[value[len(value)-1]]
+	if !ok {
+		return 0, false
+	}
+	n, err := strconv.Atoi(value[:len(value)-1])
+	if err != nil || n < 0 || n > 100000 {
+		return 0, false
+	}
+	return time.Duration(n) * unit, true
+}
+
+// ParseKind resolves a subject kind, naming the alternatives when it cannot,
+// for the reason ParseSource refuses an unknown surface.
+func ParseKind(value string) (string, error) {
+	want := strings.ToLower(strings.TrimSpace(value))
+	if _, ok := core.AuditKindOf(want); ok {
+		return want, nil
+	}
+	return "", core.Invalid("unknown kind %q; try one of %s", value, strings.Join(core.AuditKindTypes(), ", "))
 }
 
 // ParseSource resolves a surface name, naming the alternatives when it cannot.
@@ -201,22 +293,36 @@ func sourceNames() string {
 
 // Active reports whether the filter selects anything out.
 func (f ActivityFilter) Active() bool {
-	return len(f.Text) > 0 || len(f.Actors) > 0 || len(f.Kinds) > 0 ||
-		len(f.Actions) > 0 || len(f.Sources) > 0 || len(f.Vias) > 0 || len(f.Tokens) > 0 ||
-		len(f.Exclude.Vias) > 0 || len(f.Exclude.Tokens) > 0 ||
-		len(f.Exclude.Text) > 0 || len(f.Exclude.Actors) > 0 || len(f.Exclude.Kinds) > 0 ||
-		len(f.Exclude.Actions) > 0 || len(f.Exclude.Sources) > 0
+	x := f.Exclude
+	return len(f.Text) > 0 || len(f.Actors) > 0 || len(f.Kinds) > 0 || len(f.Actions) > 0 ||
+		len(f.Projects) > 0 || len(f.Tasks) > 0 || len(f.Sources) > 0 || len(f.Vias) > 0 ||
+		len(f.Tokens) > 0 || f.Since != "" || f.Until != "" ||
+		len(x.Text) > 0 || len(x.Actors) > 0 || len(x.Kinds) > 0 || len(x.Actions) > 0 ||
+		len(x.Projects) > 0 || len(x.Tasks) > 0 || len(x.Sources) > 0 || len(x.Vias) > 0 || len(x.Tokens) > 0
 }
 
 // UnsupportedForEvents names the terms the live event tail cannot answer. An
 // event carries no source: the outbox records what happened, not which surface
 // asked for it, so a source term on the tail would silently select nothing.
-// Saying so is the honest answer; the audit log is where source lives.
+// Projects and tasks are named by key and reference, which only the service
+// resolves, and a time bound means nothing on a tail that only grows. Saying
+// so is the honest answer; the audit log is where these live.
 func (f ActivityFilter) UnsupportedForEvents() []string {
-	if len(f.Sources) == 0 && len(f.Exclude.Sources) == 0 {
-		return nil
+	x := f.Exclude
+	var out []string
+	if len(f.Sources) > 0 || len(x.Sources) > 0 {
+		out = append(out, "source")
 	}
-	return []string{"source"}
+	if len(f.Projects) > 0 || len(x.Projects) > 0 {
+		out = append(out, "project")
+	}
+	if len(f.Tasks) > 0 || len(x.Tasks) > 0 {
+		out = append(out, "task")
+	}
+	if f.Since != "" || f.Until != "" {
+		out = append(out, "since or until")
+	}
+	return out
 }
 
 // Matches reports whether a row satisfies the filter. Values of one key are
@@ -228,7 +334,7 @@ func (f ActivityFilter) Matches(r ActivityRow) bool {
 		return false
 	case !matchesAny(f.Kinds, r.Kind):
 		return false
-	case !matchesAny(f.Actions, r.Action):
+	case len(f.Actions) > 0 && !matchesAction(f.Actions, r.Action):
 		return false
 	case !matchesAny(sourceStrings(f.Sources), string(r.Source)):
 		return false
@@ -244,7 +350,7 @@ func (f ActivityFilter) Matches(r ActivityRow) bool {
 		return false
 	case excludes(f.Exclude.Kinds, r.Kind):
 		return false
-	case excludes(f.Exclude.Actions, r.Action):
+	case matchesAction(f.Exclude.Actions, r.Action):
 		return false
 	case excludes(sourceStrings(f.Exclude.Sources), string(r.Source)):
 		return false
@@ -317,21 +423,52 @@ func viaStrings(vias []core.ViaKind) []string {
 	return out
 }
 
-// AuditFilter folds the parts of the filter the store can answer into an
-// audit query, leaving base's own terms in place. It is an optimisation and
-// never the definition: Matches is applied to whatever comes back, so a term
-// the store cannot take still selects the same rows. A kind term is pushed
-// only when it is the single positive one, because the store takes one
-// subject type, and never over a subject type the caller already named.
-func (f ActivityFilter) AuditFilter(base core.AuditFilter) core.AuditFilter {
-	out := base
-	out.ActorIDs = append(append([]string(nil), out.ActorIDs...), f.Actors...)
-	out.Actions = append(append([]string(nil), out.Actions...), f.Actions...)
-	out.Sources = append(append([]core.Source(nil), out.Sources...), f.Sources...)
-	out.Vias = append(append([]core.ViaKind(nil), out.Vias...), f.Vias...)
-	out.Tokens = append(append([]string(nil), out.Tokens...), f.Tokens...)
-	if len(f.Kinds) == 1 && out.SubjectType == "" {
-		out.SubjectType = f.Kinds[0]
+// matchesAction reports whether an action is one of the patterns, each
+// exact or a prefix ending in "*", ignoring case.
+func matchesAction(patterns []string, action string) bool {
+	action = strings.ToLower(action)
+	for _, p := range patterns {
+		if core.AuditActionMatches(strings.ToLower(p), action) {
+			return true
+		}
 	}
-	return out
+	return false
+}
+
+// AuditFilter turns the whole filter into an audit query, reading since and
+// until against now. Projects, tasks and actors stay as typed for the
+// service to resolve, and free text becomes Words with nothing resolved yet.
+// A caller combining it with flags of its own puts it in their filter's And,
+// so neither widens the other.
+func (f ActivityFilter) AuditFilter(now time.Time) (core.AuditFilter, error) {
+	out := core.AuditFilter{
+		ActorIDs: f.Actors, SubjectTypes: f.Kinds, Actions: f.Actions, ProjectIDs: f.Projects,
+		TaskIDs: f.Tasks, Sources: f.Sources, Vias: f.Vias, Tokens: f.Tokens,
+		Exclude: core.AuditExclusion{
+			ActorIDs: f.Exclude.Actors, SubjectTypes: f.Exclude.Kinds, Actions: f.Exclude.Actions,
+			ProjectIDs: f.Exclude.Projects, TaskIDs: f.Exclude.Tasks, Sources: f.Exclude.Sources,
+			Vias: f.Exclude.Vias, Tokens: f.Exclude.Tokens,
+		},
+	}
+	for _, w := range f.Text {
+		out.Words = append(out.Words, core.AuditWord{Text: w})
+	}
+	for _, w := range f.Exclude.Text {
+		out.Exclude.Words = append(out.Exclude.Words, core.AuditWord{Text: w})
+	}
+	for _, bound := range []struct {
+		value string
+		until bool
+		into  **time.Time
+	}{{f.Since, false, &out.Since}, {f.Until, true, &out.Until}} {
+		if bound.value == "" {
+			continue
+		}
+		t, err := ActivityTime(bound.value, now, bound.until)
+		if err != nil {
+			return core.AuditFilter{}, err
+		}
+		*bound.into = &t
+	}
+	return out, nil
 }

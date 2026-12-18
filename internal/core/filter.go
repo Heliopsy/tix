@@ -444,17 +444,45 @@ func containsString(haystack []string, needle string) bool {
 	return false
 }
 
-// AuditFilter selects audit entries.
+// AuditFilter selects audit entries. Values of one field are alternatives,
+// fields are conjunctions, and Exclude rejects what any of its fields names.
 type AuditFilter struct {
-	SubjectType string     `json:"subject_type,omitempty" yaml:"subject_type,omitempty"`
-	SubjectID   string     `json:"subject_id,omitempty" yaml:"subject_id,omitempty"`
-	ActorIDs    []string   `json:"actor_ids,omitempty" yaml:"actor_ids,omitempty"`
-	Actions     []string   `json:"actions,omitempty" yaml:"actions,omitempty"`
-	Sources     []Source   `json:"sources,omitempty" yaml:"sources,omitempty"`
-	Vias        []ViaKind  `json:"vias,omitempty" yaml:"vias,omitempty"`
-	Tokens      []string   `json:"tokens,omitempty" yaml:"tokens,omitempty"`
-	Since       *time.Time `json:"since,omitempty" yaml:"since,omitempty"`
-	Until       *time.Time `json:"until,omitempty" yaml:"until,omitempty"`
+	// SubjectType keeps entries about one kind of record. SubjectTypes is the
+	// same for several; the two combine.
+	SubjectType  string   `json:"subject_type,omitempty" yaml:"subject_type,omitempty"`
+	SubjectTypes []string `json:"subject_types,omitempty" yaml:"subject_types,omitempty"`
+	SubjectID    string   `json:"subject_id,omitempty" yaml:"subject_id,omitempty"`
+	ActorIDs     []string `json:"actor_ids,omitempty" yaml:"actor_ids,omitempty"`
+	// Actions keep entries of these actions; one ending in "*" selects every
+	// action starting with what precedes it, such as task.*.
+	Actions []string   `json:"actions,omitempty" yaml:"actions,omitempty"`
+	Sources []Source   `json:"sources,omitempty" yaml:"sources,omitempty"`
+	Vias    []ViaKind  `json:"vias,omitempty" yaml:"vias,omitempty"`
+	Tokens  []string   `json:"tokens,omitempty" yaml:"tokens,omitempty"`
+	Since   *time.Time `json:"since,omitempty" yaml:"since,omitempty"`
+	Until   *time.Time `json:"until,omitempty" yaml:"until,omitempty"`
+	// ProjectIDs keep entries about records in these projects. The service
+	// also accepts a project key here and resolves it.
+	ProjectIDs []string `json:"project_ids,omitempty" yaml:"project_ids,omitempty"`
+	// TaskIDs keep everything about these tasks: the task's own entries and
+	// those of its comments and artifacts. The service also accepts a task
+	// reference such as infra-5 here and resolves it.
+	TaskIDs []string `json:"task_ids,omitempty" yaml:"task_ids,omitempty"`
+	// Expr is an activity filter expression, the language of query.ParseActivity,
+	// which the service parses and folds into the fields above. Its terms and
+	// the fields both apply.
+	Expr string `json:"filter,omitempty" yaml:"filter,omitempty"`
+	// Exclude rejects the entries any of its fields selects.
+	Exclude AuditExclusion `json:"exclude,omitzero" yaml:"exclude,omitempty"`
+	// Display asks the service to fill in each entry's Display.
+	Display bool `json:"display,omitempty" yaml:"display,omitempty"`
+	// And is a further filter an entry must also match. The service parses
+	// Expr into it, so the expression's terms never widen the fields above.
+	And *AuditFilter `json:"-" yaml:"-"`
+	// Words are the free-text terms the service resolved, Text among them.
+	// The store answers these; it never sees a word the service has not
+	// looked at.
+	Words []AuditWord `json:"-" yaml:"-"`
 
 	// Text is a weak, case-insensitive substring match over what an entry
 	// records: its action, the kind of record it touched, the surface it

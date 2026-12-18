@@ -12,6 +12,7 @@ import (
 // registerHistoryRoutes binds the audit log, retention and pruning.
 func (rt *Router) registerHistoryRoutes() {
 	rt.mux.HandleFunc("GET "+wire.RouteAudit, rt.handleListAudit)
+	rt.mux.HandleFunc("GET "+wire.RouteAuditFacets, rt.handleAuditFacets)
 	rt.mux.HandleFunc("GET "+wire.RouteRetention, rt.handleGetRetention)
 	rt.mux.HandleFunc("PUT "+wire.RouteRetention, rt.handlePutRetention)
 	rt.mux.HandleFunc("POST "+wire.RoutePrune, rt.handlePrune)
@@ -28,12 +29,16 @@ func auditFilterFrom(r *http.Request) (core.AuditFilter, error) {
 	}
 	q := r.URL.Query()
 	f := core.AuditFilter{
-		SubjectType: q.Get("subject_type"),
-		SubjectID:   q.Get("subject_id"),
-		ActorIDs:    q["actor_id"],
-		Actions:     q["action"],
-		Text:        q.Get("text"),
-		Page:        page,
+		Expr:         q.Get("filter"),
+		SubjectTypes: q["subject_type"],
+		SubjectID:    q.Get("subject_id"),
+		ProjectIDs:   append(append([]string(nil), q["project"]...), q["project_id"]...),
+		TaskIDs:      q["task"],
+		ActorIDs:     q["actor_id"],
+		Actions:      q["action"],
+		Text:         q.Get("text"),
+		Display:      boolParam(r, "display"),
+		Page:         page,
 	}
 	for _, s := range q["source"] {
 		f.Sources = append(f.Sources, core.Source(s))
@@ -64,6 +69,16 @@ func (rt *Router) handleListAudit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeList(w, r, entries, next)
+}
+
+// handleAuditFacets returns what an audit filter can be built from.
+func (rt *Router) handleAuditFacets(w http.ResponseWriter, r *http.Request) {
+	facets, err := rt.cfg.Service.AuditFacets(r.Context())
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, facets)
 }
 
 // handleGetRetention returns the tenant's retention policy.

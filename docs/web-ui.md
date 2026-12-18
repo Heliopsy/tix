@@ -1702,8 +1702,8 @@ what the leaderboard does and does not measure.
 `/activity` is the tenant's audit log as a feed, newest first, grouped by record, and it updates as
 events arrive. It is the browser's `tix audit ls` and the terminal's history view. The filter bar is a
 plain `GET` form, so a narrowed feed is a link somebody can send: `q` searches the records (a task
-reference such as `infra-5` works), `kind` picks a kind of record (tasks, comments, artifacts,
-projects, workflows, users, memberships, sign-ins, API tokens, webhooks, the tenant), `via` the
+reference such as `infra-5` works, as does a person's name), `kind` picks a kind of record from the
+same list the API's `GET /api/v1/audit/facets` returns, `via` the
 channel a change came through (web, API token, CLI on the database, CLI through a server, SSH, MCP, sync,
 import, system, or unknown for entries older than the channel), `token` the API token by name, `action`
 the action an entry records, matched exactly (`task.create`, `task.update`; the box suggests the actions
@@ -1719,6 +1719,11 @@ address, the user agent, the SSH key fingerprint, the token's name and ID, the s
 for background work. The row's Raw view lists the same details, and the channel itself links to the feed
 narrowed to that channel and token. A task's History has the same channel in its Channel column, linked the same way.
 [audit-log.md](audit-log.md) says what each channel means and what is and is not stored.
+
+`filter` takes the whole activity expression, `-project:infra action:task.* since:7d` and the rest, and
+the server answers it together with the boxes, so a link built by another tool or copied from
+`tix audit ls --filter` opens the same rows here. The token box and the action box suggest the token
+names and actions the log holds, not only those on the page.
 
 Each active filter is a chip that removes itself, and the live refresh keeps the filter rather than
 widening back out. On the command line the same narrowing is `tix audit ls --filter "kind:task via:web"`;

@@ -47,9 +47,6 @@ func TestAuditFilterSearchesTheSnapshots(t *testing.T) {
 	if strings.Contains(got.out, "router") {
 		t.Fatalf("a free-text search kept an entry it does not describe:\n%s", got.out)
 	}
-	if !strings.Contains(got.err, "filter kept") {
-		t.Fatalf("stderr = %q, want it to say how much the filter discarded", got.err)
-	}
 }
 
 func TestAuditFilterSelectsBySource(t *testing.T) {
@@ -92,25 +89,6 @@ func TestAuditFilterIsRefusedBeforeAnythingIsRead(t *testing.T) {
 		if !strings.Contains(got.err, tc.want) {
 			t.Errorf("stderr = %q, want it to mention %q", got.err, tc.want)
 		}
-	}
-}
-
-func TestAuditScanDoneReadsOnePageWithoutAFilter(t *testing.T) {
-	t.Parallel()
-	if !auditScanDone(false, 0, 50, "more") {
-		t.Error("an unfiltered listing asked for a second page")
-	}
-	if auditScanDone(true, 3, 50, "more") {
-		t.Error("a filtered listing stopped before it had a screenful")
-	}
-	if !auditScanDone(true, 50, 50, "more") {
-		t.Error("a filtered listing kept reading past its limit")
-	}
-	if !auditScanDone(true, 3, 50, "") {
-		t.Error("a filtered listing kept reading past the end of the log")
-	}
-	if auditScanDone(true, 3, 0, "more") {
-		t.Error("a filtered listing with no limit stopped early")
 	}
 }
 

@@ -3,22 +3,21 @@
 package web
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/url"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/heliopsy/tix/internal/activity"
 	"github.com/heliopsy/tix/internal/core"
-	"github.com/heliopsy/tix/internal/output"
 )
 
 // activityRoutes are the tenant-wide activity feed and the fragment its live
 // update reloads.
 func (h *handler) activityRoutes() []route {
 	services := []string{
-		"ListAudit", "GetActor", "GetTask", "ListProjects", "ListWorkflows", "GetTenant", "ListUsers",
+		"ListAudit", "AuditFacets", "GetActor", "GetTask", "ListProjects", "ListWorkflows", "GetTenant", "ListUsers",
 	}
 	return []route{
 		get(RouteActivity, "activity.html", h.showActivity, services...),
@@ -54,6 +53,9 @@ type activityGroup struct {
 // address bar addresses the screen's state and a filtered feed can be
 // bookmarked, shared and reloaded.
 type activityQuery struct {
+	// Filter is an activity filter expression, the language `tix audit ls
+	// --filter` and the API's filter parameter take.
+	Filter string
 	Text   string
 	Actor  string
 	Kind   string
@@ -71,6 +73,7 @@ type activityQuery struct {
 func activityQueryFrom(r *http.Request) activityQuery {
 	q := r.URL.Query()
 	return activityQuery{
+		Filter: strings.TrimSpace(q.Get("filter")),
 		Text:   strings.TrimSpace(q.Get("q")),
 		Actor:  strings.TrimSpace(q.Get("actor")),
 		Kind:   strings.TrimSpace(q.Get("kind")),
@@ -85,7 +88,7 @@ func activityQueryFrom(r *http.Request) activityQuery {
 
 // Active reports whether anything is being filtered out.
 func (q activityQuery) Active() bool {
-	return q.Text != "" || q.Actor != "" || q.Kind != "" || q.Source != "" || q.Via != "" || q.Token != "" ||
+	return q.Filter != "" || q.Text != "" || q.Actor != "" || q.Kind != "" || q.Source != "" || q.Via != "" || q.Token != "" ||
 		q.Action != "" || q.From != "" || q.To != ""
 }
 
@@ -94,7 +97,7 @@ func (q activityQuery) Active() bool {
 func (q activityQuery) values() url.Values {
 	out := url.Values{}
 	for name, value := range map[string]string{
-		"q": q.Text, "actor": q.Actor, "kind": q.Kind, "source": q.Source,
+		"filter": q.Filter, "q": q.Text, "actor": q.Actor, "kind": q.Kind, "source": q.Source,
 		"via": q.Via, "token": q.Token, "action": q.Action, "from": q.From, "to": q.To,
 	} {
 		if value != "" {
@@ -219,6 +222,8 @@ func (q activityQuery) ViaLabel() string {
 // filter's own remove control links to.
 func (q activityQuery) Without(name string) string {
 	switch name {
+	case "filter":
+		q.Filter = ""
 	case "q":
 		q.Text = ""
 	case "actor":
@@ -290,27 +295,23 @@ type activityChoice struct {
 }
 
 // activityKinds are the subject kinds the filter offers, in the order they
-// read. Every one of them is a subject type the service actually records; the
+// read: every subject type the service records, from core's one list. The
 // list is fixed rather than derived from the page on screen, so the control
 // does not change shape as a reader pages through.
-var activityKinds = []activityChoice{
-	{"task", "Tasks"},
-	{"comment", "Comments"},
-	{"artifact", "Artifacts"},
-	{"project", "Projects"},
-	{"workflow", "Workflows"},
-	{"user", "Users"},
-	{"membership", "Memberships"},
-	{"session", "Sign-ins"},
-	{"api_token", "API tokens"}, // #nosec G101 -- a display label, not a credential
-	{"webhook", "Webhooks"},
-	{"tenant", "Tenant"},
+var activityKinds = kindChoices()
+
+// kindChoices turns core's subject kinds into the control's options.
+func kindChoices() []activityChoice {
+	kinds := core.AuditKinds()
+	out := make([]activityChoice, len(kinds))
+	for i, k := range kinds {
+		out[i] = activityChoice{Value: k.Type, Label: k.Label}
+	}
+	return out
 }
 
 // activitySources are the surfaces a change can arrive from.
-var activitySources = []core.Source{
-	core.SourceWeb, core.SourceCLI, core.SourceAPI, core.SourceTUI, core.SourceSystem,
-}
+var activitySources = core.AuditSources
 
 // showActivity renders recent tenant activity, newest first.
 func (h *handler) showActivity(w http.ResponseWriter, r *http.Request) error {
@@ -366,7 +367,13 @@ const activityPageSize = 50
 // rows naming a handful of lists, and this is the same map, built the same
 // way, that tasks.go hands the task list for its own accent stripes.
 func (h *handler) buildActivityView(r *http.Request, cursor string) (activityView, error) {
-	return h.buildActivityViewFor(r, activityQueryFrom(r), cursor, activityPageSize)
+	query := activityQueryFrom(r)
+	data, err := h.buildActivityViewFor(r, query, cursor, activityPageSize)
+	if err != nil {
+		return activityView{}, err
+	}
+	data.TokenNames, data.Actions = h.activitySuggestions(r, data.TokenNames, data.Actions, query)
+	return data, nil
 }
 
 // buildActivityViewFor is buildActivityView over a filter and a page size the
@@ -392,32 +399,12 @@ func (h *handler) buildActivityViewFor(r *http.Request, query activityQuery, cur
 	}
 	groups := groupHistory(rows)
 
-	// Actor names are resolved once, up front, because a "session" or
-	// "membership" entry's subject is itself an actor id (the person who
-	// signed in, or who was added to the tenant) -- exactly the id this
-	// same lookup already resolves for the row's own actor, so a second,
-	// differently-shaped cache would only duplicate it.
-	actors := make([]string, 0, len(rows)+len(groups)+1)
-	for _, row := range rows {
-		actors = append(actors, row.Entry.ActorID)
-		if row.Entry.SubjectType == "session" || row.Entry.SubjectType == "membership" {
-			actors = append(actors, row.Entry.SubjectID)
-		}
-	}
-	if query.Actor != "" {
-		actors = append(actors, query.Actor)
-	}
-	names := h.resolveActors(r, actors...)
-
-	workflows := h.workflowNames(r, groups)
-	tenant := h.tenantName(r, groups)
-	users := h.userNames(r, groups)
-	tasks := taskCache{}
-
+	page := activity.NewPage(r.Context(), h.svc, projects, entries, query.Actor)
+	names := actorNamesFrom(page, h.actorHandles(r))
 	data := activityView{
 		Groups: make([]activityGroup, len(groups)), Cursor: cursor,
 		Pager: newPager(r, RouteActivity, next, len(groups), "entries",
-			"q", "kind", "actor", "source", "via", "token", "action", "from", "to"),
+			"filter", "q", "kind", "actor", "source", "via", "token", "action", "from", "to"),
 		Names: names, Query: query, Kinds: activityKinds, Sources: activitySources,
 		Vias: viaChoices(), TokenNames: tokenNames(entries, query.Token),
 		Actions: actionNames(entries, query.Action),
@@ -427,11 +414,11 @@ func (h *handler) buildActivityViewFor(r *http.Request, query activityQuery, cur
 	}
 	for i, g := range groups {
 		entry := g.Latest().Entry
-		subject, href, projectID := h.subjectFor(r, entry, accents, workflows, tenant, users, names, tasks)
+		subject := page.Subject(entry)
 		data.Groups[len(groups)-1-i] = activityGroup{
-			Group: g, Subject: subject, SubjectHref: href,
+			Group: g, Subject: subject.Label, SubjectHref: subject.Link,
 			ActorHref: query.WithActor(entry.ActorID), ViaHref: query.WithVia(entry.Via),
-			Accent: accents[projectID],
+			Accent: accents[subject.ProjectID],
 		}
 	}
 	return data, nil
@@ -452,7 +439,7 @@ func (h *handler) scanAudit(r *http.Request, query activityQuery, cursor string,
 	if err != nil {
 		return nil, "", err
 	}
-	filter := core.AuditFilter{Text: query.Text, Since: since, Until: until, Page: core.Page{
+	filter := core.AuditFilter{Expr: query.Filter, Text: query.Text, Since: since, Until: until, Page: core.Page{
 		Cursor: cursor, Sort: "seq", Direction: core.Descending, Limit: limit,
 	}}
 	if query.Actor != "" {
@@ -480,138 +467,7 @@ func (h *handler) scanAudit(r *http.Request, query activityQuery, cursor string,
 	return entries, next, nil
 }
 
-// subjectKindNouns names the subject types the feed cannot look a specific
-// record up for as cheaply as a task, a project or a workflow: naming one of
-// these would take a query per row rather than one list call for the whole
-// page, or a listing only a tenant admin may call (see workflowNames and
-// tenantName for the two admin-gated lookups this screen does make, and why
-// a failure there falls back here too rather than breaking the page for a
-// viewer or member). Saying what kind of thing changed, without a name, is
-// still honest; showing the bare identifier, or inventing a name, is not.
-// #nosec G101 -- these are display nouns for audit subject kinds, not
-// credentials; the scanner matches on the word "token" in "an API token".
-var subjectKindNouns = map[string]string{
-	"comment":          "a comment",
-	"artifact":         "an artifact",
-	"api_token":        "an API token",
-	"field_def":        "a custom field",
-	"field":            "a custom field",
-	"domain":           "a domain",
-	"sync_source":      "a sync source",
-	"webhook":          "a webhook",
-	"webhook_delivery": "a webhook delivery",
-	"tag":              "a tag",
-	"session":          "a session",
-	"membership":       "a membership",
-}
-
-// taskCache holds the tasks one screen has already looked up. A feed page
-// routinely names the same task several times -- created, moved, commented on
-// -- and each of those rows used to cost its own GetTask.
-type taskCache map[string]*core.Task
-
-// subjectFor names what an entry happened to, where it links, if anywhere,
-// and the id of the project it belongs to, if any. A task is shown, and
-// linked, by the reference people quote to each other, and its project id
-// comes along for free since finding the task already required loading it.
-// A comment or an artifact is reached through the task it hangs off, with a
-// fragment that lands on the record itself, because "a comment" with nowhere
-// to go was the row readers complained about most. A project or workflow is
-// named the same way, from the page's own batched lookup, and links to its
-// own screen. A session or membership names the actor it belongs to, since
-// that is literally what its subject id is. Everything else names its kind
-// (subjectKindNouns) rather than an identifier nobody recognises or a name
-// nobody wrote down for it.
-func (h *handler) subjectFor(r *http.Request, entry core.AuditEntry, accents map[string]projectAccent, workflows map[string]core.Workflow, tenant string, users map[string]core.User, names actorNames, tasks taskCache) (label, href, projectID string) {
-	switch entry.SubjectType {
-	case "task":
-		if entry.SubjectID == "" {
-			break
-		}
-		if task := h.taskByID(r, tasks, entry.SubjectID); task != nil && task.Ref != "" {
-			return output.ShowRef(task.Ref), RouteTasks + "/" + task.Ref, task.ProjectID
-		}
-	case "comment", "artifact":
-		if task := h.taskOfAttachment(r, tasks, entry); task != nil && task.Ref != "" {
-			noun := subjectKindNouns[entry.SubjectType]
-			anchor := "#" + entry.SubjectType + "-" + entry.SubjectID
-			return noun + " on " + output.ShowRef(task.Ref), RouteTasks + "/" + task.Ref + anchor, task.ProjectID
-		}
-	case "project":
-		if a, ok := accents[entry.SubjectID]; ok && a.Name != "" {
-			return "the project " + a.Name, RouteProjects + "/" + a.Key, entry.SubjectID
-		}
-	case "workflow":
-		if wf, ok := workflows[entry.SubjectID]; ok && wf.Name != "" {
-			return "the workflow " + wf.Name, RouteWorkflows + "/" + wf.Key, ""
-		}
-	case "tenant":
-		if tenant != "" {
-			return "the tenant " + tenant, RouteTenant, ""
-		}
-	case "user":
-		if u, ok := users[entry.SubjectID]; ok {
-			if name := userLabel(u); name != "" {
-				return "the user " + name, RouteUsers + "#user-" + u.ID, ""
-			}
-		}
-	case "session", "membership":
-		if label := names.Label(entry.SubjectID); label != "" {
-			return label, RouteActivity + "?actor=" + url.QueryEscape(entry.SubjectID), ""
-		}
-	}
-	if noun, ok := subjectKindNouns[entry.SubjectType]; ok {
-		return noun, "", ""
-	}
-	return shortID(entry.SubjectID), "", ""
-}
-
-// taskByID loads one task, remembering it for the rest of the page. A task
-// the caller may not read is cached as absent, so a feed carrying twenty rows
-// about it does not retry the refusal twenty times.
-func (h *handler) taskByID(r *http.Request, tasks taskCache, id string) *core.Task {
-	if cached, seen := tasks[id]; seen {
-		return cached
-	}
-	tasks[id] = nil
-	task, err := h.svc.GetTask(r.Context(), core.TaskRef{ID: id})
-	if err == nil && task != nil {
-		tasks[id] = task
-	}
-	return tasks[id]
-}
-
-// taskOfAttachment finds the task a comment or artifact entry hangs off. The
-// audit entry's own snapshot carries the task identifier -- a comment row is
-// written with the whole comment as its after image, and a deleted one with
-// it as its before image -- so this needs no extra listing, only the lookup
-// the task rows of the same page already make.
-func (h *handler) taskOfAttachment(r *http.Request, tasks taskCache, entry core.AuditEntry) *core.Task {
-	id := taskIDOf(entry.After)
-	if id == "" {
-		id = taskIDOf(entry.Before)
-	}
-	if id == "" {
-		return nil
-	}
-	return h.taskByID(r, tasks, id)
-}
-
-// taskIDOf reads the task identifier out of an audit snapshot.
-func taskIDOf(raw []byte) string {
-	if len(raw) == 0 {
-		return ""
-	}
-	var snapshot struct {
-		TaskID string `json:"task_id"`
-	}
-	if err := json.Unmarshal(raw, &snapshot); err != nil {
-		return ""
-	}
-	return snapshot.TaskID
-}
-
-// userLabel is what a user record is called on the feed: the name they
+// userLabel is what a user record is called on a screen: the name they
 // gave, or their email when they gave none, never the account id.
 func userLabel(u core.User) string {
 	if u.DisplayName != "" {
@@ -620,71 +476,35 @@ func userLabel(u core.User) string {
 	return u.Email
 }
 
-// workflowNames resolves every workflow name the page's rows need in one
-// call, the same shape as accents resolves projects, but only when a row
-// actually names one: ListWorkflows needs no elevated scope, so this always
-// succeeds for anyone who could reach the feed at all, but there is no
-// reason to make the call on a page with no workflow rows on it.
-func (h *handler) workflowNames(r *http.Request, groups []historyGroup) map[string]core.Workflow {
-	if !anySubject(groups, "workflow") {
-		return nil
-	}
-	workflows, err := h.svc.ListWorkflows(r.Context())
-	if err != nil {
-		return nil
-	}
-	out := make(map[string]core.Workflow, len(workflows))
-	for _, wf := range workflows {
-		out[wf.ID] = wf
+// actorNamesFrom labels the actors a page of entries already looked up, so
+// the rows and their sentences need no lookup of their own.
+func actorNamesFrom(page *activity.Page, directory func() []string) actorNames {
+	actors := page.Actors()
+	out := actorNames{labels: make(map[string]string, len(actors)), pictures: make(map[string]string, len(actors)),
+		directory: directory}
+	for id, a := range actors {
+		out.labels[id] = a.Handle
+		out.pictures[id] = a.AvatarImage
 	}
 	return out
 }
 
-// tenantName resolves the tenant's own display name for a "tenant" subject
-// row, when the page has one. GetTenant requires the tenant-admin scope, so
-// a viewer or member calling it fails; that failure is not a bug here, it is
-// the same reason those roles get no "Tenant" link in the nav, so it is
-// swallowed rather than breaking the whole feed, and the row falls back to
-// subjectKindNouns instead.
-func (h *handler) tenantName(r *http.Request, groups []historyGroup) string {
-	if !anySubject(groups, "tenant") {
-		return ""
+// activitySuggestions are what the token and action boxes offer: the token
+// names the reader's whole visible log holds and every action recorded
+// against the chosen kind, or against any kind. When the facets cannot be
+// read the suggestions drawn from the page stand.
+func (h *handler) activitySuggestions(r *http.Request, tokens, actions []string, query activityQuery) ([]string, []string) {
+	facets, err := h.svc.AuditFacets(r.Context())
+	if err != nil || facets == nil {
+		return tokens, actions
 	}
-	tenant, err := h.svc.GetTenant(r.Context(), "")
-	if err != nil || tenant == nil {
-		return ""
-	}
-	return tenant.Name
-}
-
-// userNames resolves every user account a "user" subject row needs in one
-// call. ListUsers, like GetTenant, requires the tenant-admin scope: the same
-// reasoning in tenantName's comment applies here, and a lookup failure falls
-// back the same way.
-func (h *handler) userNames(r *http.Request, groups []historyGroup) map[string]core.User {
-	if !anySubject(groups, "user") {
-		return nil
-	}
-	users, _, err := h.svc.ListUsers(r.Context(), core.UserFilter{IncludeRemoved: true, Page: core.Page{Limit: core.MaxPageLimit}})
-	if err != nil {
-		return nil
-	}
-	out := make(map[string]core.User, len(users))
-	for _, u := range users {
-		out[u.ID] = u
-	}
-	return out
-}
-
-// anySubject reports whether any group's latest hop names a subject of the
-// given type.
-func anySubject(groups []historyGroup, subjectType string) bool {
-	for _, g := range groups {
-		if g.Latest().Entry.SubjectType == subjectType {
-			return true
+	var known []string
+	for _, k := range facets.Kinds {
+		if query.Kind == "" || query.Kind == k.Type {
+			known = append(known, k.Actions...)
 		}
 	}
-	return false
+	return suggestions(query.Token, facets.Tokens), suggestions(query.Action, known)
 }
 
 // tokenNames are the token names the token box suggests: the ones on this page
