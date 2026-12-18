@@ -10,6 +10,8 @@ func init() {
 		"(in force, choose to remove)": "(в сила, изберете, за да го махнете)",
 		"Add filter":                   "Добави филтър",
 		"Any time":                     "По всяко време",
+		"%d entries":                   "%d записа",
+		"%d entry":                     "%d запис",
 		"Custom range":                 "Избран период",
 		"Exclude":                      "Изключи",
 		"Exclude %s":                   "Изключи %s",

@@ -1731,7 +1731,17 @@ that matches nothing offers to drop its narrowest term.
 
 On every row the actor's picture and name, the project, the kind of record and the channel are links that
 add that term to the filter; Shift or Alt with the click excludes it instead. Each row ends with when it
-happened, relative, with the exact time on hover or focus.
+happened, relative, with the exact time on hover or focus, and a More actions button holding Raw and Copy
+JSON. The action is named as a badge only where the sentence cannot say it ("Sync run", "Webhook ping");
+"alice created INFRA-5" needs no create badge. A long name ends in an ellipsis, with the whole of it on
+hover.
+
+Back-to-back entries by one person fold into one row that counts them: entries about the same task,
+whatever was done to it ("nadia updated INFRA-5 6 times and commented 6 times"), or, with no task, the
+same action on the same kind of record ("nadia created 25 API tokens"). A run never crosses a day's
+heading. The count under the sentence opens the entries it stands for, each with its own time and menu,
+and works without JavaScript. The rule is in `internal/activity` (`Page.SameRun` and `Page.RunSentence`),
+so another surface can fold the same way.
 
 The task screen's History tab has **All activity**, leading to the feed narrowed to the task with its
 comments and artifacts (`task:REF`), a project's page has **Activity** (`project:KEY`), and an actor's
@@ -1750,7 +1760,7 @@ for background work. The row's Raw view lists the same details. A task's History
 its Channel column, linked the same way. [audit-log.md](audit-log.md) says what each channel means and
 what is and is not stored.
 
-Raw on a row, and on a row of a task's History, opens the entry as recorded in a dialog: who, what, the
+Raw on a row (in its More actions menu on Activity), and on a row of a task's History, opens the entry as recorded in a dialog: who, what, the
 full time, the source and the sequence number, the fields that changed side by side, and the before and
 after snapshots as indented JSON, each with a Copy button and a Copy all as JSON button for the whole
 entry. Without JavaScript Raw is a link to `?dialog=raw-SEQ`, which draws the same dialog in place.

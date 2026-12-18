@@ -10,6 +10,8 @@ func init() {
 		"(in force, choose to remove)": "(actif, choisir pour retirer)",
 		"Add filter":                   "Ajouter un filtre",
 		"Any time":                     "Toute période",
+		"%d entries":                   "%d entrées",
+		"%d entry":                     "%d entrée",
 		"Custom range":                 "Période choisie",
 		"Exclude":                      "Exclure",
 		"Exclude %s":                   "Exclure %s",

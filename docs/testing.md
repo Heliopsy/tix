@@ -320,7 +320,8 @@ and the credentials are never printed. Use an administrator, or the admin screen
 
 Which pages exist comes from `scripts/screenshots/routes.json`, which lists every GET route in
 `internal/web/routes.go`, with how to fill its parameters, extra states to capture (the board and lanes
-views, a selection, the task dialog) or why it is skipped (an htmx fragment, a file). A test in
+views, a selection, the task dialog; a state's `click` may list several selectors, clicked in turn, to
+reach an item inside a menu) or why it is skipped (an htmx fragment, a file). A test in
 `internal/web` fails when a route is missing from it or it names one that no longer exists, so a new
 screen is added there in the same change.
 

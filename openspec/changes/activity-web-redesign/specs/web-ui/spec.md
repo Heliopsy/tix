@@ -74,6 +74,16 @@ the reader arrived from.
 - **WHEN** the reader submits From and To in the time control
 - **THEN** the expression holds `since:` and `until:` instants in the reader's zone and the rest of the filter is kept
 
+### Requirement: An activity preset is on only for its exact term
+
+A preset SHALL show as on only when the expression holds its exact term, so the time presets are on one at
+a time, and choosing a time preset SHALL replace any other window.
+
+#### Scenario: Another window is not Today
+
+- **WHEN** the filter is `actor:me -kind:session since:30d`
+- **THEN** only Mine shows as on, and Today leads to the same filter with its own `since:` in place of `since:30d`
+
 ### Requirement: A refused activity filter keeps the screen and marks the term
 
 A filter the service refuses SHALL render the Activity screen with the refusal's status, the expression
@@ -94,3 +104,27 @@ screen's history, a project's page and an actor's screen SHALL link to the feed 
 
 - **WHEN** the reader follows the project on a row
 - **THEN** the feed is narrowed by `project:KEY` added to the filter in force
+
+### Requirement: Activity folds a run of one actor's entries into one counted row
+
+Back-to-back entries on one day by the same actor, about the same task or, with no task, the same action
+on the same kind of record, SHALL be drawn as one row whose sentence says what was done and how often
+("nadia created 25 API tokens", "nadia updated INFRA-5 6 times and commented 6 times"). The entries SHALL
+stay a toggle away without JavaScript, each with its own time and menu. The fold SHALL live in the shared
+activity package.
+
+#### Scenario: A task worked through
+
+- **WHEN** a reader created a task and then updated it three times, with nothing else between
+- **THEN** the feed shows one row reading "created REF and updated it 3 times" with a toggle for 4 entries
+
+### Requirement: Activity rows are compact and keep their tools in a menu
+
+A row SHALL name its action as a badge only when its sentence cannot say it in words. Raw and Copy JSON
+SHALL sit in a per-row overflow menu reachable by keyboard. A long actor or record name SHALL end in an
+ellipsis with the whole name in its title, and the exact time SHALL be in the relative time's title.
+
+#### Scenario: A created record
+
+- **WHEN** a row reads "alice created INFRA-5"
+- **THEN** it carries no create badge, and its More actions button opens Raw and Copy JSON

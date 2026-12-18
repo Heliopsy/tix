@@ -709,26 +709,25 @@
 {{range .Data.Groups}}
   {{/* A heading row opens each calendar day in the reader's zone. */}}
   {{if .NewDay}}<li class="actday" data-day="{{.Day}}"><h2 class="actday-head">{{if eq .DayKind "today"}}{{t "Today"}}{{else if eq .DayKind "yesterday"}}{{t "Yesterday"}}{{else}}{{day .Day}}{{end}}</h2></li>{{end}}
-  <li class="actrow{{with projClass .Accent.Color}} is-accented {{.}}{{end}}"{{with projStyle .Accent.Color}} style="{{.}}"{{end}}{{with .ActorTerm}} data-af-actor="{{.}}"{{end}}>
+  <li class="actrow{{if .Run}} is-run{{end}}{{with projClass .Accent.Color}} is-accented {{.}}{{end}}"{{with projStyle .Accent.Color}} style="{{.}}"{{end}}{{with .ActorTerm}} data-af-actor="{{.}}"{{end}}>
     {{/* The picture is a second way to the same narrowing as the actor's
          name in the sentence, so it is hidden from the keyboard and from
          screen readers, which already meet the name. */}}
     {{if .ActorHref}}<a class="actrow-av" href="{{.ActorHref}}" data-af-term="{{.ActorTerm}}" tabindex="-1" aria-hidden="true">{{template "avatar" .Avatar}}</a>{{else}}<span class="actrow-av is-system" aria-hidden="true">{{template "icon" "settings"}}</span>{{end}}
     <div class="actrow-main">
       {{/* Both the actor and the record it changed are links: the actor to
-           this same feed narrowed to them, the record to the thing itself. */}}
-      <span class="subject">{{sentenceSubject ($.Data.Names.Label .Group.Latest.Entry.ActorID) .ActorHref .Subject .SubjectHref .Group}}</span>
-      <span class="actrow-meta">
-        <span class="badge act-{{.Group.Verb}}">{{.Group.Verb}}</span>
-        {{if .ProjectHref}}<a class="actrow-proj" href="{{.ProjectHref}}" data-af-term="{{.ProjectTerm}}" title="{{t "Only %s" .Accent.Name}}">{{template "proj-icon" (projIcon .Accent true)}}<span class="afdot{{with projClass .Accent.Color}} {{.}}{{end}}"{{with projStyle .Accent.Color}} style="{{.}}"{{end}} aria-hidden="true"></span><span>{{.Accent.Name}}</span></a>{{end}}
-        {{if .KindHref}}<a class="actrow-kind" href="{{.KindHref}}" data-af-term="{{.KindTerm}}" title="{{t "Only %s" (t .KindLabel)}}">{{t .KindLabel}}</a>{{end}}
-        {{/* The channel links to the feed narrowed to it, and to the token
-             when the change was made with one. */}}
-        <a class="via-link" href="{{.ViaHref}}" data-af-term="{{.ViaTerm}}">{{template "via" .Group.Channel}}</a>
-        {{template "raw-open" ($.Data.RawOpener .)}}
-      </span>
+           this same feed narrowed to them, the record to the thing itself.
+           A folded run says what the rows it counts did, in one sentence. */}}
+      <span class="subject">{{if .Run}}{{.RunSentence}}{{else}}{{sentenceSubject ($.Data.Names.Label .Group.Latest.Entry.ActorID) .ActorHref .Subject .SubjectHref .Group}}{{end}}</span>
+      {{template "activity-meta" .}}
+      {{/* The rows a run counts, each with its own time and menu. */}}
+      {{if .Run}}<details class="actrun"><summary>{{tn "%d entry" "%d entries" (len .Run)}}</summary>
+      <ol class="plain actrun-list">{{range .Run}}
+        <li class="actrun-item"><span class="subject">{{sentenceSubject ($.Data.Names.Label .Group.Latest.Entry.ActorID) .ActorHref .Subject .SubjectHref .Group}}</span><span class="muted when">{{whenRel .Group.Latest.Entry.OccurredAt}}</span>{{template "activity-more" ($.Data.More .)}}</li>{{end}}
+      </ol></details>{{end}}
     </div>
     <span class="muted when">{{whenRel .Group.Latest.Entry.OccurredAt}}</span>
+    {{if not .Run}}{{template "activity-more" ($.Data.More .)}}{{end}}
   </li>
 {{else}}
   {{if .Data.Failed}}<li class="empty">{{t "Nothing is shown until the filter reads. Fix the marked term, or start again."}} <a href="/activity">{{t "Clear all"}}</a></li>
@@ -736,6 +735,21 @@
   {{else}}<li class="empty">{{t "No recorded activity."}}</li>{{end}}
 {{end}}
 {{end}}
+
+{{/* activity-meta is a feed row's facts: the action when the sentence
+     cannot say it, the project, the kind of record and the channel, each a
+     link narrowing the feed to it. Takes activityGroup. */}}
+{{define "activity-meta"}}<span class="actrow-meta">
+  {{with .Badge}}<span class="badge actrow-action">{{.}}</span>{{end}}
+  {{if .ProjectHref}}<a class="actrow-proj" href="{{.ProjectHref}}" data-af-term="{{.ProjectTerm}}" title="{{t "Only %s" .Accent.Name}}">{{template "proj-icon" (projIcon .Accent true)}}<span class="afdot{{with projClass .Accent.Color}} {{.}}{{end}}"{{with projStyle .Accent.Color}} style="{{.}}"{{end}} aria-hidden="true"></span><span>{{.Accent.Name}}</span></a>{{end}}
+  {{if .KindHref}}<a class="actrow-kind" href="{{.KindHref}}" data-af-term="{{.KindTerm}}" title="{{t "Only %s" (t .KindLabel)}}">{{t .KindLabel}}</a>{{end}}
+  <a class="via-link" href="{{.ViaHref}}" data-af-term="{{.ViaTerm}}">{{template "via" .Group.Channel}}</a>
+</span>{{end}}
+
+{{/* activity-more is a feed row's overflow menu, the raw entry and its
+     JSON, out of the way until asked for. Takes activityMore. */}}
+{{define "activity-more"}}<button type="button" class="actmore-btn" popovertarget="{{.ID}}" aria-label="{{t "More actions"}}" title="{{t "More actions"}}"><svg aria-hidden="true" width="16" height="16"><use href="/assets/icons.svg#more"/></svg></button>
+<div id="{{.ID}}" class="flowmenu actmore-menu" popover>{{template "raw-open" .Raw}}</div>{{end}}
 
 {{/* via is a recorded change's access channel: an icon and a few words,
      "via SSH" or "via token ci-agent", with every detail the entry recorded

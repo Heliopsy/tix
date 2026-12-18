@@ -1069,8 +1069,10 @@ async function openPopup(page, c) {
 }
 
 async function applyState(page, state) {
-  if (state.click) {
-    const loc = page.locator(state.click);
+  // click is a selector, or a list of them clicked in turn: a menu's
+  // button, then an item in the menu it opened.
+  for (const sel of [].concat(state.click || [])) {
+    const loc = page.locator(sel);
     const n = await loc.count();
     let clicked = false;
     for (let i = 0; i < n && !clicked; i++) {

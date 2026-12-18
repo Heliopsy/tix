@@ -145,7 +145,7 @@ func sentenceForSubject(actorLabel, actorHref, subjectText, subjectHref string, 
 	esc := template.HTMLEscapeString
 	subject := esc(subjectText)
 	if subjectHref != "" {
-		subject = `<a href="` + esc(subjectHref) + `">` + subject + `</a>`
+		subject = `<a href="` + esc(subjectHref) + `" title="` + subject + `">` + subject + `</a>`
 	}
 	if actorLabel == "" {
 		actorLabel = "The system"
@@ -153,7 +153,7 @@ func sentenceForSubject(actorLabel, actorHref, subjectText, subjectHref string, 
 	}
 	actor := esc(actorLabel)
 	if actorHref != "" {
-		actor = `<a class="who-link" href="` + esc(actorHref) + `">` + actor + `</a>`
+		actor = `<a class="who-link" href="` + esc(actorHref) + `" title="` + actor + `">` + actor + `</a>`
 	}
 	hops := make([]core.AuditEntry, len(g.Hops))
 	for i, h := range g.Hops {

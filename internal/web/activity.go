@@ -3,6 +3,7 @@
 package web
 
 import (
+	"html/template"
 	"net/http"
 	"net/url"
 	"strings"
@@ -66,6 +67,18 @@ type activityGroup struct {
 	Day     string
 	DayKind string
 	NewDay  bool
+	// Badge names the action when the sentence cannot say it in words.
+	Badge string
+	// Run holds the rows a folded run counts, newest first, and RunSentence
+	// words them as one; both are empty on a row that stands alone.
+	Run         []activityGroup
+	RunSentence template.HTML
+}
+
+// activityMore is a row's overflow menu: the raw entry and its JSON.
+type activityMore struct {
+	ID  string
+	Raw rawOpener
 }
 
 // activityView is what the activity screen, and its live-update fragment,
@@ -93,6 +106,12 @@ func (v activityView) RawOpener(g activityGroup) rawOpener {
 	return newRawOpener(v.Query.Href(v.Cursor), "", g.Group, false)
 }
 
+// More is the overflow menu of one row.
+func (v activityView) More(g activityGroup) activityMore {
+	raw := v.RawOpener(g)
+	return activityMore{ID: "more-" + raw.ID, Raw: raw}
+}
+
 // NarrowestTerm is the term the no-match state offers to drop.
 func (v activityView) NarrowestTerm() string {
 	raw, _ := activityNarrowest(v.Query)
@@ -112,10 +131,12 @@ func (v *activityView) attachRaw(open string) {
 	if !ok {
 		return
 	}
-	for _, g := range v.Groups {
-		if g.Group.Latest().Entry.Seq == seq {
-			v.Raw = newRawEntry(open, v.Query.Href(v.Cursor), g.Group, v.Names, g.Subject, g.SubjectHref)
-			return
+	for _, row := range v.Groups {
+		for _, g := range append([]activityGroup{row}, row.Run...) {
+			if g.Group.Latest().Entry.Seq == seq {
+				v.Raw = newRawEntry(open, v.Query.Href(v.Cursor), g.Group, v.Names, g.Subject, g.SubjectHref)
+				return
+			}
 		}
 	}
 }
@@ -349,6 +370,7 @@ func (h *handler) buildActivityViewFor(r *http.Request, query activityQuery, cur
 		data.Groups[len(groups)-1-i] = h.activityRow(query, page, accents, g)
 	}
 	markDays(data.Groups, time.Now(), h.readerZone(r))
+	data.Groups = foldRuns(page, names, data.Groups)
 	return data, nil
 }
 
@@ -381,6 +403,9 @@ func (h *handler) activityRow(query activityQuery, page *activity.Page, accents 
 		row.KindTerm = "kind:" + k.Type
 		row.KindHref = query.with(row.KindTerm).Href("")
 	}
+	if !activity.Worded(entry.Action) {
+		row.Badge = core.AuditActionLabel(entry.Action)
+	}
 	vias := viaTerms(entry.Via)
 	row.ViaTerm = vias[len(vias)-1]
 	row.ViaHref = query.WithVia(entry.Via)
@@ -409,6 +434,72 @@ func markDays(groups []activityGroup, now time.Time, loc *time.Location) {
 			groups[i].DayKind = "date"
 		}
 		prev = day
+	}
+}
+
+// foldRuns folds back-to-back rows one actor made into one row that counts
+// them (activity.Page.SameRun), within a day, so a burst of work reads as one
+// line with its entries a toggle away. rows are newest first.
+func foldRuns(page *activity.Page, names actorNames, rows []activityGroup) []activityGroup {
+	var out []activityGroup
+	for _, row := range rows {
+		if n := len(out); n > 0 && !row.NewDay {
+			head := &out[n-1]
+			last := head.Group.Latest().Entry
+			if len(head.Run) > 0 {
+				last = head.Run[len(head.Run)-1].Group.Latest().Entry
+			}
+			if page.SameRun(last, row.Group.Latest().Entry) {
+				if len(head.Run) == 0 {
+					head.Run = []activityGroup{*head}
+				}
+				head.Run = append(head.Run, row)
+				continue
+			}
+		}
+		out = append(out, row)
+	}
+	for i := range out {
+		if len(out[i].Run) > 0 {
+			summarizeRun(page, names, &out[i])
+		}
+	}
+	return out
+}
+
+// summarizeRun words a folded row and keeps only the facts every row it
+// counts shares.
+func summarizeRun(page *activity.Page, names actorNames, head *activityGroup) {
+	esc := template.HTMLEscapeString
+	entries := make([]core.AuditEntry, len(head.Run))
+	for i, g := range head.Run {
+		entries[len(head.Run)-1-i] = g.Group.Latest().Entry
+	}
+	first := entries[0]
+	actor := "The system"
+	if first.ActorID != "" {
+		actor = esc(names.Label(first.ActorID))
+		if head.ActorHref != "" {
+			actor = `<a class="who-link" href="` + esc(head.ActorHref) + `" title="` + actor + `">` + actor + `</a>`
+		}
+	}
+	subject := func(s activity.Subject) string {
+		if s.Link == "" {
+			return esc(s.Label)
+		}
+		return `<a href="` + esc(s.Link) + `" title="` + esc(s.Label) + `">` + esc(s.Label) + `</a>`
+	}
+	head.RunSentence = template.HTML(page.RunSentence(actor, subject, entries, esc)) // #nosec G203 -- every dynamic piece is escaped above or by RunSentence
+	for _, g := range head.Run[1:] {
+		if g.Group.Latest().Entry.Action != first.Action {
+			head.Badge = ""
+		}
+		if g.KindTerm != head.KindTerm {
+			head.KindLabel, head.KindHref, head.KindTerm = "", "", ""
+		}
+		if g.ProjectTerm != head.ProjectTerm {
+			head.Accent, head.ProjectHref, head.ProjectTerm = projectAccent{}, "", ""
+		}
 	}
 }
 

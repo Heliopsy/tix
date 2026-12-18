@@ -29,6 +29,23 @@ A filter the service refuses as invalid or not found renders the screen with tha
 fault is found by parsing each term alone, then, only on this path, by asking the service about each term
 alone with a page of one.
 
+## Folded runs
+
+A busy minute (25 tokens made in a row, a task's fields and comments worked through) used to fill the
+page. The web groups a page into rows first (multi-hop moves, as before), then folds back-to-back rows
+into runs: same actor, same day, and either the same task or the same action on the same kind of record.
+The rule and the counted sentence live in `internal/activity` (`Page.SameRun`, `Page.RunSentence`) so the
+API's display block and the TUI can fold the same way; this change wires the web only. A run is folded
+within one page of the feed, so it may continue on the next page. The entries are a `<details>` under the
+sentence, which needs no script; the expander guard allows it as a detail of its row.
+
+## Row tools
+
+Raw and Copy JSON moved into a per-row popover menu, the button hidden until hover or focus on a fine
+pointer and always shown on touch. The action badge is drawn only when `activity.Worded` says the sentence
+cannot say the action ("Sync run"), labelled by `core.AuditActionLabel` instead of the old verb class, so
+sync rows no longer read "other".
+
 ## Deferred
 
 Action labels come from `core.AuditActionLabel` and are not translated; the menu shows the action code

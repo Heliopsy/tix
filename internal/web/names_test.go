@@ -93,7 +93,7 @@ func TestActivityFeedNamesItsActorsAndSubjects(t *testing.T) {
 
 	page := b.page("/activity")
 	for _, want := range []string{`class="lede"`, `class="card"`, `class="plain feed rows actfeed"`,
-		`id="live-feed"`, `data-events=`, `class="badge act-create"`, `class="who-link"`} {
+		`id="live-feed"`, `data-events=`, `class="actrow-meta"`, `class="who-link"`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the activity feed is missing %q:\n%s", want, page)
 		}

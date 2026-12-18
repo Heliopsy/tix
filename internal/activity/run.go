@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package activity
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/heliopsy/tix/internal/core"
+	"github.com/heliopsy/tix/internal/output"
+)
+
+// A run is entries one actor made back to back that a reader takes in as one
+// stretch of work: twenty-five API tokens made in a row, or a task's fields
+// and comments worked through together. A feed folds a run into one row that
+// counts it, with the entries behind it a toggle away, so one busy minute
+// does not push everything else off the page.
+
+// SameRun reports whether b continues the run a is in. Both must be by the
+// same actor, and either about the same task, whatever was done to it, or
+// about no task and the same action on the same kind of record. Where a run
+// may break further, at a day's heading for one, is the caller's to say.
+func (p *Page) SameRun(a, b core.AuditEntry) bool {
+	if a.ActorID != b.ActorID {
+		return false
+	}
+	ta, tb := p.entryTask(a), p.entryTask(b)
+	if ta != nil || tb != nil {
+		return ta != nil && tb != nil && ta.ID == tb.ID
+	}
+	return a.Action == b.Action && a.SubjectType == b.SubjectType
+}
+
+// runPhrase is how a run's sentence words one action: with the record named,
+// for the first thing it says, and without, for each after.
+type runPhrase struct{ lead, bare string }
+
+// taskPhrases word what may happen to a task and what hangs off it. An
+// action missing here is worded from its Verb.
+var taskPhrases = map[string]runPhrase{
+	"task.create":       {"created %s", "created it"},
+	"task.update":       {"updated %s", "updated it"},
+	"task.transition":   {"moved %s", "moved it"},
+	"task.delete":       {"deleted %s", "deleted it"},
+	"task.restore":      {"restored %s", "restored it"},
+	"task.claim":        {"claimed %s", "claimed it"},
+	"task.release":      {"released the claim on %s", "released the claim"},
+	"task.lease_renew":  {"renewed the claim on %s", "renewed the claim"},
+	"task.reclaim":      {"reclaimed the lease on %s", "reclaimed the lease"},
+	"task.lease_expire": {"let the claim on %s expire", "let the claim expire"},
+}
+
+// phraseOf words one entry for a run's sentence.
+func phraseOf(e core.AuditEntry) runPhrase {
+	if ph, ok := taskPhrases[e.Action]; ok {
+		return ph
+	}
+	switch e.SubjectType {
+	case "comment":
+		switch Verb(e.Action) {
+		case "create":
+			return runPhrase{"commented on %s", "commented"}
+		case "delete":
+			return runPhrase{"deleted a comment on %s", "deleted a comment"}
+		default:
+			return runPhrase{"edited a comment on %s", "edited a comment"}
+		}
+	case "artifact":
+		if Verb(e.Action) == "delete" {
+			return runPhrase{"removed an artifact from %s", "removed an artifact"}
+		}
+		return runPhrase{"added an artifact to %s", "added an artifact"}
+	}
+	past := pastTense(e.Action)
+	return runPhrase{past + " %s", past + " it"}
+}
+
+// pastTense is the plain verb a sentence uses for an action it has no words
+// of its own for.
+func pastTense(action string) string {
+	switch Verb(action) {
+	case "create":
+		return "created"
+	case "delete":
+		return "deleted"
+	case "update":
+		return "updated"
+	default:
+		return "changed"
+	}
+}
+
+// Times says how often: once, twice, 3 times.
+func Times(n int) string {
+	switch n {
+	case 1:
+		return "once"
+	case 2:
+		return "twice"
+	}
+	return strconv.Itoa(n) + " times"
+}
+
+// RunSentence words a run, oldest entry first, as one sentence: "nadia
+// updated INFRA-5 6 times and commented 6 times", "nadia created 25 API
+// tokens". actor is already rendered; subject renders a record the way the
+// caller links one; esc renders every other dynamic piece.
+func (p *Page) RunSentence(actor string, subject func(Subject) string, run []core.AuditEntry, esc func(string) string) string {
+	first := run[0]
+	if task := p.entryTask(first); task != nil && task.Ref != "" {
+		ref := output.ShowRef(task.Ref)
+		named := subject(Subject{Label: ref, Ref: ref, Link: RouteTasks + "/" + task.Ref, ProjectID: task.ProjectID})
+		return actor + " " + countedPhrases(run, named)
+	}
+	switch first.Action {
+	case "user.login":
+		return actor + " signed in " + Times(len(run))
+	case "user.logout":
+		return actor + " signed out " + Times(len(run))
+	}
+	same := true
+	for _, e := range run[1:] {
+		same = same && e.SubjectID == first.SubjectID
+	}
+	if same {
+		return actor + " " + pastTense(first.Action) + " " + subject(p.Subject(first)) + " " + Times(len(run))
+	}
+	return actor + " " + pastTense(first.Action) + " " + strconv.Itoa(len(run)) + " " + esc(plural(first.SubjectType))
+}
+
+// countedPhrases words each kind of thing a run did to one task with how
+// often, in the order it was first done, the task named in the first. A
+// thing done once goes uncounted: "created INFRA-5 and updated it twice".
+func countedPhrases(run []core.AuditEntry, named string) string {
+	var order []runPhrase
+	counts := map[runPhrase]int{}
+	for _, e := range run {
+		ph := phraseOf(e)
+		if counts[ph] == 0 {
+			order = append(order, ph)
+		}
+		counts[ph]++
+	}
+	parts := make([]string, len(order))
+	for i, ph := range order {
+		parts[i] = ph.bare
+		if i == 0 {
+			parts[i] = strings.Replace(ph.lead, "%s", named, 1)
+		}
+		if counts[ph] > 1 {
+			parts[i] += " " + Times(counts[ph])
+		}
+	}
+	if len(parts) == 1 {
+		return parts[0]
+	}
+	return strings.Join(parts[:len(parts)-1], ", ") + " and " + parts[len(parts)-1]
+}
+
+// plural names records of a kind in the middle of a sentence: "API tokens",
+// "sync sources". A label opening on an acronym keeps its capitals.
+func plural(subjectType string) string {
+	kind, ok := core.AuditKindOf(subjectType)
+	if !ok {
+		return "records"
+	}
+	label := kind.Label
+	if len(label) > 1 && label[1] >= 'a' && label[1] <= 'z' {
+		label = strings.ToLower(label[:1]) + label[1:]
+	}
+	return label
+}
+
+// Worded reports whether a sentence (Sentence) already says what an action
+// did in its own words, so a row need not also name the action. An action
+// the sentence can only call a change is not.
+func Worded(action string) bool {
+	switch action {
+	case "task.transition", "task.create", "task.delete", "task.restore", "task.claim", "task.release",
+		"task.lease_renew", "task.reclaim", "task.lease_expire", "task.update",
+		"user.login", "user.logout", "member.add", "member.remove":
+		return true
+	}
+	switch Verb(action) {
+	case "create", "delete", "update":
+		return true
+	}
+	return false
+}
