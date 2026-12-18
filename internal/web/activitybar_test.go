@@ -5,6 +5,7 @@ package web_test
 import (
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -78,6 +79,16 @@ func TestTheActivityPresetsSwitchTheirTerms(t *testing.T) {
 	on := between(t, b.page("/activity?filter="+url.QueryEscape("kind:task actor:me")), `<ul class="afpresets"`, "</ul>")
 	if !strings.Contains(on, `href="`+feedHref("kind:task")+`" role="switch" aria-checked="true"`) {
 		t.Errorf("Mine in force is not shown on, or does not turn off:\n%s", on)
+	}
+
+	// Another window in force is not Today or This week, and choosing one of
+	// them replaces it rather than standing beside it.
+	other := between(t, b.page("/activity?filter="+url.QueryEscape("actor:me -kind:session since:30d")), `<ul class="afpresets"`, "</ul>")
+	if strings.Count(other, `aria-checked="true"`) != 1 {
+		t.Errorf("since:30d turns on more than Mine:\n%s", other)
+	}
+	if strings.Count(other, "since%3A30d") != 2 || !strings.Contains(other, `session&#43;since%3A2`) {
+		t.Errorf("Today or This week does not replace since:30d:\n%s", other)
 	}
 
 	page := b.pageFrom("/projects/infra", "/activity")
@@ -208,6 +219,45 @@ func TestAnActivityRowNarrowsByEachOfItsFacts(t *testing.T) {
 		if !strings.Contains(rows, want) {
 			t.Errorf("the rows lack %s:\n%s", want, rows)
 		}
+	}
+}
+
+// Back-to-back work by one actor on one task folds into one row that says
+// what it did and counts it, the entries a toggle away, each with its own
+// overflow menu; a row whose sentence says the verb carries no badge.
+func TestARunOfActivityFoldsIntoOneCountedRow(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	b := f.as("alice")
+	ref := b.createTask("infra", "worked through")
+	for v := 1; v <= 3; v++ {
+		resp := b.post("/tasks/"+ref, url.Values{"title": {"worked through " + strconv.Itoa(v)}, "version": {strconv.Itoa(v)}})
+		_ = resp.Body.Close()
+		wantStatus(t, resp, http.StatusSeeOther)
+	}
+	b.createTask("infra", "on its own")
+
+	rows := activityRows(t, b.page("/activity"))
+	if n := strings.Count(rows, `class="actrow is-run`); n != 1 {
+		t.Fatalf("%d folded rows, want 1:\n%s", n, rows)
+	}
+	run := between(t, rows, `class="actrow is-run`, "</details>")
+	for _, want := range []string{
+		`>` + strings.ToUpper(ref) + `</a> and updated it 3 times</span>`,
+		`<details class="actrun"><summary>4 entries</summary>`,
+	} {
+		if !strings.Contains(run, want) {
+			t.Errorf("the folded row lacks %s:\n%s", want, run)
+		}
+	}
+	if n := strings.Count(run, `class="actmore-btn" popovertarget="more-raw-`); n != 4 {
+		t.Errorf("the folded row's entries carry %d menus, want 4:\n%s", n, run)
+	}
+	if n := strings.Count(rows, `class="actmore-btn"`); n != 5 {
+		t.Errorf("the feed carries %d menus, want one per entry, 5", n)
+	}
+	if strings.Contains(rows, `class="badge`) {
+		t.Errorf("a row whose sentence says its verb still carries a badge:\n%s", rows)
 	}
 }
 

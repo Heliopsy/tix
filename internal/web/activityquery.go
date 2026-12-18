@@ -196,9 +196,17 @@ func (q activityQuery) has(raw string) bool {
 	if len(want) == 0 {
 		return false
 	}
-	return slices.ContainsFunc(q.terms(), func(t query.Term) bool {
-		return t.Negated == want[0].Negated && sameTerm(t, want[0])
-	})
+	return slices.ContainsFunc(q.terms(), func(t query.Term) bool { return exactTerm(t, want[0]) })
+}
+
+// exactTerm reports whether a is b, negated or not as b is. Unlike
+// sameTerm, two bounds of one side are only the same when they name the
+// same moment, so since:30d is not the Today preset's since.
+func exactTerm(a, b query.Term) bool {
+	if a.Negated != b.Negated || !sameTerm(a, b) {
+		return false
+	}
+	return (a.Key != "since" && a.Key != "until") || a.Value == b.Value
 }
 
 // toggled is the filter with raw taken out when it is in force, and put in
@@ -206,7 +214,7 @@ func (q activityQuery) has(raw string) bool {
 func (q activityQuery) toggled(raw string) activityQuery {
 	if q.has(raw) {
 		want := activityTerms(raw)[0]
-		return q.without(func(t query.Term) bool { return t.Negated == want.Negated && sameTerm(t, want) })
+		return q.without(func(t query.Term) bool { return exactTerm(t, want) })
 	}
 	return q.with(raw)
 }
