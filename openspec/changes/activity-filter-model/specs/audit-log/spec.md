@@ -77,8 +77,8 @@ reads as a task reference SHALL match that task's entries.
 ### Requirement: Entries can carry their readable form
 
 When asked, the listing SHALL return with each entry a display object holding the sentence the activity
-screen shows, the verb, the kind's label, the subject's label, reference and screen link, the project and
-the actor, built by the same code the web uses.
+screen shows, the verb, the kind's label, the subject's label, reference and screen link, the task with its
+title, the project and the actor with handle and name, built by the same code the web uses.
 
 #### Scenario: A task update reads as a sentence
 
@@ -88,13 +88,23 @@ the actor, built by the same code the web uses.
 ### Requirement: Facets list what a filter can name
 
 The service SHALL list the values worth offering when filtering the log: every kind with its label and
-actions, the channels and surfaces with labels, and the token names and actors appearing in entries the
-caller can see, each list capped.
+actions, every action once with a label and its kinds, the channels and surfaces with labels, and the token
+names and actors appearing in entries the caller can see, each list capped.
 
 #### Scenario: Facets for a member
 
 - **WHEN** a member asks for the facets
 - **THEN** actors who only appear in hidden projects are not listed
+
+### Requirement: Readable rows need only the audit scope
+
+The readable form of an entry SHALL name its task, project and actor for a caller holding the audit read
+scope without task, project or people read, within the projects that caller can see.
+
+#### Scenario: An audit-only token
+
+- **WHEN** a token holding only `audit:read` lists entries with display
+- **THEN** each task entry names the task's title and project, and its actor's handle
 
 ## MODIFIED Requirements
 

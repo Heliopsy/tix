@@ -15954,6 +15954,22 @@ components:
           format: int64
           type: integer
       type: object
+    AuditAction:
+      description: AuditAction is one action the service records, the words a picker
+        shows for it, and the kinds it is recorded against; bundle.import, for one,
+        is recorded against everything an import writes.
+      properties:
+        kinds:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        label:
+          type: string
+        value:
+          type: string
+      type: object
     AuditActor:
       description: AuditActor is an actor as an audit row or picker shows them.
       properties:
@@ -16015,6 +16031,10 @@ components:
         summary:
           description: Summary is one sentence saying who did what to what.
           type: string
+        task:
+          $ref: '#/components/schemas/AuditTask'
+          description: Task is the task the record is or hangs off, when the reader
+            can see it.
         verb:
           description: Verb is create, update, delete, expire or other.
           type: string
@@ -16074,6 +16094,14 @@ components:
         the service records and, for the parts that depend on use, what the reader''s
         visible log actually holds.'
       properties:
+        actions:
+          description: Actions are every action the service records, with labels,
+            in kind order.
+          items:
+            $ref: '#/components/schemas/AuditAction'
+          type:
+            - array
+            - "null"
         actors:
           description: Actors are the actors who made entries the reader can see,
             by name.
@@ -16150,6 +16178,17 @@ components:
         key:
           type: string
         name:
+          type: string
+      type: object
+    AuditTask:
+      description: AuditTask is the task an audit row is about, or that its comment
+        or artifact hangs off, as a row shows it.
+      properties:
+        id:
+          type: string
+        ref:
+          type: string
+        title:
           type: string
       type: object
     AvatarFile:

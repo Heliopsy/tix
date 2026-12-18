@@ -155,6 +155,9 @@ func TestDisplayReadsAsTheScreenDoes(t *testing.T) {
 	if got.Project == nil || *got.Project != (core.AuditProject{ID: "p1", Key: "infra", Name: "Infrastructure", Color: "blue"}) {
 		t.Errorf("project = %+v", got.Project)
 	}
+	if got.Task == nil || *got.Task != (core.AuditTask{ID: "t1", Ref: "INFRA-5"}) {
+		t.Errorf("task = %+v", got.Task)
+	}
 	want := core.AuditActor{ID: "a1", Name: "raj", Handle: "raj", Kind: core.ActorUser, AvatarURL: "/api/v1/actors/a1/avatar?v=d1"}
 	if got.Actor == nil || *got.Actor != want {
 		t.Errorf("actor = %+v, want %+v", got.Actor, want)

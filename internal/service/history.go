@@ -58,7 +58,7 @@ func (l *Local) ListAudit(ctx context.Context, f core.AuditFilter) ([]core.Audit
 		return nil, "", err
 	}
 	if f.Display {
-		if err := l.displayAudit(ctx, entries); err != nil {
+		if err := l.displayAudit(ctx, actor, entries); err != nil {
 			return nil, "", err
 		}
 	}
@@ -68,14 +68,17 @@ func (l *Local) ListAudit(ctx context.Context, f core.AuditFilter) ([]core.Audit
 	return entries, auditCursor(entries[len(entries)-1], page), nil
 }
 
-// displayAudit fills in how each entry reads, with the same lookups the web
-// Activity screen makes, each through the service's own permission checks.
-func (l *Local) displayAudit(ctx context.Context, entries []core.AuditEntry) error {
-	projects, err := l.visibleProjects(ctx)
+// displayAudit fills in how each entry reads, with the lookups the web
+// Activity screen makes. Tasks and projects are read under the audit scope the
+// listing was authorized by, within the projects the caller can see: the
+// entries' snapshots already hold what a row names, so a token that may read
+// the log but not the task list still gets readable rows.
+func (l *Local) displayAudit(ctx context.Context, actor *core.Actor, entries []core.AuditEntry) error {
+	projects, err := l.auditProjects(ctx, actor)
 	if err != nil {
 		return err
 	}
-	page := activity.NewPage(ctx, l, projects, entries)
+	page := activity.NewPage(ctx, auditReader{l, actor}, projects, entries)
 	for i := range entries {
 		d := page.Display(entries[i])
 		entries[i].Display = &d
@@ -83,21 +86,52 @@ func (l *Local) displayAudit(ctx context.Context, entries []core.AuditEntry) err
 	return nil
 }
 
-// visibleProjects lists every project the caller can see, archived ones too.
-func (l *Local) visibleProjects(ctx context.Context) ([]core.Project, error) {
+// auditProjects lists every project the caller can see, archived ones too.
+func (l *Local) auditProjects(ctx context.Context, actor *core.Actor) ([]core.Project, error) {
 	var out []core.Project
-	f := core.ProjectFilter{IncludeArchived: true, Page: core.Page{Limit: core.MaxPageLimit}}
-	for {
-		batch, next, err := l.ListProjects(ctx, f)
-		if err != nil {
-			return nil, err
+	f := core.ProjectFilter{IncludeArchived: true, HiddenIDs: actor.Projects.Hidden(),
+		Page: core.Page{Limit: core.MaxPageLimit}}
+	err := l.read(ctx, actor, func(tx store.Tx) error {
+		for {
+			normalized, err := projectPage(f)
+			if err != nil {
+				return err
+			}
+			batch, err := tx.ListProjects(ctx, normalized)
+			if err != nil {
+				return err
+			}
+			for _, p := range batch {
+				if !actor.ScopedToProject() || p.ID == actor.ProjectID {
+					out = append(out, p)
+				}
+			}
+			next := nextProjectCursor(normalized.Page, batch)
+			if next == "" {
+				return nil
+			}
+			f.Page.Cursor = next
 		}
-		out = append(out, batch...)
-		if next == "" {
-			return out, nil
-		}
-		f.Page.Cursor = next
-	}
+	})
+	return out, err
+}
+
+// auditReader is what a display reads through: the service itself, except
+// that a task is read under the audit scope, hidden when its project is.
+type auditReader struct {
+	*Local
+	actor *core.Actor
+}
+
+// GetTask reads a task the caller's audit log may name.
+func (r auditReader) GetTask(ctx context.Context, ref core.TaskRef) (*core.Task, error) {
+	var out *core.Task
+	err := r.read(ctx, r.actor, func(tx store.Tx) error {
+		task, err := visibleTask(ctx, tx, ref)
+		out = task
+		return err
+	})
+	return out, err
 }
 
 // auditActors names the actors ids identify from one directory listing, as
@@ -135,7 +169,7 @@ func (l *Local) AuditFacets(ctx context.Context) (*core.AuditFacets, error) {
 		return nil, err
 	}
 	hidden := hiddenAuditProjects(actor)
-	out := &core.AuditFacets{Kinds: core.AuditKinds()}
+	out := &core.AuditFacets{Kinds: core.AuditKinds(), Actions: core.AuditActions()}
 	for _, k := range core.ViaKinds {
 		out.Vias = append(out.Vias, core.AuditChoice{Value: string(k), Label: k.Label()})
 	}

@@ -257,6 +257,23 @@ func (p *Page) attachmentTask(e core.AuditEntry) *core.Task {
 	return p.task(id)
 }
 
+// entryTask is the task an entry is about or hangs off, if the reader can
+// see it.
+func (p *Page) entryTask(e core.AuditEntry) *core.Task {
+	switch e.SubjectType {
+	case "task":
+		if e.SubjectID != "" {
+			return p.task(e.SubjectID)
+		}
+	case "comment", "artifact":
+		return p.attachmentTask(e)
+	}
+	if e.TaskID != "" {
+		return p.task(e.TaskID)
+	}
+	return nil
+}
+
 // Noun names one record of a kind for a sentence, or "a record" for a kind
 // the service does not record.
 func Noun(subjectType string) string {
@@ -293,6 +310,9 @@ func (p *Page) Display(e core.AuditEntry) core.AuditDisplay {
 	projectID := e.ProjectID
 	if projectID == "" {
 		projectID = subject.ProjectID
+	}
+	if task := p.entryTask(e); task != nil && task.Ref != "" {
+		out.Task = &core.AuditTask{ID: task.ID, Ref: output.ShowRef(task.Ref), Title: task.Title}
 	}
 	if project, ok := p.projects[projectID]; ok {
 		out.Project = &core.AuditProject{ID: project.ID, Key: project.Key, Name: project.Name, Color: project.Color}

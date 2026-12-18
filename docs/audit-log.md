@@ -106,15 +106,21 @@ curl -H "Authorization: Bearer $TIX_TOKEN" \
 ### What a picker offers
 
 `GET /api/v1/audit/facets` (`tix audit facets`) lists the values worth offering a person narrowing the
-log: every kind with its label, noun and actions, the channels and surfaces with their labels, the token
-names that appear in entries the caller can see, and the actors who made those entries, with name, handle,
-kind and avatar. The token and actor lists hold at most 500 values each.
+log: every kind with its label, noun and actions, every action once with a label and the kinds it is
+recorded against, the channels and surfaces with their labels, the token names that appear in entries the
+caller can see, and the actors who made those entries, with name, handle, kind and avatar. The token and
+actor lists hold at most 500 values each. Actions are named in the present tense (`task.update`); the
+past-tense names such as `actor.updated` are event types on the live stream, not audit actions.
+
+The facets carry no counts: counting every kind, actor and action under a filter means reading the whole
+filtered log on each request, which a keyset-paged listing never does.
 
 ```json
 {
   "kinds": [{"type": "task", "label": "Tasks", "noun": "a task", "actions": ["task.create", "task.update"]}],
   "vias": [{"value": "web", "label": "web"}],
   "sources": [{"value": "cli", "label": "CLI"}],
+  "actions": [{"value": "user.totp.clear", "label": "User TOTP clear", "kinds": ["totp"]}],
   "tokens": ["ci-agent"],
   "actors": [{"id": "01J...", "name": "Ada", "handle": "ada", "kind": "user", "avatar_url": "/api/v1/actors/01J.../avatar?v=3f2a"}]
 }
@@ -133,10 +139,14 @@ and the parts it is made of, so another client needs no table of verbs or field 
   "subject_label": "INFRA-5",
   "subject_ref": "INFRA-5",
   "subject_link": "/tasks/infra-5",
+  "task": {"id": "01J...", "ref": "INFRA-5", "title": "Rotate the certificates"},
   "project": {"id": "01J...", "key": "infra", "name": "Infrastructure", "color": "blue"},
   "actor": {"id": "01J...", "name": "ada", "handle": "ada", "kind": "user"}
 }
 ```
 
 `summary` is plain text. `subject_link` is a path on the web interface, absent when the subject has no
-screen or the caller cannot see it. `actor` is absent for work the system did on its own.
+screen or the caller cannot see it. `task` is the task the entry is about or that its comment or artifact
+hangs off. `actor` is absent for work the system did on its own. Tasks and projects are named under the
+`audit:read` scope alone, within the projects the caller can see, so a token that may read the log but not
+list tasks or people still gets readable rows.

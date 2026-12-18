@@ -233,6 +233,8 @@ type AuditFacets struct {
 	Vias []AuditChoice `json:"vias" yaml:"vias"`
 	// Sources are the surfaces, with labels.
 	Sources []AuditChoice `json:"sources" yaml:"sources"`
+	// Actions are every action the service records, with labels, in kind order.
+	Actions []AuditAction `json:"actions" yaml:"actions"`
 	// Tokens are the API token names entries the reader can see were made
 	// with, sorted.
 	Tokens []string `json:"tokens" yaml:"tokens"`
@@ -262,6 +264,62 @@ type AuditActor struct {
 	AvatarURL string `json:"avatar_url,omitempty" yaml:"avatar_url,omitempty"`
 }
 
+// AuditAction is one action the service records, the words a picker shows
+// for it, and the kinds it is recorded against; bundle.import, for one, is
+// recorded against everything an import writes.
+type AuditAction struct {
+	Value string   `json:"value" yaml:"value"`
+	Label string   `json:"label" yaml:"label"`
+	Kinds []string `json:"kinds" yaml:"kinds"`
+}
+
+// AuditActions lists every action the service records once, with its label,
+// in the order the kinds first name them.
+func AuditActions() []AuditAction {
+	var out []AuditAction
+	at := map[string]int{}
+	for _, k := range auditKinds {
+		for _, a := range k.Actions {
+			if i, seen := at[a]; seen {
+				out[i].Kinds = append(out[i].Kinds, k.Type)
+				continue
+			}
+			at[a] = len(out)
+			out = append(out, AuditAction{Value: a, Label: AuditActionLabel(a), Kinds: []string{k.Type}})
+		}
+	}
+	return out
+}
+
+// actionWords are the parts of an action name a label spells differently.
+var actionWords = map[string]string{
+	"totp": "TOTP", "sso": "SSO", "scim": "SCIM", "api": "API", "ssh": "SSH", "url": "URL", "oidc": "OIDC",
+	"saml": "SAML", "caldav": "CalDAV", "mcp": "MCP", "id": "ID", "sshkey": "SSH key",
+}
+
+// AuditActionLabel words an action for a picker: its separators as spaces,
+// capitalised, so task.lease_expire reads "Task lease expire" and
+// user.totp.clear "User TOTP clear".
+func AuditActionLabel(action string) string {
+	words := strings.FieldsFunc(action, func(r rune) bool { return r == '.' || r == '_' || r == '-' })
+	for i, w := range words {
+		if spelled, ok := actionWords[w]; ok {
+			words[i] = spelled
+		} else if i == 0 {
+			words[i] = strings.ToUpper(w[:1]) + w[1:]
+		}
+	}
+	return strings.Join(words, " ")
+}
+
+// AuditTask is the task an audit row is about, or that its comment or
+// artifact hangs off, as a row shows it.
+type AuditTask struct {
+	ID    string `json:"id" yaml:"id"`
+	Ref   string `json:"ref" yaml:"ref"`
+	Title string `json:"title" yaml:"title"`
+}
+
 // AuditProject is the project an audit row belongs to, as a row shows it.
 type AuditProject struct {
 	ID    string       `json:"id" yaml:"id"`
@@ -286,6 +344,8 @@ type AuditDisplay struct {
 	SubjectRef string `json:"subject_ref,omitempty" yaml:"subject_ref,omitempty"`
 	// SubjectLink is the web path of the record, relative to the server.
 	SubjectLink string `json:"subject_link,omitempty" yaml:"subject_link,omitempty"`
+	// Task is the task the record is or hangs off, when the reader can see it.
+	Task *AuditTask `json:"task,omitempty" yaml:"task,omitempty"`
 	// Project is the project the record belongs to, when the reader can see it.
 	Project *AuditProject `json:"project,omitempty" yaml:"project,omitempty"`
 	// Actor is who made the change, absent for a system change.

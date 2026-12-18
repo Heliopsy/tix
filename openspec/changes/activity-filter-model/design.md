@@ -38,4 +38,7 @@ the API returns plain text. Links are web paths, asserted equal to the web route
 - Dates in `since:` and `until:` are read in UTC; the browser's From and To boxes still read local time.
 - The live terminal tail filters events, which carry no project, task or time window it can match, so it
   refuses those terms by name.
-- Facets list at most 500 tokens and 500 actors.
+- Facets list at most 500 tokens and 500 actors, and carry no counts: counting every facet under a filter
+  reads the whole filtered log on each request.
+- A display reads tasks and projects under `audit:read`, within the caller's visible projects, rather than
+  through the task and project scopes, because the snapshots already expose the same names to that scope.

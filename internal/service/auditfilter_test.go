@@ -165,6 +165,11 @@ func TestAuditTextFindsAnActorByName(t *testing.T) {
 	if len(mine) != 1 {
 		t.Errorf("actor:me as mo = %v, want mo's one creation", mine)
 	}
+	for _, f2 := range []core.AuditFilter{{Expr: "actor:@mo"}, {Expr: "actor:MO"}, {ActorIDs: []string{"@mo"}}} {
+		if got := auditKeys(t, f.l, f.admin, f2); len(got) != len(mine) {
+			t.Errorf("%+v found %v, want what actor:me found as mo, %v", f2, got, mine)
+		}
+	}
 }
 
 func TestAuditDisplayNamesTheRow(t *testing.T) {
@@ -200,8 +205,70 @@ func TestAuditDisplayNamesTheRow(t *testing.T) {
 	if comment.Actor == nil || comment.Actor.Name == "" || comment.Summary == "" || comment.KindLabel != "Comments" {
 		t.Errorf("comment display = %+v", comment)
 	}
+	if comment.Task == nil || comment.Task.ID != f.infraT.ID || comment.Task.Ref != ref || comment.Task.Title != "open work" {
+		t.Errorf("comment task = %+v, want %s open work", comment.Task, ref)
+	}
 	plain, _, err := f.l.ListAudit(f.admin, core.AuditFilter{Page: core.Page{Limit: 1}})
 	if err != nil || len(plain) != 1 || plain[0].Display != nil {
 		t.Errorf("a listing that did not ask for display carries one: %+v %v", plain, err)
+	}
+}
+
+// A token that may read the log but not tasks or projects still gets rows
+// that name them: the entries' snapshots already hold those names.
+func TestAuditDisplayNeedsOnlyTheAuditScope(t *testing.T) {
+	f := newAccessFixture(t)
+	narrow := core.WithActor(context.Background(), &core.Actor{ID: f.moA.ID, TenantID: f.moA.TenantID,
+		Kind: core.ActorAgent, Handle: "auditor", TokenID: "t-audit", Scopes: []core.Scope{core.ScopeAuditRead}})
+	if _, _, err := f.l.ListProjects(narrow, core.ProjectFilter{}); !core.IsKind(err, core.KindForbidden) {
+		t.Fatalf("the audit-only caller lists projects (%v), so this test proves nothing", err)
+	}
+	entries, _, err := f.l.ListAudit(narrow, core.AuditFilter{SubjectType: "task", Actions: []string{"task.create"},
+		Display: true, Page: core.Page{Limit: 50}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	named := 0
+	for _, e := range entries {
+		if e.SubjectID != f.infraT.ID {
+			continue
+		}
+		named++
+		d := e.Display
+		if d == nil || d.Task == nil || d.Task.Title != "open work" || d.Project == nil || d.Project.Key != "infra" ||
+			d.Actor == nil || d.Actor.Handle == "" {
+			t.Errorf("an audit-only caller reads %+v", d)
+		}
+	}
+	if named != 1 {
+		t.Fatalf("found %d creations of the infra task, want 1", named)
+	}
+}
+
+func TestFacetsListEveryActionWithALabel(t *testing.T) {
+	f := newAccessFixture(t)
+	facets, err := f.l.AuditFacets(f.admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	labels := map[string]core.AuditAction{}
+	for _, a := range facets.Actions {
+		labels[a.Value] = a
+	}
+	for _, k := range core.AuditKinds() {
+		for _, a := range k.Actions {
+			if got := labels[a]; got.Label == "" || !slices.Contains(got.Kinds, k.Type) {
+				t.Errorf("action %s is listed as %+v", a, got)
+			}
+		}
+	}
+	if len(labels) != len(facets.Actions) {
+		t.Errorf("%d actions listed, %d distinct: an action shared by kinds is listed twice", len(facets.Actions), len(labels))
+	}
+	for action, want := range map[string]string{"task.update": "Task update", "task.lease_expire": "Task lease expire",
+		"user.totp.clear": "User TOTP clear"} {
+		if labels[action].Label != want {
+			t.Errorf("%s reads %q, want %q", action, labels[action].Label, want)
+		}
 	}
 }

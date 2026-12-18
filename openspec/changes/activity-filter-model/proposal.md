@@ -22,9 +22,10 @@ to copy the web package's verb and field tables.
   every term; the server parses and resolves it (keys, refs, handles, `me`) and answers it whole.
 - `GET /api/v1/audit` takes `filter`, repeatable `subject_type`, `project`, `task`, handles in
   `actor_id`, and `display=true`.
-- `GET /api/v1/audit/facets` (`tix audit facets`) lists kinds, channels, surfaces, token names and actors.
+- `GET /api/v1/audit/facets` (`tix audit facets`) lists kinds, every action with a label, channels,
+  surfaces, token names and actors.
 - The row presentation moves from `internal/web` to `internal/activity` and is returned as
-  `display` on each entry.
+  `display` on each entry, with the task, project and actor named under `audit:read` alone.
 - CLI: `tix audit ls` sends the expression to the server and reads one page; new `--project`, `--task`,
   `--display`, repeatable `--subject-type`.
 - Web: Activity carries `filter=` in its links and suggests tokens and actions from the facets.
