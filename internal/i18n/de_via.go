@@ -39,12 +39,7 @@ func init() {
 		"User agent":              "User-Agent",
 		"Host":                    "Host",
 		"OS user":                 "OS-Benutzer",
-		"How the change arrived":  "Wie die Änderung eingegangen ist",
-		"Any channel":             "Beliebiger Kanal",
 		"Token name":              "Token-Name",
-		"API token name":          "Name des API-Tokens",
-		"via %s":                  "über %s",
-		"token %s":                "Token %s",
 		"Channel":                 "Kanal",
 	})
 }

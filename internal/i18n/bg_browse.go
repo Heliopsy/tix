@@ -163,16 +163,10 @@ func init() {
 		// Activity.
 		"Recent changes for this tenant, newest first.":      "Последни промени в този тенант, най-новите първи.",
 		"With JavaScript the list updates as events arrive.": "С JavaScript списъкът се обновява при всяко ново събитие.",
-		"Search records, for example infra-5":                "Търсене в записите, например infra-5",
-		"Search activity":                                    "Търсене в активността",
-		"Kind of record":                                     "Вид запис",
-		"Everything":                                         "Всичко",
-		"Showing":                                            "Показани",
-		"matching “%s”":                                      "съвпадащи с „%s“",
-		"(remove this filter)":                               "(премахни този филтър)",
-		"by %s":                                              "от %s",
-		"from %s":                                            "чрез %s",
-		"Clear all":                                          "Изчисти всички",
+		"Showing":              "Показани",
+		"(remove this filter)": "(премахни този филтър)",
+		"by %s":                "от %s",
+		"Clear all":            "Изчисти всички",
 		"Every change recorded in this tenant's audit log: what changed, who changed it and from which surface. Entries older than the audit retention window are pruned, and then they are gone from here too.": "Всяка промяна, записана в одитния журнал на тенанта: какво е променено, от кого и през кой интерфейс. Записите, по-стари от срока на съхранение на одитния журнал, се изтриват и изчезват и оттук.",
 
 		// Directory.

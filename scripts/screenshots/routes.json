@@ -30,7 +30,13 @@
     { "pattern": "/release" },
     {
       "pattern": "/activity",
-      "states": [{ "name": "raw-entry", "click": "a.rawopen", "wait": "dialog.rawdlg[open]" }]
+      "states": [
+        { "name": "raw-entry", "click": "a.rawopen", "wait": "dialog.rawdlg[open]" },
+        { "name": "filtered", "query": "?filter=actor:me%20-kind:session%20since:30d" },
+        { "name": "add-filter", "click": "[popovertarget='af-add']", "wait": "#af-add:popover-open" },
+        { "name": "time", "click": "[popovertarget='af-time']", "wait": "#af-time:popover-open" },
+        { "name": "bulgarian", "cookies": { "tix_lang": "bg" }, "query": "?filter=kind:task" }
+      ]
     },
     { "pattern": "/activity/feed", "skip": "htmx fragment of /activity" },
     { "pattern": "/events" },

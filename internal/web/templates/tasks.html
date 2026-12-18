@@ -39,6 +39,7 @@
     {{with $v.Scope}}
     {{if .Import}}<a class="btn secondary projact" href="/projects/{{.Project.Key}}/import" title="{{t "Import"}}">{{template "icon" "upload"}}<span class="btn-label">{{t "Import"}}</span></a>{{end}}
     {{if .Export}}{{template "dlg-open" (opener "export" (t "Export") "download" "secondary projact" $.Here)}}{{end}}
+    <a class="btn secondary projact" href="{{$v.ProjectActivityHref}}" title="{{t "Activity"}}">{{template "icon" "activity"}}<span class="btn-label">{{t "Activity"}}</span></a>
     <a class="btn secondary projact" href="/projects/{{.Project.Key}}/settings" title="{{t "Settings"}}">{{template "icon" "settings"}}<span class="btn-label">{{t "Settings"}}</span></a>
     {{end}}
     {{/* My work is always the list grouped by deadline, so the view switch

@@ -26,7 +26,7 @@ func TestEveryActivityRowLeadsToWhatItIsAbout(t *testing.T) {
 
 	page := b.page("/activity")
 
-	actorHref := `href="/activity?actor=` + f.actorA.ID + `"`
+	actorHref := `href="` + feedHref("actor:@alice") + `"`
 	if !strings.Contains(page, actorHref) {
 		t.Errorf("the actor on a row is not a link to that actor's trail:\n%s", page)
 	}
@@ -89,7 +89,7 @@ func TestTheActivityFilterIsAddressableAndNarrows(t *testing.T) {
 	if strings.Contains(narrowed, ">"+dropped+"<") {
 		t.Errorf("the search kept a record it does not match:\n%s", narrowed)
 	}
-	if !strings.Contains(narrowed, `class="activechips"`) {
+	if !strings.Contains(narrowed, `class="afpills"`) {
 		t.Errorf("an active filter is not shown back to the reader:\n%s", narrowed)
 	}
 	if !strings.Contains(narrowed, `href="/activity"`) {
@@ -102,7 +102,7 @@ func TestTheActivityFilterIsAddressableAndNarrows(t *testing.T) {
 	}
 
 	// A live refresh must not widen the feed back out.
-	if !strings.Contains(narrowed, `data-feed="/activity/feed?q=`) {
+	if !strings.Contains(narrowed, `data-feed="/activity/feed?filter=`) {
 		t.Errorf("the live refresh does not carry the filter:\n%s", narrowed)
 	}
 	fragment := b.page("/activity/feed?q=" + url.QueryEscape(kept))
@@ -315,12 +315,12 @@ func TestTheTaskListSaysHowManyProjectsItSpans(t *testing.T) {
 	}
 }
 
-// activeChips is the row of removable filter chips, so an assertion about
-// what a filter shows back to the reader reads that row rather than finding
-// the same words in the filter form above it.
+// activeChips is the row of filter pills, so an assertion about what a filter
+// shows back to the reader reads that row rather than finding the same words
+// in the box above it.
 func activeChips(t *testing.T, page string) string {
 	t.Helper()
-	chips := between(t, page, `<p class="activechips">`, "</p>")
+	chips := between(t, page, `<ul class="afpills"`, "</ul>")
 	if chips == "" {
 		t.Fatalf("the feed shows no active filter at all:\n%s", page)
 	}
@@ -339,9 +339,9 @@ func TestEveryActivityFilterTermIsShownBackToTheReader(t *testing.T) {
 	b.createTask("infra", "filtered by every term")
 
 	for _, tc := range []struct{ name, query, chip string }{
-		{"text", "q=filtered", "matching"},
-		{"kind", "kind=task", "task"},
-		{"source", "source=web", "from web"},
+		{"text", "q=filtered", "filtered"},
+		{"kind", "kind=task", "Tasks"},
+		{"source", "source=web", "Web"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			chips := activeChips(t, b.page("/activity?"+tc.query))
@@ -367,7 +367,7 @@ func TestTheActorChipNamesAnActorWithNoActivity(t *testing.T) {
 	b.createTask("infra", "by somebody else")
 
 	chips := activeChips(t, b.page("/activity?actor="+url.QueryEscape(quiet.ID)))
-	if !strings.Contains(chips, "by quiet") {
+	if !strings.Contains(chips, "quiet") || !strings.Contains(chips, `aria-label="Remove actor:@quiet"`) {
 		t.Errorf("the actor chip does not name the actor it filters by:\n%s", chips)
 	}
 	if strings.Contains(chips, quiet.ID) {

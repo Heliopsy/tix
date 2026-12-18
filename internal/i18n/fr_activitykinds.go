@@ -18,6 +18,5 @@ func init() {
 		"App pairings":              "Appairages de l’application",
 		"Calendar feeds":            "Flux d’agenda",
 		"Sync sources":              "Sources de synchronisation",
-		"filter %s":                 "filtre %s",
 	})
 }

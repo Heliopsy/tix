@@ -118,7 +118,7 @@ func TestTheActivityFeedShowsEveryMatchItScanned(t *testing.T) {
 	}
 
 	h := &handler{svc: &auditPages{pages: [][]core.AuditEntry{first, second, nil}}}
-	query := activityQuery{Text: word}
+	query := activityQuery{Filter: word}
 
 	shown := map[string]bool{}
 	cursor := ""

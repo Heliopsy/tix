@@ -97,7 +97,9 @@ func (v actorView) TasksHref() string {
 }
 
 // ActivityHref is the activity feed narrowed to this actor.
-func (v actorView) ActivityHref() string { return activityQuery{Actor: v.Target.ID}.Href("") }
+func (v actorView) ActivityHref() string {
+	return activityQuery{Filter: actorTerm(v.Target.ID, v.Target.Handle)}.Href("")
+}
 
 // TokensHref and KeysHref are the credential screens filtered to this actor.
 func (v actorView) TokensHref() string {
@@ -156,7 +158,7 @@ func (h *handler) renderActor(w http.ResponseWriter, r *http.Request, id string,
 		data.Picture = &avatarForm{Avatar: data.Avatar(), Error: avatarError, CSRF: csrfFrom(r)}
 	}
 	if data.CanAudit {
-		feed, err := h.buildActivityViewFor(r, activityQuery{Actor: target.ID}, "", actorRecentEntries)
+		feed, err := h.buildActivityViewFor(r, activityQuery{Filter: actorTerm(target.ID, target.Handle)}, "", actorRecentEntries)
 		if err != nil {
 			return err
 		}

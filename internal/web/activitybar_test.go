@@ -1,0 +1,233 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package web_test
+
+import (
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+)
+
+// pillFor is the one pill whose remove control names term.
+func pillFor(t *testing.T, page, term string) string {
+	t.Helper()
+	pills := activeChips(t, page)
+	for _, li := range strings.Split(pills, "<li ")[1:] {
+		if strings.Contains(li, `aria-label="Remove `+inAttr(term)+`"`) {
+			return li
+		}
+	}
+	t.Fatalf("no pill for %s:\n%s", term, pills)
+	return ""
+}
+
+// A term in force is a pill that says what it selects by and what, with the
+// person's picture or the project's colour, a link that flips it between
+// is and is not, and a link that drops it and nothing else.
+func TestEveryActivityTermIsAPillThatFlipsAndDrops(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	b := f.as("alice")
+	b.createTask("infra", "pills")
+
+	expr := "actor:@alice -project:infra kind:task"
+	page := b.page("/activity?filter=" + url.QueryEscape(expr))
+
+	actor := pillFor(t, page, "actor:@alice")
+	for _, want := range []string{"Person", `class="afpill-op"`, ">is<", `class="avatar"`, ">alice<",
+		`href="` + feedHref("-actor:@alice -project:infra kind:task") + `"`,
+		`href="` + feedHref("-project:infra kind:task") + `"`} {
+		if !strings.Contains(actor, want) {
+			t.Errorf("the actor pill lacks %s:\n%s", want, actor)
+		}
+	}
+	project := pillFor(t, page, "-project:infra")
+	for _, want := range []string{"Project", ">is not<", `class="afdot`,
+		`href="` + feedHref("actor:@alice project:infra kind:task") + `"`,
+		`href="` + feedHref("actor:@alice kind:task") + `"`} {
+		if !strings.Contains(project, want) {
+			t.Errorf("the excluding project pill lacks %s:\n%s", want, project)
+		}
+	}
+	if !strings.Contains(between(t, page, `<ul class="afpills"`, "</ul>"), `<li class="afpill is-negated">`) {
+		t.Error("an excluding pill is not drawn apart from an including one")
+	}
+	if kind := pillFor(t, page, "kind:task"); !strings.Contains(kind, ">Tasks<") {
+		t.Errorf("the kind pill does not use the kind's label:\n%s", kind)
+	}
+}
+
+// The presets are one-click switches over the same expression: Mine is
+// actor:me, People only leaves out the system, sync and import channels.
+func TestTheActivityPresetsSwitchTheirTerms(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	b := f.as("alice")
+
+	presets := between(t, b.page("/activity"), `<ul class="afpresets"`, "</ul>")
+	for _, want := range []string{
+		`href="` + feedHref("actor:me") + `" role="switch" aria-checked="false"`,
+		`href="` + feedHref("-via:system -via:sync -via:import") + `" role="switch" aria-checked="false"`,
+		">Today<", ">This week<",
+	} {
+		if !strings.Contains(presets, want) {
+			t.Errorf("the presets lack %s:\n%s", want, presets)
+		}
+	}
+	on := between(t, b.page("/activity?filter="+url.QueryEscape("kind:task actor:me")), `<ul class="afpresets"`, "</ul>")
+	if !strings.Contains(on, `href="`+feedHref("kind:task")+`" role="switch" aria-checked="true"`) {
+		t.Errorf("Mine in force is not shown on, or does not turn off:\n%s", on)
+	}
+
+	page := b.pageFrom("/projects/infra", "/activity")
+	if !strings.Contains(between(t, page, `<ul class="afpresets"`, "</ul>"), `href="`+feedHref("project:infra")+`"`) {
+		t.Errorf("arriving from a project does not offer that project")
+	}
+}
+
+// Add filter offers every section, each option adding its term, a chosen one
+// taking it out again, and a slashed circle beside each that excludes.
+func TestAddFilterOffersEverySectionWithIncludeAndExclude(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	b := f.as("alice")
+	b.createTask("infra", "something to filter")
+
+	menu := addFilterMenu(t, b.page("/activity?filter="+url.QueryEscape("kind:task")))
+	for _, id := range []string{"person", "project", "kind", "action", "channel", "token"} {
+		if !strings.Contains(menu, `<section class="afsec" id="af-`+id+`"`) {
+			t.Errorf("Add filter has no %s section", id)
+		}
+	}
+	for _, want := range []string{
+		`href="` + feedHref("kind:task actor:me") + `" data-af-term="actor:me"`,
+		`data-af-term="project:infra"`,
+		`href="` + feedHref("") + `" data-af-term="kind:task" data-af-exclude="` + feedHref("-kind:task") + `" data-af-selected`,
+		`data-af-term="action:task.create"`,
+		`data-af-term="via:web"`,
+		`<a class="afopt-not" href="` + feedHref("kind:task -kind:comment") + `"`,
+	} {
+		if !strings.Contains(menu, want) {
+			t.Errorf("Add filter lacks %s", want)
+		}
+	}
+}
+
+// The time control names the window in force and offers the usual ones; a
+// From and To pair is read in the reader's zone and kept in the expression.
+func TestTheActivityTimeControlOffersWindows(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	b := f.as("alice")
+
+	page := b.page("/activity?filter=" + url.QueryEscape("kind:task since:7d"))
+	button := between(t, page, `popovertarget="af-time"`, "</button>")
+	if !strings.Contains(button, "Last 7 days") {
+		t.Errorf("the time button does not name the window in force:\n%s", button)
+	}
+	pop := between(t, page, `<div id="af-time" class="flowmenu aftime" popover>`, `<form`)
+	for _, want := range []string{
+		`href="` + feedHref("kind:task since:1h") + `"`,
+		`href="` + feedHref("kind:task since:7d") + `" aria-current="true"`,
+		`href="` + feedHref("kind:task") + `"`,
+	} {
+		if !strings.Contains(pop, want) {
+			t.Errorf("the time control lacks %s:\n%s", want, pop)
+		}
+	}
+	if form := activityTimeForm(t, page); !strings.Contains(form, `name="filter" value="kind:task"`) {
+		t.Errorf("the From and To form drops the rest of the filter:\n%s", form)
+	}
+}
+
+// A filter that cannot be answered keeps the screen: the box holds what was
+// typed, the reason is under it with the term at fault marked, and the
+// pill for that term is marked too.
+func TestARefusedActivityFilterMarksTheBadTerm(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	b := f.as("alice")
+
+	for _, tc := range []struct {
+		expr, bad string
+		status    int
+	}{
+		{"actor:me kind:spaceship", "kind:spaceship", http.StatusBadRequest},
+		{"project:nowhere kind:task", "project:nowhere", http.StatusNotFound},
+	} {
+		resp := b.get("/activity?filter=" + url.QueryEscape(tc.expr))
+		page := body(t, resp)
+		if resp.StatusCode != tc.status {
+			t.Errorf("%s answered %d, want a refusal", tc.expr, resp.StatusCode)
+		}
+		errBox := between(t, page, `<div class="actbar-error" id="activity-filter-error" role="alert">`, "</div>")
+		if !strings.Contains(errBox, "<mark>"+tc.bad+"</mark>") {
+			t.Errorf("%s: the refusal does not mark %s:\n%s", tc.expr, tc.bad, errBox)
+		}
+		if !strings.Contains(activityFilterForm(t, page), `aria-invalid="true" aria-describedby="activity-filter-error"`) {
+			t.Errorf("%s: the box is not tied to the refusal", tc.expr)
+		}
+		if !strings.Contains(between(t, page, `<ul class="afpills"`, "</ul>"), `<li class="afpill is-bad">`) {
+			t.Errorf("%s: the pill at fault is not marked", tc.expr)
+		}
+	}
+}
+
+// An empty result offers to drop the narrowest term rather than only to
+// start again.
+func TestAnEmptyActivityResultOffersTheNarrowestTerm(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	b := f.as("alice")
+	b.createTask("infra", "not a comment")
+
+	rows := activityRows(t, b.page("/activity?filter="+url.QueryEscape("kind:task action:comment.add")))
+	if !strings.Contains(rows, `<a href="`+feedHref("kind:task")+`">Try without action:comment.add</a>`) {
+		t.Errorf("the empty state does not offer to drop the action:\n%s", rows)
+	}
+}
+
+// A row's actor, project, kind and channel each narrow the feed, and carry
+// their term so a modifier click can exclude it instead; rows sit under a
+// heading for their day.
+func TestAnActivityRowNarrowsByEachOfItsFacts(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	b := f.as("alice")
+	b.createTask("infra", "a row with facts")
+
+	rows := activityRows(t, b.page("/activity"))
+	for _, want := range []string{
+		`<li class="actday" data-day="`,
+		`class="actrow-proj" href="` + feedHref("project:infra") + `" data-af-term="project:infra"`,
+		`class="actrow-kind" href="` + feedHref("kind:task") + `" data-af-term="kind:task"`,
+		`class="via-link" href="` + feedHref("via:web") + `" data-af-term="via:web"`,
+		`data-af-actor="actor:@alice"`,
+	} {
+		if !strings.Contains(rows, want) {
+			t.Errorf("the rows lack %s:\n%s", want, rows)
+		}
+	}
+}
+
+// The task, project and actor screens lead to the feed narrowed to them.
+func TestTheTaskProjectAndActorScreensLeadToTheirActivity(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	b := f.as("alice")
+	ref := b.createTask("infra", "leads to its activity")
+
+	history := between(t, b.page("/tasks/"+ref), `<h2>History</h2>`, "</div>")
+	if !strings.Contains(history, `href="`+feedHref("task:"+strings.ToUpper(ref))+`"`) {
+		t.Errorf("the task's history does not lead to its activity:\n%s", history)
+	}
+	tools := between(t, b.page("/projects/infra"), `<div class="pagehead-tools">`, "</div>")
+	if !strings.Contains(tools, `href="`+feedHref("project:infra")+`"`) {
+		t.Errorf("the project page does not lead to its activity:\n%s", tools)
+	}
+	recent := between(t, b.page("/actors/alice"), `<div class="sechead"><h2 id="actor-recent">`, "</div>")
+	if !strings.Contains(recent, `href="`+feedHref("actor:@alice")+`"`) {
+		t.Errorf("the actor screen does not lead to their activity:\n%s", recent)
+	}
+}

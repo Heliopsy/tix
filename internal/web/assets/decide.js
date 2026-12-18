@@ -1269,4 +1269,82 @@
     }
     return out;
   };
+
+  // afWords splits an activity filter expression into its words, keeping a
+  // quoted phrase whole, the way the server's grammar reads it.
+  tix.afWords = function (expr) {
+    var out = [];
+    var cur = "";
+    var open = false;
+    var text = String(expr || "");
+    for (var i = 0; i < text.length; i++) {
+      var c = text.charAt(i);
+      if (c === '"') {
+        open = !open;
+        cur += c;
+      } else if (c === " " && !open) {
+        if (cur) {
+          out.push(cur);
+        }
+        cur = "";
+      } else {
+        cur += c;
+      }
+    }
+    if (cur) {
+      out.push(cur);
+    }
+    return out;
+  };
+
+  // afExclude is an expression with term excluded: the term and its
+  // negation taken out wherever they stand, and the negation added at the
+  // end, so excluding what was included swaps it rather than adding both.
+  tix.afExclude = function (expr, term) {
+    var bare = String(term || "").replace(/^-/, "");
+    if (!bare) {
+      return String(expr || "");
+    }
+    var low = bare.toLowerCase();
+    var kept = tix.afWords(expr).filter(function (w) {
+      return w.replace(/^-/, "").toLowerCase() !== low;
+    });
+    kept.push("-" + bare);
+    return kept.join(" ");
+  };
+
+  // afMatches reports whether a menu option's text holds every word of what
+  // was typed, ignoring case and accents.
+  tix.afMatches = function (typed, text) {
+    var fold = function (s) {
+      var v = String(s || "").toLowerCase();
+      return v.normalize ? v.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : v;
+    };
+    var hay = fold(text);
+    var words = fold(typed).split(/\s+/).filter(Boolean);
+    for (var i = 0; i < words.length; i++) {
+      if (hay.indexOf(words[i]) < 0) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  // afStep decides what a key does in the Add filter search: move through
+  // the options still shown, take the one reached, or nothing. Enter with
+  // none reached takes the first, so typing a name and Enter picks it.
+  tix.afStep = function (key, count, index) {
+    if (!count) {
+      return { act: "none" };
+    }
+    switch (key) {
+    case "ArrowDown":
+      return { act: "move", index: index < 0 ? 0 : (index + 1) % count };
+    case "ArrowUp":
+      return { act: "move", index: index <= 0 ? count - 1 : index - 1 };
+    case "Enter":
+      return { act: "take", index: index < 0 ? 0 : index };
+    }
+    return { act: "none" };
+  };
 })(typeof globalThis !== "undefined" ? globalThis : this);
