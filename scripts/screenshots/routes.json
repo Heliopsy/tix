@@ -31,8 +31,8 @@
     {
       "pattern": "/activity",
       "states": [
-        { "name": "raw-entry", "click": [".actmore-btn", ".actmore-menu:popover-open a.rawopen"], "wait": "dialog.rawdlg[open]" },
-        { "name": "row-menu", "click": ".actmore-btn", "wait": ".actmore-menu:popover-open" },
+        { "name": "raw-entry", "click": "a.rawopen", "wait": "dialog.rawdlg[open]" },
+        { "name": "run-raw-entry", "click": ["details.actrun > summary", "details.actrun[open] a.rawopen"], "wait": "dialog.rawdlg[open]" },
         { "name": "folded-run", "click": "details.actrun > summary", "wait": "details.actrun[open]" },
         { "name": "filtered", "query": "?filter=actor:me%20-kind:session%20since:30d" },
         { "name": "add-filter", "click": "[popovertarget='af-add']", "wait": "#af-add:popover-open" },

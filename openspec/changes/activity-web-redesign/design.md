@@ -41,10 +41,11 @@ sentence, which needs no script; the expander guard allows it as a detail of its
 
 ## Row tools
 
-Raw and Copy JSON moved into a per-row popover menu, the button hidden until hover or focus on a fine
-pointer and always shown on touch. The action badge is drawn only when `activity.Worded` says the sentence
-cannot say the action ("Sync run"), labelled by `core.AuditActionLabel` instead of the old verb class, so
-sync rows no longer read "other".
+Raw and Copy JSON are hidden until the row has the pointer or keyboard focus on a fine pointer, and always
+shown on touch. A per-row popover menu was tried first and dropped: Raw's dialog returns focus to Raw when it
+closes, and Raw inside a closed menu cannot take it. The action badge is drawn only when `activity.Worded`
+says the sentence cannot say the action ("Sync run"), labelled by `core.AuditActionLabel` instead of the old
+verb class, so sync rows no longer read "other".
 
 ## Deferred
 

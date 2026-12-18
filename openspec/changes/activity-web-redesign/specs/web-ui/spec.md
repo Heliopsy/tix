@@ -118,13 +118,14 @@ activity package.
 - **WHEN** a reader created a task and then updated it three times, with nothing else between
 - **THEN** the feed shows one row reading "created REF and updated it 3 times" with a toggle for 4 entries
 
-### Requirement: Activity rows are compact and keep their tools in a menu
+### Requirement: Activity rows are compact and show their tools on demand
 
-A row SHALL name its action as a badge only when its sentence cannot say it in words. Raw and Copy JSON
-SHALL sit in a per-row overflow menu reachable by keyboard. A long actor or record name SHALL end in an
-ellipsis with the whole name in its title, and the exact time SHALL be in the relative time's title.
+A row SHALL name its action as a badge only when its sentence cannot say it in words. Raw and Copy JSON SHALL
+show when the pointer or keyboard focus is on the row, and always on a touch screen. A long actor or record
+name SHALL end in an ellipsis with the whole name in its title, and the exact time SHALL be in the relative
+time's title.
 
 #### Scenario: A created record
 
 - **WHEN** a row reads "alice created INFRA-5"
-- **THEN** it carries no create badge, and its More actions button opens Raw and Copy JSON
+- **THEN** it carries no create badge, and Raw and Copy JSON appear when the row has the pointer or focus

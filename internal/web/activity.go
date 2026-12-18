@@ -75,12 +75,6 @@ type activityGroup struct {
 	RunSentence template.HTML
 }
 
-// activityMore is a row's overflow menu: the raw entry and its JSON.
-type activityMore struct {
-	ID  string
-	Raw rawOpener
-}
-
 // activityView is what the activity screen, and its live-update fragment,
 // render. Both are built by buildActivityViewFor, so a row that arrives live
 // is produced by the exact same grouping and wording as one that was already
@@ -104,12 +98,6 @@ type activityView struct {
 // with the row's dialog open.
 func (v activityView) RawOpener(g activityGroup) rawOpener {
 	return newRawOpener(v.Query.Href(v.Cursor), "", g.Group, false)
-}
-
-// More is the overflow menu of one row.
-func (v activityView) More(g activityGroup) activityMore {
-	raw := v.RawOpener(g)
-	return activityMore{ID: "more-" + raw.ID, Raw: raw}
 }
 
 // NarrowestTerm is the term the no-match state offers to drop.

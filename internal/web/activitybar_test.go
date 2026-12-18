@@ -224,7 +224,7 @@ func TestAnActivityRowNarrowsByEachOfItsFacts(t *testing.T) {
 
 // Back-to-back work by one actor on one task folds into one row that says
 // what it did and counts it, the entries a toggle away, each with its own
-// overflow menu; a row whose sentence says the verb carries no badge.
+// Raw; a row whose sentence says the verb carries no badge.
 func TestARunOfActivityFoldsIntoOneCountedRow(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
@@ -250,11 +250,11 @@ func TestARunOfActivityFoldsIntoOneCountedRow(t *testing.T) {
 			t.Errorf("the folded row lacks %s:\n%s", want, run)
 		}
 	}
-	if n := strings.Count(run, `class="actmore-btn" popovertarget="more-raw-`); n != 4 {
-		t.Errorf("the folded row's entries carry %d menus, want 4:\n%s", n, run)
+	if n := strings.Count(run, `<span class="actrow-tools"><a class="btn link small rawopen"`); n != 4 {
+		t.Errorf("the folded row's entries carry %d Raw controls, want 4:\n%s", n, run)
 	}
-	if n := strings.Count(rows, `class="actmore-btn"`); n != 5 {
-		t.Errorf("the feed carries %d menus, want one per entry, 5", n)
+	if n := strings.Count(rows, `class="actrow-tools"`); n != 5 {
+		t.Errorf("the feed carries %d Raw controls, want one per entry, 5", n)
 	}
 	if strings.Contains(rows, `class="badge`) {
 		t.Errorf("a row whose sentence says its verb still carries a badge:\n%s", rows)

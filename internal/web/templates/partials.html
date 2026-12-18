@@ -723,11 +723,11 @@
       {{/* The rows a run counts, each with its own time and menu. */}}
       {{if .Run}}<details class="actrun"><summary>{{tn "%d entry" "%d entries" (len .Run)}}</summary>
       <ol class="plain actrun-list">{{range .Run}}
-        <li class="actrun-item"><span class="subject">{{sentenceSubject ($.Data.Names.Label .Group.Latest.Entry.ActorID) .ActorHref .Subject .SubjectHref .Group}}</span><span class="muted when">{{whenRel .Group.Latest.Entry.OccurredAt}}</span>{{template "activity-more" ($.Data.More .)}}</li>{{end}}
+        <li class="actrun-item"><span class="subject">{{sentenceSubject ($.Data.Names.Label .Group.Latest.Entry.ActorID) .ActorHref .Subject .SubjectHref .Group}}</span><span class="muted when">{{whenRel .Group.Latest.Entry.OccurredAt}}</span>{{template "activity-tools" ($.Data.RawOpener .)}}</li>{{end}}
       </ol></details>{{end}}
     </div>
     <span class="muted when">{{whenRel .Group.Latest.Entry.OccurredAt}}</span>
-    {{if not .Run}}{{template "activity-more" ($.Data.More .)}}{{end}}
+    {{if not .Run}}{{template "activity-tools" ($.Data.RawOpener .)}}{{end}}
   </li>
 {{else}}
   {{if .Data.Failed}}<li class="empty">{{t "Nothing is shown until the filter reads. Fix the marked term, or start again."}} <a href="/activity">{{t "Clear all"}}</a></li>
@@ -746,10 +746,11 @@
   <a class="via-link" href="{{.ViaHref}}" data-af-term="{{.ViaTerm}}">{{template "via" .Group.Channel}}</a>
 </span>{{end}}
 
-{{/* activity-more is a feed row's overflow menu, the raw entry and its
-     JSON, out of the way until asked for. Takes activityMore. */}}
-{{define "activity-more"}}<button type="button" class="actmore-btn" popovertarget="{{.ID}}" aria-label="{{t "More actions"}}" title="{{t "More actions"}}"><svg aria-hidden="true" width="16" height="16"><use href="/assets/icons.svg#more"/></svg></button>
-<div id="{{.ID}}" class="flowmenu actmore-menu" popover>{{template "raw-open" .Raw}}</div>{{end}}
+{{/* activity-tools is a feed row's Raw and Copy JSON, drawn where the
+     pointer or the keyboard is (830-activity-bar.css). A menu was tried
+     first, but Raw's dialog hands focus back to Raw when it closes, and a
+     closed menu cannot take it. Takes rawOpener. */}}
+{{define "activity-tools"}}<span class="actrow-tools">{{template "raw-open" .}}</span>{{end}}
 
 {{/* via is a recorded change's access channel: an icon and a few words,
      "via SSH" or "via token ci-agent", with every detail the entry recorded

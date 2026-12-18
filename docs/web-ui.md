@@ -1731,8 +1731,8 @@ that matches nothing offers to drop its narrowest term.
 
 On every row the actor's picture and name, the project, the kind of record and the channel are links that
 add that term to the filter; Shift or Alt with the click excludes it instead. Each row ends with when it
-happened, relative, with the exact time on hover or focus, and a More actions button holding Raw and Copy
-JSON. The action is named as a badge only where the sentence cannot say it ("Sync run", "Webhook ping");
+happened, relative, with the exact time on hover or focus, then Raw and Copy JSON, which show when the
+pointer or the keyboard is on the row (always on a touch screen). The action is named as a badge only where the sentence cannot say it ("Sync run", "Webhook ping");
 "alice created INFRA-5" needs no create badge. A long name ends in an ellipsis, with the whole of it on
 hover.
 
@@ -1760,7 +1760,7 @@ for background work. The row's Raw view lists the same details. A task's History
 its Channel column, linked the same way. [audit-log.md](audit-log.md) says what each channel means and
 what is and is not stored.
 
-Raw on a row (in its More actions menu on Activity), and on a row of a task's History, opens the entry as recorded in a dialog: who, what, the
+Raw on a row, and on a row of a task's History, opens the entry as recorded in a dialog: who, what, the
 full time, the source and the sequence number, the fields that changed side by side, and the before and
 after snapshots as indented JSON, each with a Copy button and a Copy all as JSON button for the whole
 entry. Without JavaScript Raw is a link to `?dialog=raw-SEQ`, which draws the same dialog in place.
