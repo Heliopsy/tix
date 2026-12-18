@@ -339,33 +339,42 @@ leading `-` for negation), so only the vocabulary changes.
 
 | Term | Meaning |
 | --- | --- |
-| `actor:ID` | who made the change |
-| `kind:TYPE` | what kind of record it happened to: `task`, `comment`, `project`, `workflow`, `user`, … |
-| `action:NAME`, `type:NAME` | the recorded action, such as `task.created` |
+| `actor:WHO` | who made the change: an actor ID, a handle (`@ada` or `ada`), or `me` |
+| `kind:TYPE` | what kind of record it happened to; `tix audit facets` lists every kind with its label |
+| `action:NAME`, `type:NAME` | the recorded action, such as `task.update`; a trailing `*` matches a prefix, so `action:task.*` is every task action |
+| `project:KEY` | entries about records in a project, by key or ID; a task's comments and artifacts count |
+| `task:REF` | everything about one task: its own entries and those of its comments and artifacts |
+| `since:WHEN`, `until:WHEN` | a time window: an age (`30m`, `12h`, `7d`, `2w`), a date (`2026-01-31`, read in UTC) or an RFC 3339 time; `until:` includes the minute or day it names |
 | `source:NAME` | the surface it arrived through: `cli`, `web`, `api`, `tui`, `system` |
 | `via:CHANNEL` | the access channel: `web`, `api`, `cli-local`, `cli-remote`, `ssh`, `mcp`, `sync`, `import`, `scim`, `caldav`, `system`, `unknown` |
 | `token:NAME` | the API token the change was made with, by name |
-| `text:VALUE`, `q:VALUE`, bare word | free text over the action, the kind, the source and the before and after snapshots |
+| `text:VALUE`, `q:VALUE`, bare word | free text over the action, the kind, the source and the before and after snapshots; a word also matches an actor whose handle or name holds it, and a task reference matches that task's entries |
 
-Every term negates with a leading `-`. Values of one term are alternatives, different terms are conjunctions,
-and every free-text word must appear somewhere in the row.
+Every term except `since:` and `until:` negates with a leading `-`, including `-project:`, `-task:`,
+`-action:task.*` and a bare `-word`. Values of one term are alternatives, different terms are
+conjunctions, and every free-text word must match. A kind, channel or surface nothing records is refused
+with the list that would work, and a project, task or handle that names nothing is refused as not found
+rather than quietly matching no rows.
 
 ```sh
-tix audit ls --filter "kind:task source:web -action:task.deleted"
-tix audit ls --filter "actor:01J0 certificates" -o ndjson
+tix audit ls --filter "kind:task source:web -action:task.delete"
+tix audit ls --filter "task:infra-5 since:7d" -o ndjson
+tix audit ls --filter "project:infra -actor:me action:task.*"
 tix audit ls --filter "via:ssh via:mcp -token:ci-agent"
 ```
 
-`--filter` and the `tix audit ls` flags both apply, so a filter never widens what `--subject-type`, `--actor`
-or `--since` selected. The structured terms are answered by the store; the free text is applied over the rows
-it returns, so a listing keeps reading pages until it has a screenful or has read eight of them, and says on
-stderr how much it discarded.
+The server answers the whole expression in one query, so every surface filters the same way: the CLI sends
+`--filter` as it was typed, the API takes it as `filter=` on `GET /api/v1/audit`, and the browser's Activity
+screen carries it in its link. `--filter` and the `tix audit ls` flags both apply, so a filter never widens
+what `--subject-type`, `--project`, `--actor` or `--since` selected. See [audit-log.md](audit-log.md) for
+the parameters and for `GET /api/v1/audit/facets`, which lists the values worth offering in a picker.
 
 In the terminal interface, `v` opens the activity view and `/` filters it with the same expression, `C` clears
 it. One term is missing there: an event carries no source, because the event log records what happened rather
 than which surface asked for it, so `source:` is refused on the live tail by name and belongs to
-`tix audit ls`. `via:` and `token:` work on the tail, because every event carries its channel and token
-name; see [audit-log.md](audit-log.md).
+`tix audit ls`, as are `project:`, `task:`, `since:` and `until:`, which ask about the stored log.
+`via:` and `token:` work on the tail, because every event carries its channel and token name; see
+[audit-log.md](audit-log.md).
 
 ## Related
 

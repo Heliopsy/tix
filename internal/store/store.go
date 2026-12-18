@@ -809,6 +809,10 @@ type EventTx interface {
 
 	AppendAudit(ctx context.Context, e *core.AuditEntry) error
 	ListAudit(ctx context.Context, f core.AuditFilter) ([]core.AuditEntry, error)
+	// ListAuditValues lists the distinct non-empty values of one audit column,
+	// actor_id or via_token, over the entries outside the hidden projects,
+	// sorted and at most limit of them.
+	ListAuditValues(ctx context.Context, column string, hiddenProjectIDs []string, limit int) ([]string, error)
 
 	GetRetention(ctx context.Context) (*core.RetentionPolicy, error)
 	PutRetention(ctx context.Context, p *core.RetentionPolicy) error

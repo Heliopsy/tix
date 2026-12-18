@@ -47,9 +47,6 @@ func TestAuditFilterSearchesTheSnapshots(t *testing.T) {
 	if strings.Contains(got.out, "router") {
 		t.Fatalf("a free-text search kept an entry it does not describe:\n%s", got.out)
 	}
-	if !strings.Contains(got.err, "filter kept") {
-		t.Fatalf("stderr = %q, want it to say how much the filter discarded", got.err)
-	}
 }
 
 func TestAuditFilterSelectsBySource(t *testing.T) {
@@ -95,25 +92,6 @@ func TestAuditFilterIsRefusedBeforeAnythingIsRead(t *testing.T) {
 	}
 }
 
-func TestAuditScanDoneReadsOnePageWithoutAFilter(t *testing.T) {
-	t.Parallel()
-	if !auditScanDone(false, 0, 50, "more") {
-		t.Error("an unfiltered listing asked for a second page")
-	}
-	if auditScanDone(true, 3, 50, "more") {
-		t.Error("a filtered listing stopped before it had a screenful")
-	}
-	if !auditScanDone(true, 50, 50, "more") {
-		t.Error("a filtered listing kept reading past its limit")
-	}
-	if !auditScanDone(true, 3, 50, "") {
-		t.Error("a filtered listing kept reading past the end of the log")
-	}
-	if auditScanDone(true, 3, 0, "more") {
-		t.Error("a filtered listing with no limit stopped early")
-	}
-}
-
 func TestTenantDialerOpensTheNamedTenant(t *testing.T) {
 	c := newCLI(t)
 	db := filepath.Join(c.home, "switch.db")
@@ -147,5 +125,33 @@ func TestTenantDialerOpensTheNamedTenant(t *testing.T) {
 	}
 	if conn.Close == nil {
 		t.Fatal("the dialled connection cannot be closed")
+	}
+}
+
+func TestAuditFacetsListTheVocabulary(t *testing.T) {
+	c := auditCLI(t)
+	got := c.mustRun("audit", "facets", "-o", "json")
+	for _, want := range []string{`"type": "task"`, `"label": "Tasks"`, `"value": "task.update"`, `"actors"`} {
+		if !strings.Contains(got.out, want) {
+			t.Errorf("the facets lack %s:\n%.2000s", want, got.out)
+		}
+	}
+}
+
+func TestAuditListsATaskAndAProjectReadably(t *testing.T) {
+	c := auditCLI(t)
+	got := c.mustRun("audit", "ls", "--task", "default-1", "--display", "-o", "ndjson")
+	if !strings.Contains(got.out, `"title":"rotate the certificates"`) || strings.Contains(got.out, "router") {
+		t.Errorf("--task default-1 --display does not name that task alone:\n%s", got.out)
+	}
+	byProject := c.mustRun("audit", "ls", "--project", "default", "--subject-type", "task", "-o", "ndjson")
+	if !strings.Contains(byProject.out, "router") || strings.Contains(byProject.out, `"subject_type":"project"`) {
+		t.Errorf("--project default --subject-type task:\n%s", byProject.out)
+	}
+	if r := c.run("audit", "ls", "--project", "nope"); r.code != core.ExitNotFound {
+		t.Errorf("an unknown project exited %d, want %d: %s", r.code, core.ExitNotFound, r.err)
+	}
+	if r := c.run("audit", "ls", "--via", "pigeon"); r.code != core.ExitUsage {
+		t.Errorf("an unknown channel exited %d, want %d: %s", r.code, core.ExitUsage, r.err)
 	}
 }

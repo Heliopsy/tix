@@ -151,7 +151,7 @@ the routes the server registers. The areas are the first segment of each operati
 | agent | `POST /actors`, `PUT /actors/{id}/owner` |
 | api | `GET /openapi.json` |
 | artifact | `GET /artifact-limits`, `GET /tasks/{ref}/artifacts`, `PUT /tasks/{ref}/artifacts` |
-| audit | `GET /audit` |
+| audit | `GET /audit`, `GET /audit/facets` |
 | bundle | `POST /bundles/export`, `POST /bundles/import` |
 | calendar | `GET /calendar`, `POST /calendar`, `PATCH /calendar`, `DELETE /calendar`, `GET /calendar/feeds/{file}`, `POST /calendar/rotate` |
 | claim | `POST /claims/next`, `POST /claims/sweep`, `POST /tasks/{ref}/claim`, `POST /tasks/{ref}/claim/reclaim`, `POST /tasks/{ref}/claim/release`, `POST /tasks/{ref}/claim/renew` |

@@ -217,6 +217,8 @@ const (
 	RouteAudit     = APIPrefix + "/audit"
 	RouteRetention = APIPrefix + "/retention"
 	RoutePrune     = APIPrefix + "/prune"
+	// RouteAuditFacets is what an audit filter can be built from.
+	RouteAuditFacets = APIPrefix + "/audit/facets"
 
 	// RouteHousekeeping reads and sets the housekeeping policy, and
 	// RouteHousekeepingRun applies or previews it once.

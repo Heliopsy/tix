@@ -423,6 +423,11 @@ type HistoryService interface {
 	// ListAudit lists audit entries matching the filter, one keyset-paginated
 	// page at a time, with the cursor for the next page.
 	ListAudit(ctx context.Context, f AuditFilter) ([]AuditEntry, string, error)
+	// AuditFacets lists what an audit filter can be built from: every subject
+	// kind with its label and the actions recorded against it, the access
+	// channels and surfaces with labels, and the API token names and actors
+	// that appear in the part of the log the caller can read.
+	AuditFacets(ctx context.Context) (*AuditFacets, error)
 	// Subscribe streams committed events matching the filter, from the given
 	// sequence number or from now. A sequence number already pruned is invalid.
 	Subscribe(ctx context.Context, f EventFilter) (<-chan Event, error)

@@ -17,11 +17,11 @@ import (
 	"net/url"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/heliopsy/tix/internal/activity"
 	"github.com/heliopsy/tix/internal/core"
 	"github.com/heliopsy/tix/internal/output"
 )
@@ -711,38 +711,7 @@ func (v taskView) HistoryNewestHref() string { return v.taskHref() + "#history" 
 func (v taskView) taskHref() string { return RouteTasks + "/" + url.PathEscape(v.Task.Ref) }
 
 // changedFields names the fields one audit entry altered.
-func changedFields(entry core.AuditEntry) []string {
-	before, after := decodeSnapshot(entry.Before), decodeSnapshot(entry.After)
-	seen := map[string]bool{}
-	for key, value := range after {
-		if !equalJSON(before[key], value) {
-			seen[key] = true
-		}
-	}
-	for key := range before {
-		if _, ok := after[key]; !ok {
-			seen[key] = true
-		}
-	}
-	out := make([]string, 0, len(seen))
-	for key := range seen {
-		out = append(out, key)
-	}
-	sort.Strings(out)
-	return out
-}
-
-// decodeSnapshot reads an audit snapshot into a map, tolerating any shape.
-func decodeSnapshot(raw json.RawMessage) map[string]any {
-	if len(raw) == 0 {
-		return map[string]any{}
-	}
-	out := map[string]any{}
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return map[string]any{}
-	}
-	return out
-}
+func changedFields(entry core.AuditEntry) []string { return activity.ChangedFields(entry) }
 
 // equalJSON compares two decoded values by their encoded form.
 func equalJSON(a, b any) bool {

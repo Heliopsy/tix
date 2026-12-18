@@ -308,7 +308,7 @@ func TestActivitySelectionStaysInsideTheFilteredTail(t *testing.T) {
 	}
 	m, _ = m.reduce(pressKey("v"))
 	m, _ = m.reduce(pressKey("/"))
-	m = typeText(m, "kind:webhook")
+	m = typeText(m, " -kind:task")
 	m, _ = m.reduce(pressKey("enter"))
 	if m.activitySel != 0 {
 		t.Fatalf("selection = %d after everything was filtered out, want 0", m.activitySel)

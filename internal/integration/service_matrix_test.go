@@ -1881,6 +1881,40 @@ var serviceScenarios = []svcScenario{
 		},
 	},
 	{
+		name:   "the audit filter, its facets and its readable rows agree",
+		covers: []string{"AuditFacets"},
+		run: func(t *testing.T, tg target, h *matrixHarness) (sig, error) {
+			p := h.newProject(t, tg)
+			task, err := tg.svc.CreateTask(tg.ctx, core.CreateTaskInput{ProjectRef: p.Key, Title: "read me"})
+			mustf(t, tg, err, "creating the task")
+			_, err = tg.svc.AddComment(tg.ctx, core.TaskRef{ID: task.ID}, "a note")
+			mustf(t, tg, err, "commenting")
+			entries, _, err := tg.svc.ListAudit(tg.ctx, core.AuditFilter{TaskIDs: []string{task.Ref},
+				Expr: "project:" + p.Key + " -kind:comment action:task.*", Display: true})
+			if err != nil {
+				return nil, err
+			}
+			if len(entries) == 0 {
+				t.Errorf("%s: the filter selected none of the task's own entries", tg.name)
+			}
+			rows := make([]string, len(entries))
+			for i, e := range entries {
+				title := ""
+				if e.Display != nil && e.Display.Task != nil {
+					title = e.Display.Task.Title
+				}
+				rows[i] = e.Action + " " + title
+			}
+			_, _, badErr := tg.svc.ListAudit(tg.ctx, core.AuditFilter{Expr: "kind:spaceship"})
+			facets, err := tg.svc.AuditFacets(tg.ctx)
+			if err != nil {
+				return nil, err
+			}
+			return sig{"rows": rows, "bad": core.KindOf(badErr), "kinds": len(facets.Kinds),
+				"actions": len(facets.Actions), "vias": len(facets.Vias)}, nil
+		},
+	},
+	{
 		name:   "the retention policy round-trips",
 		covers: []string{"GetRetention", "PutRetention"},
 		run: func(t *testing.T, tg target, h *matrixHarness) (sig, error) {

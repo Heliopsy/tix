@@ -155,3 +155,36 @@ func TestAnUnreadableActivityWindowIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// The whole expression travels in filter=, so a link built by the CLI or
+// another client opens the same rows here, and the form and its chip keep it.
+func TestTheActivityFeedTakesTheWholeExpression(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	b := f.as("alice")
+	ref := b.createTask("infra", "filtered by expression")
+
+	kept := activityRows(t, b.page("/activity?filter="+url.QueryEscape("project:infra action:task.*")))
+	if !listed(kept, ref) {
+		t.Errorf("project:infra action:task.* dropped a task created in infra:\n%s", kept)
+	}
+	dropped := activityRows(t, b.page("/activity?filter="+url.QueryEscape("-action:task.*")))
+	if listed(dropped, ref) {
+		t.Errorf("-action:task.* kept a task that was only created:\n%s", dropped)
+	}
+
+	page := b.page("/activity?filter=" + url.QueryEscape("-kind:comment") + "&action=task.create")
+	if form := activityFilterForm(t, page); !strings.Contains(form, `name="filter" value="-kind:comment"`) {
+		t.Errorf("the filter form drops the expression:\n%s", form)
+	}
+	chips := activeChips(t, page)
+	if !strings.Contains(chips, "filter -kind:comment") || !strings.Contains(chips, `href="/activity?action=task.create"`) {
+		t.Errorf("the expression has no chip that clears only it:\n%s", chips)
+	}
+
+	resp := b.get("/activity?filter=" + url.QueryEscape("kind:spaceship"))
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("an unknown kind answered %d, not a refusal", resp.StatusCode)
+	}
+}

@@ -4,7 +4,10 @@ package httpapi_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -123,6 +126,36 @@ func TestTaskTreeAndAuditFilters(t *testing.T) {
 			"&source=api&since=2020-01-01T00:00:00Z&until=2030-01-01T00:00:00Z", nil)
 	mustStatus(t, audit, http.StatusOK)
 	_ = audit.Body.Close()
+
+	for _, bad := range []string{"filter=status:todo", "filter=kind:spaceship", "subject_type=spaceship"} {
+		resp := f.call(http.MethodGet, wire.RouteAudit+"?"+bad, nil)
+		mustStatus(t, resp, http.StatusBadRequest)
+		_ = resp.Body.Close()
+	}
+	if resp := f.call(http.MethodGet, wire.RouteAudit+"?task=infra-999", nil); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("an unknown task answered %d, want 404", resp.StatusCode)
+		_ = resp.Body.Close()
+	} else {
+		_ = resp.Body.Close()
+	}
+	var page struct {
+		Items []core.AuditEntry `json:"items"`
+	}
+	shown := f.call(http.MethodGet, wire.RouteAudit+"?display=true&filter="+url.QueryEscape("action:task.* -kind:comment")+
+		"&task="+task.Ref, nil)
+	mustStatus(t, shown, http.StatusOK)
+	if err := json.NewDecoder(shown.Body).Decode(&page); err != nil {
+		t.Fatalf("decoding the audit page: %v", err)
+	}
+	_ = shown.Body.Close()
+	if len(page.Items) == 0 {
+		t.Fatal("the filtered listing is empty")
+	}
+	for _, e := range page.Items {
+		if e.TaskID != task.ID || e.Display == nil || e.Display.SubjectRef == "" || !strings.HasPrefix(e.Action, "task.") {
+			t.Errorf("entry %+v does not match the filter or carries no display", e)
+		}
+	}
 
 	badAudit := f.call(http.MethodGet, wire.RouteAudit+"?since=never", nil)
 	mustStatus(t, badAudit, http.StatusBadRequest)

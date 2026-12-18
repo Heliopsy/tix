@@ -1163,6 +1163,17 @@ var registry = []Operation{
 		TUI: "history",
 	},
 	{
+		Name: "audit.facets", Method: "AuditFacets",
+		Scope: core.ScopeAuditRead,
+		CLI:   "tix audit facets",
+		HTTP:  apiGet(wire.RouteAuditFacets),
+		// The Activity screen offers the token names and actions it lists.
+		Web: webGet(web.RouteActivity, tplActivity),
+		Exempt: []Exemption{
+			off(SurfaceTUI, "the terminal history view is reached from a task or project and filters nothing, so it has no picker to fill"),
+		},
+	},
+	{
 		Name: "event.subscribe", Method: "Subscribe", Contract: Contract{Body: None{}, Resp: None{}, Status: http.StatusSwitchingProtocols},
 		Scope: core.ScopeEventSubscribe,
 		CLI:   "tix watch",

@@ -216,37 +216,32 @@ func newAuditCmd(g *globals) *cobra.Command {
 		Args:    noArgs,
 		RunE:    helpRunner,
 	}
-	cmd.AddCommand(auditLsCmd(g))
+	cmd.AddCommand(auditLsCmd(g), auditFacetsCmd(g))
 	return cmd
 }
 
-// auditScanPages bounds how many store pages one filtered listing may read
-// while looking for a screenful of matches. The structured parts of a filter
-// are answered by the store itself, so they need one page; only the free text
-// and the negated terms can leave a page with nothing on it, and this is what
-// stops a word that matches nothing from walking the whole audit table. A
-// listing that hits the bound still reports its cursor, so the reader can
-// carry on rather than being told the search is over.
-const auditScanPages = 8
-
 func auditLsCmd(g *globals) *cobra.Command {
-	var subjectType, subjectID, since, until, cursor, expr string
-	var actors, actions, vias, tokens []string
+	var subjectID, since, until, cursor, expr string
+	var subjectTypes, actors, actions, vias, tokens, projects, tasks []string
 	var limit int
+	var display bool
 	cmd := &cobra.Command{
 		Use:     "ls",
 		Aliases: []string{"list"},
 		Short:   "List audit entries",
 		Long: "List audit entries, newest first, streamed as they are read.\n\n" +
-			"--filter takes the same expression the activity screen's search and dropdowns build: " +
+			"--filter takes the same expression the activity screen and GET /api/v1/audit?filter= take: " +
 			strings.Join(query.ActivityKeys, ", ") + ". " + query.ActivitySyntaxHint() + ".\n" +
+			"The server answers the whole filter, so every page is full and --cursor carries on where it stopped. " +
 			"A filter and the flags above it both apply, so a filter never widens what a flag selected.\n\n" +
-			"Exit codes: 2 unreadable filter, 5 permission denied.",
+			"Exit codes: 2 unreadable filter, 3 unknown project, task or actor, 5 permission denied.",
 		Example: "  tix audit ls --subject-type task -o ndjson\n" +
-			"  tix audit ls --via ssh --via mcp\n" +
+			"  tix audit ls --task infra-5\n" +
+			"  tix audit ls --project infra --via ssh --via mcp\n" +
 			"  tix audit ls --token ci-agent\n" +
-			"  tix audit ls --filter \"kind:task source:web -action:task.deleted\"\n" +
-			"  tix audit ls --filter \"actor:01J0 certificates\"",
+			"  tix audit ls --filter \"kind:task source:web -action:task.delete\"\n" +
+			"  tix audit ls --filter \"action:task.* -actor:me since:7d\"\n" +
+			"  tix audit ls --display -o json",
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			from, err := parseTime(since)
@@ -257,8 +252,7 @@ func auditLsCmd(g *globals) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			activity, err := query.ParseActivity(expr)
-			if err != nil {
+			if _, err := query.ParseActivity(expr); err != nil {
 				return err
 			}
 			channels := make([]core.ViaKind, 0, len(vias))
@@ -273,42 +267,60 @@ func auditLsCmd(g *globals) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			filter := activity.AuditFilter(core.AuditFilter{
-				SubjectType: subjectType, SubjectID: subjectID,
+			filter := core.AuditFilter{
+				Expr: expr, SubjectTypes: subjectTypes, SubjectID: subjectID,
 				ActorIDs: actors, Actions: actions, Vias: channels, Tokens: tokens,
-				Since: from, Until: to,
+				ProjectIDs: projects, TaskIDs: tasks, Since: from, Until: to, Display: display,
 				Page: core.Page{Limit: size, Cursor: cursor},
-			})
+			}
 			conn, ctx, err := g.dial(cmd)
 			if err != nil {
 				return err
 			}
-			return g.streamAudit(ctx, cmd, conn.Service.ListAudit, filter, activity, size)
+			return g.listAudit(ctx, cmd, conn.Service.ListAudit, filter)
 		},
 	}
 	f := cmd.Flags()
-	f.StringVar(&subjectType, "subject-type", "", "restrict to a subject type")
+	f.StringSliceVar(&subjectTypes, "subject-type", nil, "restrict to subject types, such as task or comment, repeatable")
 	f.StringVar(&subjectID, "subject-id", "", "restrict to a subject identifier")
-	f.StringSliceVar(&actors, "actor", nil, "restrict to actors, repeatable")
-	f.StringSliceVar(&actions, "action", nil, "restrict to actions, repeatable")
+	f.StringSliceVar(&projects, "project", nil, "restrict to projects, by key or id, repeatable")
+	f.StringSliceVar(&tasks, "task", nil, "everything about a task and its comments and artifacts, by ref or id, repeatable")
+	f.StringSliceVar(&actors, "actor", nil, "restrict to actors, by id, handle or me, repeatable")
+	f.StringSliceVar(&actions, "action", nil, "restrict to actions, task.* for a prefix, repeatable")
 	f.StringSliceVar(&vias, "via", nil, "restrict to access channels, such as ssh or mcp, repeatable")
 	f.StringSliceVar(&tokens, "token", nil, "restrict to changes made with the API token of this name, repeatable")
 	f.StringVar(&since, "since", "", "only entries at or after this time")
 	f.StringVar(&until, "until", "", "only entries at or before this time")
 	f.StringVar(&expr, "filter", "", "activity filter expression, such as \"kind:task source:web\"")
+	f.BoolVar(&display, "display", false, "add how each entry reads: summary, subject, project and actor")
 	f.StringVar(&cursor, "cursor", "", "continue from a previous page")
 	f.IntVar(&limit, "limit", config.DefaultPageSize, "maximum records to return")
-	_ = cmd.RegisterFlagCompletionFunc("subject-type", fixedCompletion(auditKinds))
+	_ = cmd.RegisterFlagCompletionFunc("subject-type", fixedCompletion(core.AuditKindTypes()))
 	_ = cmd.RegisterFlagCompletionFunc("via", fixedCompletion(viaNames()))
 	return cmd
 }
 
-// auditKinds are the subject types completion offers. They are the kinds the
-// service records, named here so shell completion and the activity filter's
-// kind: term suggest the same words.
-var auditKinds = []string{
-	"task", "comment", "artifact", "project", "workflow", "user",
-	"membership", "session", "api_token", "webhook", "tenant",
+func auditFacetsCmd(g *globals) *cobra.Command {
+	return &cobra.Command{
+		Use:   "facets",
+		Short: "List what the audit log can be filtered by",
+		Long: "List every subject kind with its label and actions, the access channels and surfaces, " +
+			"and the API token names and actors found in the part of the audit log you can read.\n\n" +
+			"Exit codes: 5 permission denied.",
+		Example: "  tix audit facets -o json",
+		Args:    noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			conn, ctx, err := g.dial(cmd)
+			if err != nil {
+				return err
+			}
+			facets, err := conn.Service.AuditFacets(ctx)
+			if err != nil {
+				return err
+			}
+			return g.render(cmd, facets)
+		},
+	}
 }
 
 // viaNames are the access channels completion offers.
@@ -320,61 +332,27 @@ func viaNames() []string {
 	return out
 }
 
-// auditLister is the listing call streamAudit reads pages from.
+// auditLister is the listing call listAudit reads a page from.
 type auditLister func(context.Context, core.AuditFilter) ([]core.AuditEntry, string, error)
 
-// streamAudit writes the entries a filter accepts, reading further pages only
-// while the filter is still discarding rows. With no filter the loop makes
-// exactly the one call the listing has always made.
-func (g *globals) streamAudit(ctx context.Context, cmd *cobra.Command, list auditLister,
-	filter core.AuditFilter, activity query.ActivityFilter, limit int,
-) error {
+// listAudit writes one page of the entries the filter selects. The server
+// answers the whole filter, so the page is as full as the limit allows and
+// its cursor resumes after its last entry.
+func (g *globals) listAudit(ctx context.Context, cmd *cobra.Command, list auditLister, filter core.AuditFilter) error {
 	out := newList[core.AuditEntry](g, cmd)
-	next, written, scanned := filter.Page.Cursor, 0, 0
-	for page := 0; page < auditScanPages; page++ {
-		filter.Page.Cursor = next
-		entries, after, err := list(ctx, filter)
-		if err != nil {
+	entries, next, err := list(ctx, filter)
+	if err != nil {
+		return out.fail(err)
+	}
+	for _, e := range entries {
+		if err := out.Write(e); err != nil {
 			return out.fail(err)
 		}
-		scanned += len(entries)
-		for _, e := range entries {
-			if !activity.Matches(query.AuditRow(e)) {
-				continue
-			}
-			if err := out.Write(e); err != nil {
-				return out.fail(err)
-			}
-			written++
-		}
-		next = after
-		if auditScanDone(activity.Active(), written, limit, next) {
-			break
-		}
-	}
-	if activity.Active() && scanned > written {
-		g.diag(cmd, "filter kept %d of %d entries read", written, scanned)
 	}
 	if next != "" {
 		g.diag(cmd, "more results available; next cursor %s", next)
 	}
 	return out.Close()
-}
-
-// auditScanDone reports whether a listing has read enough: always after one
-// page when no filter is discarding rows, and otherwise once the page limit
-// is filled or the log runs out.
-func auditScanDone(active bool, written, limit int, next string) bool {
-	switch {
-	case !active:
-		return true
-	case next == "":
-		return true
-	case limit > 0 && written >= limit:
-		return true
-	default:
-		return false
-	}
 }
 
 // newWebhookCmd builds the webhook command group.

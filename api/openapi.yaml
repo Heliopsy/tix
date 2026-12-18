@@ -1085,27 +1085,63 @@ paths:
               - asc
               - desc
             type: string
-        - description: SubjectType keeps entries about one kind of record, such as
-            task, project or workflow.
+        - description: 'Filter is an activity filter expression, the language of `tix
+            audit ls --filter`: actor:, kind:, action: (task.* for a prefix), project:,
+            task:, source:, via:, token:, since:, until: and bare words, each negated
+            with a leading -. It applies together with every other parameter. An unreadable
+            expression is a 400 naming the term.'
+          in: query
+          name: filter
+          schema:
+            type: string
+        - description: SubjectType keeps entries about a kind of record, such as task,
+            comment or project; repeat it for several. GET /audit/facets lists the
+            kinds.
           in: query
           name: subject_type
           schema:
-            type: string
+            items:
+              type: string
+            type: array
         - description: SubjectID keeps entries about one record, named by its ID.
           in: query
           name: subject_id
           schema:
             type: string
-        - description: ActorID keeps entries recorded by an actor, named by ID; repeat
-            it for several.
+        - description: Project keeps entries about records in a project, named by
+            key or ID; repeat it for several. An unknown project is an error.
+          in: query
+          name: project
+          schema:
+            items:
+              type: string
+            type: array
+        - description: ProjectID is project under its older name.
+          in: query
+          name: project_id
+          schema:
+            items:
+              type: string
+            type: array
+        - description: 'Task keeps everything about a task, named by reference such
+            as INFRA-5 or by ID: its own entries and those of its comments and artifacts.
+            Repeat it for several.'
+          in: query
+          name: task
+          schema:
+            items:
+              type: string
+            type: array
+        - description: ActorID keeps entries recorded by an actor, named by ID, handle
+            or me; repeat it for several.
           in: query
           name: actor_id
           schema:
             items:
               type: string
             type: array
-        - description: Action keeps entries of an action such as task.create or project.update;
-            repeat it for several.
+        - description: Action keeps entries of an action such as task.create, or of
+            every action starting with a prefix written task.*; repeat it for several.
           in: query
           name: action
           schema:
@@ -1113,7 +1149,10 @@ paths:
               type: string
             type: array
         - description: Text is a case-insensitive substring searched for in the action,
-            the kind of record, the source and the recorded before and after values.
+            the kind of record, the source, the channel, the token name and the recorded
+            before and after values. It also finds the entries of an actor whose handle
+            or name holds it, and, when it is a task reference, the task's comments
+            and artifacts.
           in: query
           name: text
           schema:
@@ -1155,6 +1194,13 @@ paths:
           schema:
             format: date-time
             type: string
+        - description: 'Display is true to have each entry carry display: a one-sentence
+            summary, the record''s label, task reference and web link, its project
+            and its actor with their picture, as the web Activity screen shows it.'
+          in: query
+          name: display
+          schema:
+            type: boolean
       responses:
         "200":
           content:
@@ -1214,6 +1260,51 @@ paths:
         - audit
       x-tix-openspec:
         - http-api
+  /api/v1/audit/facets:
+    get:
+      description: |-
+        AuditFacets lists what an audit filter can be built from: every subject kind with its label and the actions recorded against it, the access channels and surfaces with labels, and the API token names and actors that appear in the part of the log the caller can read.
+
+        Command line: `tix audit facets`.
+      operationId: audit.facets
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditFacets'
+          description: 'AuditFacets is what an audit filter can be built from: the
+            vocabulary the service records and, for the parts that depend on use,
+            what the reader''s visible log actually holds.'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - audit:read
+        - session:
+            - audit:read
+      summary: 'AuditFacets lists what an audit filter can be built from: every subject
+        kind with its label and the actions recorded against it, the access channels
+        and surfaces with labels, and the API token names and actors that appear in
+        the part of the log the caller can read'
+      tags:
+        - audit
   /api/v1/auth/invites/{token}:
     get:
       description: PreviewInvite describes the invite an invite token accepts, without
@@ -15863,6 +15954,91 @@ components:
           format: int64
           type: integer
       type: object
+    AuditAction:
+      description: AuditAction is one action the service records, the words a picker
+        shows for it, and the kinds it is recorded against; bundle.import, for one,
+        is recorded against everything an import writes.
+      properties:
+        kinds:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        label:
+          type: string
+        value:
+          type: string
+      type: object
+    AuditActor:
+      description: AuditActor is an actor as an audit row or picker shows them.
+      properties:
+        avatar_url:
+          description: AvatarURL is the API path of the actor's picture, absent when
+            they have none.
+          type: string
+        handle:
+          description: Handle is the actor's handle, empty when it could not be read.
+          type: string
+        id:
+          description: 'ID is the actor''s identifier, which actor_id and actor: select
+            by.'
+          type: string
+        kind:
+          $ref: '#/components/schemas/ActorKind'
+          description: Kind is user, agent or system, empty when it could not be read.
+        name:
+          description: 'Name is what to call them: the handle, or a generated name
+            for an actor the reader cannot look up.'
+          type: string
+      type: object
+    AuditChoice:
+      description: AuditChoice is one value a picker offers and the words it shows
+        for it.
+      properties:
+        label:
+          type: string
+        value:
+          type: string
+      type: object
+    AuditDisplay:
+      description: 'AuditDisplay is an audit entry as a person reads it, filled in
+        when a listing asks for it: the same words and links the web Activity screen
+        shows.'
+      properties:
+        actor:
+          $ref: '#/components/schemas/AuditActor'
+          description: Actor is who made the change, absent for a system change.
+        kind_label:
+          description: KindLabel is the plural label of the entry's subject kind.
+          type: string
+        project:
+          $ref: '#/components/schemas/AuditProject'
+          description: Project is the project the record belongs to, when the reader
+            can see it.
+        subject_label:
+          description: SubjectLabel names the record, such as INFRA-5 or "a comment
+            on INFRA-5".
+          type: string
+        subject_link:
+          description: SubjectLink is the web path of the record, relative to the
+            server.
+          type: string
+        subject_ref:
+          description: SubjectRef is the reference of the task the entry is about,
+            for a task, a comment or an artifact the reader can see.
+          type: string
+        summary:
+          description: Summary is one sentence saying who did what to what.
+          type: string
+        task:
+          $ref: '#/components/schemas/AuditTask'
+          description: Task is the task the record is or hangs off, when the reader
+            can see it.
+        verb:
+          description: Verb is create, update, delete, expire or other.
+          type: string
+      type: object
     AuditEntry:
       description: AuditEntry is one append-only record of a change.
       properties:
@@ -15879,6 +16055,10 @@ components:
         before:
           description: Before is the record as JSON before the change. Absent for
             a creation.
+        display:
+          $ref: '#/components/schemas/AuditDisplay'
+          description: Display is the entry as a person reads it, present when the
+            listing asked for it.
         occurred_at:
           description: OccurredAt is when the change was made, RFC 3339.
           format: date-time
@@ -15896,6 +16076,10 @@ components:
         subject_type:
           description: SubjectType is the kind of record changed, such as "task".
           type: string
+        task_id:
+          description: 'TaskID is the task the entry is about: the task itself, or
+            the task a comment or artifact hangs off. Absent for any other record.'
+          type: string
         tenant_id:
           description: TenantID is the tenant the entry belongs to.
           type: string
@@ -15904,6 +16088,108 @@ components:
           description: Via is the access channel the change arrived through and what
             identified the caller on it. Kind is unknown on an entry recorded before
             channels were.
+      type: object
+    AuditFacets:
+      description: 'AuditFacets is what an audit filter can be built from: the vocabulary
+        the service records and, for the parts that depend on use, what the reader''s
+        visible log actually holds.'
+      properties:
+        actions:
+          description: Actions are every action the service records, with labels,
+            in kind order.
+          items:
+            $ref: '#/components/schemas/AuditAction'
+          type:
+            - array
+            - "null"
+        actors:
+          description: Actors are the actors who made entries the reader can see,
+            by name.
+          items:
+            $ref: '#/components/schemas/AuditActor'
+          type:
+            - array
+            - "null"
+        kinds:
+          description: Kinds are every subject kind with its label and actions.
+          items:
+            $ref: '#/components/schemas/AuditKind'
+          type:
+            - array
+            - "null"
+        sources:
+          description: Sources are the surfaces, with labels.
+          items:
+            $ref: '#/components/schemas/AuditChoice'
+          type:
+            - array
+            - "null"
+        tokens:
+          description: Tokens are the API token names entries the reader can see were
+            made with, sorted.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        vias:
+          description: Vias are the access channels, with labels.
+          items:
+            $ref: '#/components/schemas/AuditChoice'
+          type:
+            - array
+            - "null"
+      type: object
+    AuditKind:
+      description: 'AuditKind is one kind of record the audit log names as a subject:
+        the subject_type an entry carries, the words a picker and a sentence show
+        for it, and the actions the service records against it.'
+      properties:
+        actions:
+          description: Actions are the actions recorded against the kind, in reading
+            order.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        label:
+          description: 'Label names the kind in a picker, plural: Tasks.'
+          type: string
+        noun:
+          description: 'Noun names one record of the kind in a sentence: a task.'
+          type: string
+        type:
+          description: Type is the subject_type entries of this kind carry, such as
+            task.
+          type: string
+      type: object
+    AuditProject:
+      description: AuditProject is the project an audit row belongs to, as a row shows
+        it.
+      properties:
+        color:
+          description: 'ProjectColor is a project''s colour: one swatch of the fixed
+            palette, which every scheme renders with its own tuned shade, or a custom
+            #rrggbb value, which every scheme renders as near to itself as stays legible.'
+          type: string
+        id:
+          type: string
+        key:
+          type: string
+        name:
+          type: string
+      type: object
+    AuditTask:
+      description: AuditTask is the task an audit row is about, or that its comment
+        or artifact hangs off, as a row shows it.
+      properties:
+        id:
+          type: string
+        ref:
+          type: string
+        title:
+          type: string
       type: object
     AvatarFile:
       description: AvatarFile is an image a caller uploads as an actor's picture.

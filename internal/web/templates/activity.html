@@ -27,6 +27,7 @@
   <datalist id="activity-actions">{{range $v.Actions}}<option value="{{.}}">{{end}}</datalist>
   <label class="windowbound"><span>{{t "From"}}</span> <input type="datetime-local" name="from" value="{{$v.Query.FromInput}}"></label>
   <label class="windowbound"><span>{{t "To"}}</span> <input type="datetime-local" name="to" value="{{$v.Query.ToInput}}"></label>
+  {{if $v.Query.Filter}}<input type="hidden" name="filter" value="{{$v.Query.Filter}}">{{end}}
   {{if $v.Query.Source}}<input type="hidden" name="source" value="{{$v.Query.Source}}">{{end}}
   {{if $v.Query.Actor}}<input type="hidden" name="actor" value="{{$v.Query.Actor}}">{{end}}
   <button class="secondary" type="submit">{{t "Filter"}}</button>
@@ -35,6 +36,7 @@
 {{if $v.Query.Active}}
 <p class="activechips">
   <span class="muted">{{t "Showing"}}</span>
+  {{if $v.Query.Filter}}<a class="chip removable" href="{{$v.Query.Without "filter"}}">{{t "filter %s" $v.Query.Filter}}{{template "icon" "x"}}<span class="sr-only"> {{t "(remove this filter)"}}</span></a>{{end}}
   {{if $v.Query.Text}}<a class="chip removable" href="{{$v.Query.Without "q"}}">{{t "matching “%s”" $v.Query.Text}}{{template "icon" "x"}}<span class="sr-only"> {{t "(remove this filter)"}}</span></a>{{end}}
   {{if $v.Query.Actor}}<a class="chip removable" href="{{$v.Query.Without "actor"}}">{{if $v.ActorLabel}}{{t "by %s" $v.ActorLabel}}{{else}}{{t "by %s" $v.Query.Actor}}{{end}}{{template "icon" "x"}}<span class="sr-only"> {{t "(remove this filter)"}}</span></a>{{end}}
   {{if $v.Query.Kind}}<a class="chip removable" href="{{$v.Query.Without "kind"}}">{{$v.Query.Kind}}{{template "icon" "x"}}<span class="sr-only"> {{t "(remove this filter)"}}</span></a>{{end}}

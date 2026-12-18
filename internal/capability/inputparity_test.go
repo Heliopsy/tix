@@ -183,7 +183,8 @@ var inputReaches = []inputReach{
 	{"tix audit ls", core.AuditFilter{}, map[string]string{
 		"subject_type": "--subject-type", "subject_id": "--subject-id", "actor_ids": "--actor",
 		"actions": "--action", "sources": "--filter", "vias": "--via", "tokens": "--token", "since": "--since", "until": "--until",
-		"text": "--filter", "page": "--cursor",
+		"text": "--filter", "page": "--cursor", "subject_types": "--subject-type", "project_ids": "--project",
+		"task_ids": "--task", "filter": "--filter", "exclude": "--filter", "display": "--display",
 	}},
 	{"tix events", core.EventPollInput{}, map[string]string{
 		"since_seq": "--since", "types": "--type", "project_ids": "--project", "limit": "--limit", "wait": "--wait",

@@ -5,9 +5,9 @@ package web
 import (
 	"net/http"
 	"net/url"
-	"strings"
 	"sync"
 
+	"github.com/heliopsy/tix/internal/activity"
 	"github.com/heliopsy/tix/internal/core"
 )
 
@@ -409,29 +409,4 @@ func shortID(id string) string {
 // actionVerb reduces an audit action or event type to the kind of change it
 // records, so the feed can mark a creation apart from a deletion without
 // enumerating every action the product will ever record.
-func actionVerb(action string) string {
-	_, verb, found := strings.Cut(action, ".")
-	if !found {
-		verb = action
-	}
-	switch {
-	case strings.HasPrefix(verb, "creat"), strings.HasPrefix(verb, "add"),
-		strings.HasPrefix(verb, "restor"), strings.HasPrefix(verb, "import"):
-		return "create"
-	case strings.HasPrefix(verb, "delet"), strings.HasPrefix(verb, "remov"),
-		strings.HasPrefix(verb, "revok"), strings.HasPrefix(verb, "prun"),
-		strings.HasPrefix(verb, "archiv"):
-		return "delete"
-	case strings.HasPrefix(verb, "updat"), strings.HasPrefix(verb, "edit"),
-		strings.HasPrefix(verb, "transition"), strings.HasPrefix(verb, "put"),
-		strings.HasPrefix(verb, "mov"):
-		return "update"
-	// A lease running out is the one entry nobody performed, and the only one
-	// that records work being dropped rather than done. It read as "other",
-	// the same mark a history gives an action this build has no opinion on.
-	case strings.HasPrefix(verb, "expir"), strings.HasPrefix(verb, "lease_expir"):
-		return "expire"
-	default:
-		return "other"
-	}
-}
+func actionVerb(action string) string { return activity.Verb(action) }

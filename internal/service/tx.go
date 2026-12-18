@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/heliopsy/tix/internal/core"
@@ -97,7 +98,27 @@ func (m *mutation) Audit(action, subjectType, subjectID string, before, after an
 	if subjectType == "project" {
 		m.audits[len(m.audits)-1].ProjectID = subjectID
 	}
+	m.audits[len(m.audits)-1].TaskID = auditTaskID(subjectType, subjectID, a, b)
 	return nil
+}
+
+// auditTaskID is the task an entry is about: a task's own identifier, or the
+// task_id a comment or artifact snapshot carries. Empty for anything else.
+func auditTaskID(subjectType, subjectID string, after, before json.RawMessage) string {
+	switch subjectType {
+	case "task":
+		return subjectID
+	case "comment", "artifact":
+		for _, raw := range []json.RawMessage{after, before} {
+			var snapshot struct {
+				TaskID string `json:"task_id"`
+			}
+			if len(raw) > 0 && json.Unmarshal(raw, &snapshot) == nil && snapshot.TaskID != "" {
+				return snapshot.TaskID
+			}
+		}
+	}
+	return ""
 }
 
 // Record queues the audit entry and the event for one change together, so a

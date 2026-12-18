@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/heliopsy/tix/internal/core"
 	"github.com/heliopsy/tix/internal/query"
@@ -71,6 +72,9 @@ func TestParseActivityRejectsBadExpressions(t *testing.T) {
 		{"unknown key", "status:todo", `unknown activity filter key "status"`},
 		{"empty value", "kind:", `has no value`},
 		{"unknown source", "source:carrier-pigeon", `unknown source "carrier-pigeon"`},
+		{"unknown kind", "kind:spaceship", `unknown kind "spaceship"`},
+		{"unreadable since", "since:yesterday", `time "yesterday"`},
+		{"negated until", "-until:2026-01-01", "cannot be negated"},
 		{"unterminated quote", `q:"open`, "unterminated quote"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -192,55 +196,87 @@ func TestAuditRowCarriesWhatTheFilterAsksAbout(t *testing.T) {
 	}
 }
 
-func TestActivityFilterPushesWhatTheStoreCanAnswer(t *testing.T) {
+func TestActivityFilterFoldsEveryTermIntoTheAuditFilter(t *testing.T) {
 	t.Parallel()
-	f, err := query.ParseActivity("actor:u1 kind:task action:task.created source:web -kind:comment")
+	f, err := query.ParseActivity(`actor:u1 kind:task kind:comment action:task.* source:web project:infra ` +
+		`task:infra-5 rotate -kind:webhook -actor:me -action:task.delete -project:web -task:web-2 -noise ` +
+		`-source:system -via:ssh -token:laptop since:2026-01-02 until:2026-01-31`)
 	if err != nil {
 		t.Fatalf("ParseActivity: %v", err)
 	}
-	got := f.AuditFilter(core.AuditFilter{ActorIDs: []string{"u9"}})
-	if !reflect.DeepEqual(got.ActorIDs, []string{"u9", "u1"}) {
-		t.Errorf("actor ids = %v, want the flag's and the filter's", got.ActorIDs)
+	got, err := f.AuditFilter(time.Now())
+	if err != nil {
+		t.Fatalf("AuditFilter: %v", err)
 	}
-	if got.SubjectType != "task" {
-		t.Errorf("subject type = %q, want the single kind pushed down", got.SubjectType)
+	for name, pair := range map[string][2]any{
+		"actors":            {got.ActorIDs, []string{"u1"}},
+		"kinds":             {got.SubjectTypes, []string{"task", "comment"}},
+		"actions":           {got.Actions, []string{"task.*"}},
+		"sources":           {got.Sources, []core.Source{core.SourceWeb}},
+		"projects":          {got.ProjectIDs, []string{"infra"}},
+		"tasks":             {got.TaskIDs, []string{"infra-5"}},
+		"words":             {got.Words, []core.AuditWord{{Text: "rotate"}}},
+		"excluded kinds":    {got.Exclude.SubjectTypes, []string{"webhook"}},
+		"excluded actors":   {got.Exclude.ActorIDs, []string{"me"}},
+		"excluded actions":  {got.Exclude.Actions, []string{"task.delete"}},
+		"excluded projects": {got.Exclude.ProjectIDs, []string{"web"}},
+		"excluded tasks":    {got.Exclude.TaskIDs, []string{"web-2"}},
+		"excluded words":    {got.Exclude.Words, []core.AuditWord{{Text: "noise"}}},
+		"excluded sources":  {got.Exclude.Sources, []core.Source{core.SourceSystem}},
+		"excluded vias":     {got.Exclude.Vias, []core.ViaKind{core.ViaSSH}},
+		"excluded tokens":   {got.Exclude.Tokens, []string{"laptop"}},
+	} {
+		if !reflect.DeepEqual(pair[0], pair[1]) {
+			t.Errorf("%s = %#v, want %#v", name, pair[0], pair[1])
+		}
 	}
-	if !reflect.DeepEqual(got.Actions, []string{"task.created"}) {
-		t.Errorf("actions = %v", got.Actions)
+	if got.Since == nil || !got.Since.Equal(time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)) {
+		t.Errorf("since = %v, want the start of 2 January", got.Since)
 	}
-	if !reflect.DeepEqual(got.Sources, []core.Source{core.SourceWeb}) {
-		t.Errorf("sources = %v", got.Sources)
+	if got.Until == nil || !got.Until.Equal(time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC).Add(-time.Nanosecond)) {
+		t.Errorf("until = %v, want the end of 31 January", got.Until)
 	}
 }
 
-func TestActivityFilterLeavesASubjectTypeTheCallerNamed(t *testing.T) {
+func TestActivityTimeReadsEveryForm(t *testing.T) {
 	t.Parallel()
-	f, err := query.ParseActivity("kind:task")
-	if err != nil {
-		t.Fatalf("ParseActivity: %v", err)
+	now := time.Date(2026, 3, 10, 12, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		value string
+		until bool
+		want  time.Time
+	}{
+		{"2026-01-02T03:04:05+02:00", false, time.Date(2026, 1, 2, 1, 4, 5, 0, time.UTC)},
+		{"2026-01-02", false, time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)},
+		{"2026-01-02T09:30", true, time.Date(2026, 1, 2, 9, 31, 0, 0, time.UTC).Add(-time.Nanosecond)},
+		{"30m", false, now.Add(-30 * time.Minute)},
+		{"12h", false, now.Add(-12 * time.Hour)},
+		{"7d", false, now.AddDate(0, 0, -7)},
+		{"2w", false, now.AddDate(0, 0, -14)},
+	} {
+		got, err := query.ActivityTime(tc.value, now, tc.until)
+		if err != nil || !got.Equal(tc.want) {
+			t.Errorf("ActivityTime(%q) = %v, %v; want %v", tc.value, got, err, tc.want)
+		}
 	}
-	got := f.AuditFilter(core.AuditFilter{SubjectType: "comment"})
-	if got.SubjectType != "comment" {
-		t.Errorf("subject type = %q, want the caller's flag kept", got.SubjectType)
-	}
-	entry := core.AuditEntry{SubjectType: "comment"}
-	if f.Matches(query.AuditRow(entry)) {
-		t.Error("a row the filter contradicts was matched anyway")
+	for _, bad := range []string{"yesterday", "7y", "d", "-3d"} {
+		if _, err := query.ActivityTime(bad, now, false); !core.IsKind(err, core.KindInvalid) {
+			t.Errorf("ActivityTime(%q) = %v, want invalid", bad, err)
+		}
 	}
 }
 
-func TestActivityFilterDoesNotPushTwoKinds(t *testing.T) {
+func TestActionPatternsMatchAPrefix(t *testing.T) {
 	t.Parallel()
-	f, err := query.ParseActivity("kind:task kind:comment")
+	f, err := query.ParseActivity("action:task.* -action:task.delete")
 	if err != nil {
-		t.Fatalf("ParseActivity: %v", err)
+		t.Fatal(err)
 	}
-	if got := f.AuditFilter(core.AuditFilter{}); got.SubjectType != "" {
-		t.Errorf("subject type = %q, want nothing pushed for two kinds", got.SubjectType)
-	}
-	for _, kind := range []string{"task", "comment"} {
-		if !f.Matches(query.AuditRow(core.AuditEntry{SubjectType: kind})) {
-			t.Errorf("kind %q was not matched in memory", kind)
+	for action, want := range map[string]bool{
+		"task.create": true, "task.delete": false, "comment.add": false, "taskish.create": false,
+	} {
+		if got := f.Matches(query.AuditRow(core.AuditEntry{Action: action})); got != want {
+			t.Errorf("Matches(%q) = %v, want %v", action, got, want)
 		}
 	}
 }
@@ -254,6 +290,17 @@ func TestUnsupportedForEventsNamesSource(t *testing.T) {
 		}
 		if got := f.UnsupportedForEvents(); !reflect.DeepEqual(got, []string{"source"}) {
 			t.Errorf("UnsupportedForEvents(%q) = %v, want [source]", expr, got)
+		}
+	}
+	for expr, want := range map[string]string{
+		"project:infra": "project", "-task:infra-5": "task", "since:7d": "since or until",
+	} {
+		f, err := query.ParseActivity(expr)
+		if err != nil {
+			t.Fatalf("ParseActivity(%q): %v", expr, err)
+		}
+		if got := f.UnsupportedForEvents(); !reflect.DeepEqual(got, []string{want}) {
+			t.Errorf("UnsupportedForEvents(%q) = %v, want [%s]", expr, got, want)
 		}
 	}
 	f, err := query.ParseActivity("kind:task actor:u1 word")

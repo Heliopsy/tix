@@ -855,6 +855,9 @@ func (f *fakeService) ListAudit(_ context.Context, filter core.AuditFilter) ([]c
 	}
 	return f.audit, f.auditCursor, nil
 }
+func (f *fakeService) AuditFacets(context.Context) (*core.AuditFacets, error) {
+	return &core.AuditFacets{}, nil
+}
 func (f *fakeService) Prune(context.Context, core.PruneInput) (*core.PruneResult, error) {
 	return nil, nil
 }
