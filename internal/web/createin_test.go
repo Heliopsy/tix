@@ -119,7 +119,10 @@ func TestQuickAddCompletesOnlyTheStatesANewTaskMayStartIn(t *testing.T) {
 	b := f.as("alice")
 	startOnlyInTodo(t, f)
 	data := between(t, b.page("/projects/infra"), `<script type="application/json" id="quickadd-suggest">`, "</script>")
-	status := data[strings.Index(data, `"status":`):]
+	_, status, ok := strings.Cut(data, `"status":`)
+	if !ok {
+		t.Fatalf("the quick-add data carries no states: %s", data)
+	}
 	if !strings.Contains(status, `"k":"todo"`) || strings.Contains(status, `"k":"doing"`) || strings.Contains(status, `"k":"done"`) {
 		t.Errorf("the quick-add box completes the wrong states: %s", status)
 	}
