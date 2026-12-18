@@ -5,7 +5,7 @@ package i18n
 // The Activity screen's filter bar: Add filter, the presets, the pills and
 // the time window.
 func init() {
-	register(French, map[string]string{
+	register(French, map[string]string{ // #nosec G101 -- interface text keyed by its English, not credentials
 		"(excluded)":                   "(exclu)",
 		"(in force, choose to remove)": "(actif, choisir pour retirer)",
 		"Add filter":                   "Ajouter un filtre",

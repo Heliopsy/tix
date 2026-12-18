@@ -222,8 +222,8 @@ func TestTheTaskProjectAndActorScreensLeadToTheirActivity(t *testing.T) {
 	if !strings.Contains(history, `href="`+feedHref("task:"+strings.ToUpper(ref))+`"`) {
 		t.Errorf("the task's history does not lead to its activity:\n%s", history)
 	}
-	tools := between(t, b.page("/projects/infra"), `<div class="pagehead-tools">`, "</div>")
-	if !strings.Contains(tools, `href="`+feedHref("project:infra")+`"`) {
+	tools := between(t, b.page("/projects/infra"), `<div class="meta projhead-meta pagehead-sub">`, "</div>\n  </div>")
+	if !strings.Contains(tools, `<a class="projhead-fields projhead-activity" href="`+feedHref("project:infra")+`">`) {
 		t.Errorf("the project page does not lead to its activity:\n%s", tools)
 	}
 	recent := between(t, b.page("/actors/alice"), `<div class="sechead"><h2 id="actor-recent">`, "</div>")

@@ -238,6 +238,8 @@
 .actrow-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .actrow-meta {
   display: flex;
+  min-width: 0;
+  max-width: 100%;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px var(--space-3);
@@ -253,7 +255,9 @@
   text-decoration: none;
 }
 .actrow-proj:hover, .actrow-kind:hover { color: var(--ink); text-decoration: underline; }
-.actrow-proj .proj-icon { width: 14px; height: 14px; }
+.actrow-proj { min-width: 0; max-width: 100%; }
+.actrow-proj > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.actrow-proj img.proj-icon, .actrow-proj svg.proj-icon { width: 14px; height: 14px; }
 .actfeed .via-link { margin-left: 0; }
 .actfeed .via { font-size: var(--text-xs); }
 .actfeed .muted.when { margin-left: 0; font-size: var(--text-xs); padding-top: 4px; }
@@ -304,6 +308,9 @@
   .actfeed > li.actrow { grid-template-columns: 24px minmax(0, 1fr); }
   .actrow-av .avatar, .actrow-av.is-system { width: 24px; height: 24px; }
   .actfeed .muted.when { grid-column: 2; padding-top: 0; }
+  /* A project page's header line has no room for one more link on a phone,
+     where the tasks would start below the fold's budget. */
+  .projhead-activity { display: none; }
 }
 
 /* A finger needs more than a 24px pill part. */
