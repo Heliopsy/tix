@@ -368,6 +368,8 @@ The server answers the whole expression in one query, so every surface filters t
 screen carries it in its link. `--filter` and the `tix audit ls` flags both apply, so a filter never widens
 what `--subject-type`, `--project`, `--actor` or `--since` selected. See [audit-log.md](audit-log.md) for
 the parameters and for `GET /api/v1/audit/facets`, which lists the values worth offering in a picker.
+The Activity screen draws the expression as pills and builds it from an Add filter menu, quick presets and
+a time control; [web-ui.md](web-ui.md#activity) describes them.
 
 In the terminal interface, `v` opens the activity view and `/` filters it with the same expression, `C` clears
 it. One term is missing there: an event carries no source, because the event log records what happened rather

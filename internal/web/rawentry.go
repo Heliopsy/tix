@@ -5,7 +5,6 @@ package web
 import (
 	"bytes"
 	"encoding/json"
-	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -151,7 +150,7 @@ func actorFeedHref(id string) string {
 	if id == "" {
 		return ""
 	}
-	return RouteActivity + "?" + url.Values{"actor": {id}}.Encode()
+	return activityQuery{}.WithActor(id)
 }
 
 // prettyJSON is a recorded snapshot indented for reading. Markup characters

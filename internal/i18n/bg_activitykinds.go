@@ -18,6 +18,5 @@ func init() {
 		"App pairings":              "Сдвоявания с приложението",
 		"Calendar feeds":            "Календарни емисии",
 		"Sync sources":              "Източници за синхронизиране",
-		"filter %s":                 "филтър %s",
 	})
 }

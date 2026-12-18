@@ -1699,35 +1699,66 @@ what the leaderboard does and does not measure.
 
 ## Activity
 
-`/activity` is the tenant's audit log as a feed, newest first, grouped by record, and it updates as
-events arrive. It is the browser's `tix audit ls` and the terminal's history view. The filter bar is a
-plain `GET` form, so a narrowed feed is a link somebody can send: `q` searches the records (a task
-reference such as `infra-5` works, as does a person's name), `kind` picks a kind of record from the
-same list the API's `GET /api/v1/audit/facets` returns, `via` the
-channel a change came through (web, API token, CLI on the database, CLI through a server, SSH, MCP, sync,
-import, system, or unknown for entries older than the channel), `token` the API token by name, `action`
-the action an entry records, matched exactly (`task.create`, `task.update`; the box suggests the actions
-on the page), and `from` and `to` a time window, picked as a date and time and read in your own time zone.
-`to` includes the minute it names, and a bare date in a typed link (`to=2026-11-12`) includes that whole
-day. The actor's name on any row narrows to that actor. A `source` link from before the channel existed
-still filters by surface.
+`/activity` is the tenant's audit log as a feed, newest first, grouped by record, under a heading for
+each day (Today, Yesterday, then the date in your own time zone), and it updates as events arrive. It is
+the browser's `tix audit ls` and the terminal's history view.
 
-Every row ends with its channel as an icon and a few words: "via web", "via SSH", "via token ci-agent",
+The whole filter is one expression in the `filter` parameter, the language `tix audit ls --filter` and the
+API's `filter` take ([filtering.md](filtering.md#filtering-activity)), so a narrowed feed is a link somebody can
+send. The filter bar has four parts:
+
+- **The box** holds the expression: `actor:me -kind:session since:7d`. It completes keys and values as you
+  type (people, projects, kinds, actions, channels, tokens), `/` focuses it, and Enter applies it. Arrow
+  Down in an empty box opens Add filter.
+- **Add filter** lists everything you can narrow by, in sections: Person (you first, then everybody the log
+  names, with their pictures), Project (with its colour), Kind (grouped), Action (grouped by kind),
+  Channel and Token. Choosing an option adds its term, choosing one already in force takes it out, and
+  choosing two from one section means either of them. The slashed circle beside an option excludes it
+  instead, and so does Shift or Alt with the click or with Enter. With JavaScript a search field at the
+  top narrows every section at once and the arrow keys move through what is left; on a phone the menu
+  rises from the bottom as a sheet.
+- **The time button** names the window in force and offers the last hour, 24 hours, 7 days or 30 days,
+  any time, and a From and To pair read in your own time zone. A To minute includes the whole minute.
+- **Quick filters** under the box switch one thing on or off: Mine, People only (leaves out changes the
+  system, a sync or an import made), Today and This week, and the project you came from when you arrive
+  from a project's page.
+
+Each term in force is a pill: what it selects by, **is** or **is not** (a link that flips it), the value
+with the person's picture or the project's colour, and an x that removes only it. Clear all starts again.
+A term the server cannot answer, an unknown kind or a project that is not there, keeps you on the screen:
+the reason is shown under the box with the term at fault marked, and that pill is marked too. A filter
+that matches nothing offers to drop its narrowest term.
+
+On every row the actor's picture and name, the project, the kind of record and the channel are links that add
+that term to the filter; Shift or Alt with the click excludes it instead. Each row ends with when it happened,
+relative, with the exact time on hover or focus, then Raw and Copy JSON, which show when the pointer or the
+keyboard is on the row (always on a touch screen). The action is named as a badge only where the sentence
+cannot say it ("Sync run", "Webhook ping"); "alice created INFRA-5" needs no create badge. A long name ends in
+an ellipsis, with the whole of it on hover.
+
+Back-to-back entries by one person fold into one row that counts them: entries about the same task,
+whatever was done to it ("nadia updated INFRA-5 6 times and commented 6 times"), or, with no task, the
+same action on the same kind of record ("nadia created 25 API tokens"). A run never crosses a day's
+heading. The count under the sentence opens the entries it stands for, each with its own time and menu,
+and works without JavaScript. The rule is in `internal/activity` (`Page.SameRun` and `Page.RunSentence`),
+so another surface can fold the same way.
+
+The task screen's History tab has **All activity**, leading to the feed narrowed to the task with its
+comments and artifacts (`task:REF`), a project's page has **Activity** (`project:KEY`), and an actor's
+screen has **All activity** (`actor:@HANDLE`).
+
+Links in the older form still open the same rows: `q`, `actor`, `kind`, `source`, `via`, `token`,
+`action`, `from` and `to` are folded into the expression, `from` and `to` read in your time zone, and the
+address is replaced with the `filter` one. An actor named by identifier is written back by handle. The live
+refresh keeps the filter rather than widening back out.
+
+Every row's channel reads as an icon and a few words: "via web", "via SSH", "via token ci-agent",
 "via MCP (token scout-runner)", "via CLI", and "via sync (token ci-runner)" for a sync or import an agent
 started with a token. Hovering it shows what identified the caller: the client
 address, the user agent, the SSH key fingerprint, the token's name and ID, the session reference, the job
-for background work. The row's Raw view lists the same details, and the channel itself links to the feed
-narrowed to that channel and token. A task's History has the same channel in its Channel column, linked the same way.
-[audit-log.md](audit-log.md) says what each channel means and what is and is not stored.
-
-`filter` takes the whole activity expression, `-project:infra action:task.* since:7d` and the rest, and
-the server answers it together with the boxes, so a link built by another tool or copied from
-`tix audit ls --filter` opens the same rows here. The token box and the action box suggest the token
-names and actions the log holds, not only those on the page.
-
-Each active filter is a chip that removes itself, and the live refresh keeps the filter rather than
-widening back out. On the command line the same narrowing is `tix audit ls --filter "kind:task via:web"`;
-[filtering.md](filtering.md) has the expression.
+for background work. The row's Raw view lists the same details. A task's History has the same channel in
+its Channel column, linked the same way. [audit-log.md](audit-log.md) says what each channel means and
+what is and is not stored.
 
 Raw on a row, and on a row of a task's History, opens the entry as recorded in a dialog: who, what, the
 full time, the source and the sequence number, the fields that changed side by side, and the before and

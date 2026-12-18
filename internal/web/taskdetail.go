@@ -707,6 +707,12 @@ func (v taskView) InitialTab() string {
 // HistoryNewestHref is the task screen drawing the newest changes again.
 func (v taskView) HistoryNewestHref() string { return v.taskHref() + "#history" }
 
+// ActivityHref is the Activity screen narrowed to this task, its comments
+// and its artifacts.
+func (v taskView) ActivityHref() string {
+	return activityQuery{Filter: "task:" + output.ShowRef(v.Task.Ref)}.Href("")
+}
+
 // taskHref is the task screen's own address.
 func (v taskView) taskHref() string { return RouteTasks + "/" + url.PathEscape(v.Task.Ref) }
 

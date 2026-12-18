@@ -1,12 +1,10 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 
 /* ------------------------------------------------------------------------
-   The activity filter. Its state lives in the query string, so each active
-   term is shown as its own removable chip: a reader can see exactly what is
-   narrowing the feed and drop one part of it without retyping the rest.
+   The live events screen's filter chips, and the access channel of a
+   recorded change. The Activity screen's own bar is 830-activity-bar.css.
    ------------------------------------------------------------------------ */
 
-.activityfilter { flex-wrap: wrap; }
 .activechips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -8px 0 16px; }
 
 .activechips .chip.removable {
@@ -48,6 +46,3 @@
 .via-link { text-decoration: none; }
 .via-link:hover .via, .via-link:focus-visible .via { color: var(--ink); text-decoration: underline; }
 .feed .via-link { margin-left: 8px; }
-
-.activityfilter .windowbound { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm); color: var(--muted); }
-.activityfilter .windowbound input { flex: 0 1 auto; }

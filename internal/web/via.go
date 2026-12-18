@@ -102,21 +102,6 @@ func newViaView(v core.Via) viaView {
 	return out
 }
 
-// viaChoice is one option of the activity feed's channel control.
-type viaChoice struct {
-	Value core.ViaKind
-	Label string
-}
-
-// viaChoices are the channel filter's options, in core.ViaKinds order.
-func viaChoices() []viaChoice {
-	out := make([]viaChoice, len(core.ViaKinds))
-	for i, k := range core.ViaKinds {
-		out[i] = viaChoice{Value: k, Label: viaChoiceLabels[k]}
-	}
-	return out
-}
-
 // Channel is how this entry's access channel reads.
 func (r historyRow) Channel() viaView { return newViaView(r.Entry.Via) }
 

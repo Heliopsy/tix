@@ -88,7 +88,7 @@ func TestTheActivityFeedShowsEachChannelWithItsDetails(t *testing.T) {
 			t.Errorf("%q chip = %+v, want kind %s with %q in its hover", want.label, c, want.kind, want.detail)
 		}
 	}
-	if !strings.Contains(feed, `href="/activity?token=ci-agent&amp;via=api"`) {
+	if !strings.Contains(feed, `href="`+feedHref("via:api token:ci-agent")+`"`) {
 		t.Errorf("the ci-agent chip does not link to its channel and token:\n%s", feed)
 	}
 	var raws strings.Builder
@@ -112,9 +112,9 @@ func TestTheActivityFeedFiltersByChannelAndToken(t *testing.T) {
 		drop  []string
 		chip  string
 	}{
-		{"via=ssh", "via SSH", []string{"via token ci-agent", "via MCP (token mcp-agent)"}, "via SSH"},
-		{"token=ci-agent", "via token ci-agent", []string{"via SSH", "via MCP (token mcp-agent)"}, "token ci-agent"},
-		{"via=mcp&token=ci-agent", "", []string{"via SSH", "via token ci-agent", "via MCP (token mcp-agent)"}, "via MCP"},
+		{"via=ssh", "via SSH", []string{"via token ci-agent", "via MCP (token mcp-agent)"}, "SSH"},
+		{"token=ci-agent", "via token ci-agent", []string{"via SSH", "via MCP (token mcp-agent)"}, "ci-agent"},
+		{"via=mcp&token=ci-agent", "", []string{"via SSH", "via token ci-agent", "via MCP (token mcp-agent)"}, "MCP"},
 	} {
 		t.Run(tc.query, func(t *testing.T) {
 			page := b.page("/activity?" + tc.query)
@@ -133,12 +133,12 @@ func TestTheActivityFeedFiltersByChannelAndToken(t *testing.T) {
 		})
 	}
 
-	form := between(t, b.page("/activity?via=ssh"), `<form method="get" action="/activity"`, `</form>`)
-	if !strings.Contains(form, `<option value="ssh" selected>SSH</option>`) {
-		t.Errorf("the channel control does not show the channel being filtered by:\n%s", form)
+	menu := addFilterMenu(t, b.page("/activity?via=ssh"))
+	if !strings.Contains(menu, `data-af-term="via:ssh" data-af-exclude="`+feedHref("-via:ssh")+`" data-af-selected`) {
+		t.Errorf("Add filter does not show the channel being filtered by as chosen:\n%s", menu)
 	}
-	if !strings.Contains(form, `name="token"`) {
-		t.Errorf("the filter has no token box:\n%s", form)
+	if !strings.Contains(menu, `data-af-term="token:ci-agent"`) {
+		t.Errorf("Add filter offers no token the log holds:\n%s", menu)
 	}
 	resp := b.get("/activity?via=" + url.QueryEscape("telepathy"))
 	body, _ := io.ReadAll(resp.Body)
@@ -168,7 +168,7 @@ func TestATaskHistoryShowsTheChannelColumn(t *testing.T) {
 	}
 	var linked bool
 	for _, m := range channelCell.FindAllStringSubmatch(region, -1) {
-		if strings.Contains(m[1], `<a class="via-link" href="/activity?token=ci-agent&amp;via=api"`) {
+		if strings.Contains(m[1], `<a class="via-link" href="`+feedHref("via:api token:ci-agent")+`"`) {
 			linked = true
 		}
 	}

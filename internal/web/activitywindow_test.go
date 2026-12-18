@@ -3,6 +3,7 @@
 package web_test
 
 import (
+	"html"
 	"net/http"
 	"net/url"
 	"strings"
@@ -10,14 +11,46 @@ import (
 	"time"
 )
 
-// activityFilterForm is the feed's filter form, and only it.
+// activityFilterForm is the feed's expression box form, and only it.
 func activityFilterForm(t *testing.T, page string) string {
 	t.Helper()
-	form := between(t, page, `<form method="get" action="/activity" class="filterbar activityfilter">`, "</form>")
+	form := between(t, page, `<form method="get" action="/activity" class="actbar-form" role="search">`, "</form>")
 	if form == "" {
 		t.Fatalf("the feed has no filter form:\n%s", page)
 	}
 	return form
+}
+
+// activityTimeForm is the time control's From and To form, and only it.
+func activityTimeForm(t *testing.T, page string) string {
+	t.Helper()
+	form := between(t, page, `<form method="get" action="/activity" class="aftime-form">`, "</form>")
+	if form == "" {
+		t.Fatalf("the feed has no time form:\n%s", page)
+	}
+	return form
+}
+
+// addFilterMenu is the Add filter popover, and only it.
+func addFilterMenu(t *testing.T, page string) string {
+	t.Helper()
+	menu := between(t, page, `<div id="af-add" class="flowmenu afmenu" popover data-af-menu>`, `<p class="afmenu-empty`)
+	if menu == "" {
+		t.Fatalf("the feed has no Add filter menu:\n%s", page)
+	}
+	return menu
+}
+
+// inAttr is a value as an attribute of the page writes it.
+func inAttr(v string) string { return strings.ReplaceAll(html.EscapeString(v), "+", "&#43;") }
+
+// feedHref is the feed narrowed to an expression, as an attribute of the
+// page writes it.
+func feedHref(expr string) string {
+	if expr == "" {
+		return "/activity"
+	}
+	return inAttr("/activity?" + url.Values{"filter": {expr}}.Encode())
 }
 
 // activityRows is the feed's row list, and only it.
@@ -90,54 +123,61 @@ func TestTheActivityFeedNarrowsToAnAction(t *testing.T) {
 	if listed(other, ref) {
 		t.Errorf("the comment.create action kept a task that was only created:\n%s", other)
 	}
-	if !strings.Contains(activityFilterForm(t, b.page("/activity")), `<option value="task.create">`) {
-		t.Error("the action box does not suggest the actions on the page")
+	if !strings.Contains(addFilterMenu(t, b.page("/activity")), `data-af-term="action:task.create"`) {
+		t.Error("Add filter does not offer the task.create action")
 	}
 }
 
-// Each new term is a control on the form, a chip of its own that clears only
-// it, and part of every link the screen makes, so paging and a live refresh
-// keep the window.
+// The old From, To and action parameters still open the window they name. The
+// screen folds them into the expression, From and To read in the reader's
+// zone, and from then on they are terms like any other: a pill each that
+// clears only it, the time form holding the window, and part of every link,
+// so paging and a live refresh keep it.
 func TestTheActivityWindowAndActionAreShownAndKept(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	b := f.as("alice")
+	set := b.post("/timezone", url.Values{"timezone": {"Asia/Tokyo"}, "next": {"/settings"}})
+	_ = set.Body.Close()
 	b.createTask("infra", "inside the window")
 
-	query := "action=task.create&from=2025-12-31&to=2026-01-02T10:30"
-	page := b.page("/activity?" + query)
+	page := b.page("/activity?action=task.create&from=2025-12-31&to=2026-01-02T10:30")
+	terms := []string{"action:task.create", "since:2025-12-31T00:00:00+09:00", "until:2026-01-02T10:30:59.999999999+09:00"}
+	expr := strings.Join(terms, " ")
 
-	form := activityFilterForm(t, page)
+	if form := activityFilterForm(t, page); !strings.Contains(form, `name="filter" value="`+inAttr(expr)+`"`) {
+		t.Errorf("the box does not hold the folded expression %q:\n%s", expr, form)
+	}
+	if !strings.Contains(page, `data-af-canonical="`+feedHref(expr)+`"`) {
+		t.Errorf("the screen does not name the address it means")
+	}
+	times := activityTimeForm(t, page)
 	for _, want := range []string{
-		`name="action" value="task.create"`,
 		`type="datetime-local" name="from" value="2025-12-31T00:00"`,
 		`type="datetime-local" name="to" value="2026-01-02T10:30"`,
+		`name="filter" value="action:task.create"`,
 	} {
-		if !strings.Contains(form, want) {
-			t.Errorf("the filter form does not hold %s:\n%s", want, form)
+		if !strings.Contains(times, want) {
+			t.Errorf("the time form does not hold %s:\n%s", want, times)
 		}
 	}
 
-	chips := activeChips(t, page)
-	for name, label := range map[string]string{
-		"action": "action task.create",
-		"from":   "on or after 2025-12-31",
-		"to":     "on or before 2026-01-02 10:30",
-	} {
-		if !strings.Contains(chips, label) {
-			t.Errorf("the %s term has no chip:\n%s", name, chips)
+	pills := activeChips(t, page)
+	for i, term := range terms {
+		rest := append(append([]string{}, terms[:i]...), terms[i+1:]...)
+		if !strings.Contains(pills, `aria-label="Remove `+inAttr(term)+`"`) {
+			t.Errorf("the %s term has no pill:\n%s", term, pills)
 		}
-		values, _ := url.ParseQuery(query)
-		values.Del(name)
-		if !strings.Contains(chips, `href="/activity?`+strings.ReplaceAll(values.Encode(), "&", "&amp;")+`"`) {
-			t.Errorf("the %s chip does not clear only its own term:\n%s", name, chips)
+		if !strings.Contains(pills, `href="`+feedHref(strings.Join(rest, " "))+`"`) {
+			t.Errorf("the %s pill does not clear only its own term:\n%s", term, pills)
 		}
 	}
-	feed := between(t, page, `data-feed="`, `"`)
-	for _, name := range []string{"action=", "from=", "to="} {
-		if !strings.Contains(feed, name) {
-			t.Errorf("the live refresh drops %s: %s", name, feed)
-		}
+	if !strings.Contains(pills, "Task create") {
+		t.Errorf("the action pill does not name the action:\n%s", pills)
+	}
+	feed := html.UnescapeString(between(t, page, `data-feed="`, `"`))
+	if want := "/activity/feed?" + (url.Values{"filter": {expr}}).Encode(); feed != want {
+		t.Errorf("the live refresh does not carry the whole filter: %s", feed)
 	}
 }
 
@@ -174,12 +214,15 @@ func TestTheActivityFeedTakesTheWholeExpression(t *testing.T) {
 	}
 
 	page := b.page("/activity?filter=" + url.QueryEscape("-kind:comment") + "&action=task.create")
-	if form := activityFilterForm(t, page); !strings.Contains(form, `name="filter" value="-kind:comment"`) {
+	if form := activityFilterForm(t, page); !strings.Contains(form, `name="filter" value="-kind:comment action:task.create"`) {
 		t.Errorf("the filter form drops the expression:\n%s", form)
 	}
 	chips := activeChips(t, page)
-	if !strings.Contains(chips, "filter -kind:comment") || !strings.Contains(chips, `href="/activity?action=task.create"`) {
-		t.Errorf("the expression has no chip that clears only it:\n%s", chips)
+	if !strings.Contains(chips, `<li class="afpill is-negated">`) || !strings.Contains(chips, `href="`+feedHref("action:task.create")+`"`) {
+		t.Errorf("the expression's negated term has no pill that clears only it:\n%s", chips)
+	}
+	if !strings.Contains(chips, `href="`+feedHref("kind:comment action:task.create")+`"`) {
+		t.Errorf("the negated pill does not offer to include instead:\n%s", chips)
 	}
 
 	resp := b.get("/activity?filter=" + url.QueryEscape("kind:spaceship"))

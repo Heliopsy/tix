@@ -30,6 +30,9 @@ func TestRawOpensAWideDialogInABrowser(t *testing.T) {
 			if path != "/activity" {
 				page.eval(t, `document.getElementById("tab-history").click()`, nil)
 			}
+			// The fixture's create and edit are one person's run, folded into
+			// one row on Activity; its count opens the entries, Raw among them.
+			page.eval(t, `(() => { const d = `+btn+`.closest("details"); if (d && !d.open) d.querySelector(":scope > summary").click(); })()`, nil)
 			// What a press reached, recorded in the capture phase before any
 			// handler can stop it, and the requests Raw itself made. Any other
 			// htmx request, a live refresh say, is not Raw's.

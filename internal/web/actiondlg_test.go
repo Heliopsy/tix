@@ -25,6 +25,7 @@ var expanderAllowed = map[string]string{
 	"task.html descedit":           "Edit, an edit switch on the description it edits",
 	"release.html relentry":        "one version's notes in the release history",
 	"syncruns.html note":           "one run's warnings, a detail of its table row",
+	"partials.html actrun":         "the entries a folded run of activity counts, a detail of its feed row",
 }
 
 var detailsTag = regexp.MustCompile(`<details(?:\s+class="([^"]*)")?`)

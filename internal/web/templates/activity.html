@@ -1,53 +1,50 @@
 {{define "content"}}
-{{$v := .Data}}
+{{$v := .Data}}{{$b := $v.Bar}}
 <div class="headtip"><h1>{{t "Activity"}}</h1>{{template "tip" (tip "Activity" "Every change recorded in this tenant's audit log: what changed, who changed it and from which surface. Entries older than the audit retention window are pruned, and then they are gone from here too." "docs/configuration.md")}}{{template "help" $}}</div>
 <p class="lede">{{t "Recent changes for this tenant, newest first."}}{{if eq $v.Cursor ""}} {{t "With JavaScript the list updates as events arrive."}}{{end}}</p>
 
-{{/* The whole filter lives in the query string, so a narrowed feed is a link
-     somebody can send. The form is a plain GET for exactly that reason: it
-     writes its state into the address bar with no script involved. */}}
-<form method="get" action="/activity" class="filterbar activityfilter">
-  <input name="q" value="{{$v.Query.Text}}" placeholder="{{t "Search records, for example infra-5"}}" aria-label="{{t "Search activity"}}" data-shortcut-target="filter">
-  <select name="kind" aria-label="{{t "Kind of record"}}">
-    <option value="">{{t "Everything"}}</option>
-    {{$kind := $v.Query.Kind}}
-    {{range $v.Kinds}}<option value="{{.Value}}" {{if eq .Value $kind}}selected{{end}}>{{t .Label}}</option>{{end}}
-  </select>
-  {{/* The channel replaced the surface control: it says the same thing and
-       more, a token or a key rather than "api" or "tui". source= links still
-       work and still show their chip below. */}}
-  <select name="via" aria-label="{{t "How the change arrived"}}">
-    <option value="">{{t "Any channel"}}</option>
-    {{$via := $v.Query.Via}}
-    {{range $v.Vias}}<option value="{{.Value}}" {{if eq (printf "%s" .Value) $via}}selected{{end}}>{{t .Label}}</option>{{end}}
-  </select>
-  <input name="token" value="{{$v.Query.Token}}" placeholder="{{t "Token name"}}" aria-label="{{t "API token name"}}" list="activity-tokens" autocomplete="off">
-  <datalist id="activity-tokens">{{range $v.TokenNames}}<option value="{{.}}">{{end}}</datalist>
-  <input name="action" value="{{$v.Query.Action}}" placeholder="{{t "Action, for example task.update"}}" aria-label="{{t "Action"}}" list="activity-actions" autocomplete="off">
-  <datalist id="activity-actions">{{range $v.Actions}}<option value="{{.}}">{{end}}</datalist>
-  <label class="windowbound"><span>{{t "From"}}</span> <input type="datetime-local" name="from" value="{{$v.Query.FromInput}}"></label>
-  <label class="windowbound"><span>{{t "To"}}</span> <input type="datetime-local" name="to" value="{{$v.Query.ToInput}}"></label>
-  {{if $v.Query.Filter}}<input type="hidden" name="filter" value="{{$v.Query.Filter}}">{{end}}
-  {{if $v.Query.Source}}<input type="hidden" name="source" value="{{$v.Query.Source}}">{{end}}
-  {{if $v.Query.Actor}}<input type="hidden" name="actor" value="{{$v.Query.Actor}}">{{end}}
-  <button class="secondary" type="submit">{{t "Filter"}}</button>
-</form>
+{{/* The filter bar. The whole filter is one expression in filter=, the
+     language `tix audit ls --filter` and the API take, so a narrowed feed is
+     a link somebody can send. The box is a plain GET form; Add filter and
+     the time control are popovers of links and one GET form, and every pill
+     is two links, so all of it works with scripting off.
+     assets/activityfilter.js adds search and the keyboard to Add filter,
+     filterbar.js completes the box. */}}
+{{with $b}}
+<div class="actbar" id="activity-bar" data-af-expr="{{.Expr}}"{{with .Canonical}} data-af-canonical="{{.}}"{{end}}>
+  <div class="actbar-row">
+    <form method="get" action="/activity" class="actbar-form" role="search">
+      <span class="actbar-q">
+        <svg class="actbar-qicon" aria-hidden="true" width="16" height="16"><use href="/assets/icons.svg#search"/></svg>
+        <input id="activity-filter" name="filter" value="{{.Expr}}" placeholder="{{t "Filter, for example actor:me kind:task since:7d"}}" aria-label="{{t "Filter activity"}}" data-shortcut-target="filter" autocomplete="off" spellcheck="false" data-suggest="activity-suggest"{{if .Error}} aria-invalid="true" aria-describedby="activity-filter-error"{{end}}>
+        <button type="submit" class="sr-only">{{t "Apply"}}</button>
+      </span>
+    </form>
+    <button type="button" class="secondary actbar-btn" popovertarget="af-add" data-af-open title="{{t "Add filter"}}">
+      {{template "icon" "plus"}}<span class="actbar-label">{{t "Add filter"}}</span>
+    </button>
+    {{with .Time}}
+    <button type="button" class="secondary actbar-btn{{if .Active}} is-on{{end}}" popovertarget="af-time" title="{{t "Time"}}">
+      {{template "icon" "recent"}}<span class="actbar-label">{{if .SayArg}}{{t .Say .SayArg}}{{else}}{{t .Say}}{{end}}</span>{{template "icon" "chevron-down"}}
+    </button>
+    {{end}}
+    {{template "tip" (tip "Filter activity" "Terms are combined: actor:me kind:task action:task.* project:web via:api token:ci since:30d until:7d. The same key twice means either, different keys mean both, and a leading - excludes a term. Bare words match anywhere in the row, including people's names and a task's comments." "docs/audit-log.md")}}
+  </div>
 
-{{if $v.Query.Active}}
-<p class="activechips">
-  <span class="muted">{{t "Showing"}}</span>
-  {{if $v.Query.Filter}}<a class="chip removable" href="{{$v.Query.Without "filter"}}">{{t "filter %s" $v.Query.Filter}}{{template "icon" "x"}}<span class="sr-only"> {{t "(remove this filter)"}}</span></a>{{end}}
-  {{if $v.Query.Text}}<a class="chip removable" href="{{$v.Query.Without "q"}}">{{t "matching “%s”" $v.Query.Text}}{{template "icon" "x"}}<span class="sr-only"> {{t "(remove this filter)"}}</span></a>{{end}}
-  {{if $v.Query.Actor}}<a class="chip removable" href="{{$v.Query.Without "actor"}}">{{if $v.ActorLabel}}{{t "by %s" $v.ActorLabel}}{{else}}{{t "by %s" $v.Query.Actor}}{{end}}{{template "icon" "x"}}<span class="sr-only"> {{t "(remove this filter)"}}</span></a>{{end}}
-  {{if $v.Query.Kind}}<a class="chip removable" href="{{$v.Query.Without "kind"}}">{{$v.Query.Kind}}{{template "icon" "x"}}<span class="sr-only"> {{t "(remove this filter)"}}</span></a>{{end}}
-  {{if $v.Query.Source}}<a class="chip removable" href="{{$v.Query.Without "source"}}">{{t "from %s" $v.Query.Source}}{{template "icon" "x"}}<span class="sr-only"> {{t "(remove this filter)"}}</span></a>{{end}}
-  {{if $v.Query.Via}}<a class="chip removable" href="{{$v.Query.Without "via"}}">{{t "via %s" (t $v.Query.ViaLabel)}}{{template "icon" "x"}}<span class="sr-only"> {{t "(remove this filter)"}}</span></a>{{end}}
-  {{if $v.Query.Token}}<a class="chip removable" href="{{$v.Query.Without "token"}}">{{t "token %s" $v.Query.Token}}{{template "icon" "x"}}<span class="sr-only"> {{t "(remove this filter)"}}</span></a>{{end}}
-  {{if $v.Query.Action}}<a class="chip removable" href="{{$v.Query.Without "action"}}">{{t "action %s" $v.Query.Action}}{{template "icon" "x"}}<span class="sr-only"> {{t "(remove this filter)"}}</span></a>{{end}}
-  {{if $v.Query.From}}<a class="chip removable" href="{{$v.Query.Without "from"}}">{{t "on or after %s" ($v.Query.WindowLabel $v.Query.From)}}{{template "icon" "x"}}<span class="sr-only"> {{t "(remove this filter)"}}</span></a>{{end}}
-  {{if $v.Query.To}}<a class="chip removable" href="{{$v.Query.Without "to"}}">{{t "on or before %s" ($v.Query.WindowLabel $v.Query.To)}}{{template "icon" "x"}}<span class="sr-only"> {{t "(remove this filter)"}}</span></a>{{end}}
-  <a class="clear" href="/activity">{{t "Clear all"}}</a>
-</p>
+  {{if .Error}}
+  <div class="actbar-error" id="activity-filter-error" role="alert">
+    <p>{{t "This filter could not be applied: %s" .Error}}</p>
+    {{with .Terms}}<p class="actbar-expr"><span class="sr-only">{{t "The term at fault is marked."}} </span>{{range .}}{{if .Bad}}<mark>{{.Raw}}</mark>{{else}}<span>{{.Raw}}</span>{{end}} {{end}}</p>{{end}}
+  </div>
+  {{end}}
+
+  {{template "activity-presets" .}}
+  {{template "activity-pills" .}}
+
+  {{template "activity-add" .}}
+  {{template "activity-time" .Time}}
+</div>
+<script type="application/json" id="activity-suggest">{{.Suggest}}</script>
 {{end}}
 
 {{with $v.Raw}}{{template "raw-dialog" .}}{{end}}
@@ -55,11 +52,95 @@
 <div class="card">
   {{/* data-feed carries the filter too, so a live refresh re-renders the feed
        the reader is actually looking at rather than widening it back out. */}}
-  <ul class="plain feed rows" id="live-feed"{{if eq $v.Cursor ""}} data-events="{{.EventsPath}}" data-feed="{{$v.Query.FeedHref}}"{{end}}>
+  <ul class="plain feed rows actfeed" id="live-feed"{{if and (eq $v.Cursor "") (not $v.Failed)}} data-events="{{.EventsPath}}" data-feed="{{$v.Query.FeedHref}}"{{end}}>
     {{template "activity-rows" .}}
   </ul>
 </div>
 {{/* Where a row's Raw control puts the dialog it fetches. */}}
 <div class="rawslot"></div>
-{{template "pager" $v.Pager}}
+{{if not $v.Failed}}{{template "pager" $v.Pager}}{{end}}
+{{end}}
+
+{{/* The quick filters: one link each that turns its terms on or off. */}}
+{{define "activity-presets"}}
+<ul class="afpresets" aria-label="{{t "Quick filters"}}">
+  {{range .Presets}}<li><a class="afpreset{{if .On}} is-on{{end}}" href="{{.Href}}" role="switch" aria-checked="{{if .On}}true{{else}}false{{end}}">{{if .On}}{{template "icon" "check"}}{{else}}{{template "icon" .Icon}}{{end}}<span>{{if .SayArg}}{{t .Say .SayArg}}{{else}}{{t .Say}}{{end}}</span></a></li>{{end}}
+</ul>
+{{end}}
+
+{{/* The terms in force, one pill each: what it selects by, is or is not (a
+     link that flips it), the value with its picture or project colour, and
+     an x that drops it. */}}
+{{define "activity-pills"}}{{if .Pills}}
+<ul class="afpills" aria-label="{{t "Filters in force"}}">
+  {{range .Pills}}<li class="afpill{{if .Negated}} is-negated{{end}}{{if .Bad}} is-bad{{end}}">
+    <span class="afpill-key">{{template "icon" .Icon}}<span>{{if .KeyLabel}}{{t .KeyLabel}}{{else}}{{t "Term"}}{{end}}</span></span>
+    {{if .Negatable}}<a class="afpill-op" href="{{.ToggleHref}}" title="{{if .Negated}}{{t "Include instead"}}{{else}}{{t "Exclude instead"}}{{end}}">{{if .Negated}}{{t "is not"}}{{else}}{{t "is"}}{{end}}</a>{{end}}
+    <span class="afpill-val">{{with .Avatar}}{{template "avatar" .}}{{end}}{{with .Accent}}<span class="afdot{{with projClass .Color}} {{.}}{{end}}"{{with projStyle .Color}} style="{{.}}"{{end}} aria-hidden="true"></span>{{end}}<span class="afpill-text">{{if .Say}}{{if .SayArg}}{{t .Say .SayArg}}{{else}}{{t .Say}}{{end}}{{else}}{{.Value}}{{end}}</span></span>
+    <a class="afpill-x" href="{{.RemoveHref}}" aria-label="{{t "Remove %s" .Raw}}" title="{{t "Remove %s" .Raw}}">{{template "icon" "x"}}</a>
+  </li>{{end}}
+  <li><a class="afpills-clear" href="/activity">{{t "Clear all"}}</a></li>
+</ul>
+{{end}}{{end}}
+
+{{/* Add filter: every value the reader's log holds, by section. An option
+     adds its term, or takes it out when it is already in force; the slashed
+     circle beside it excludes instead. With scripting a search field above
+     filters every section and the arrow keys move through what is left
+     (assets/activityfilter.js). */}}
+{{define "activity-add"}}
+<div id="af-add" class="flowmenu afmenu" popover data-af-menu>
+  <div class="afmenu-head">
+    <p class="flowhead" id="af-add-title">{{t "Add filter"}}</p>
+    <input type="search" class="afmenu-search" data-af-search hidden placeholder="{{t "Search people, projects, kinds, actions"}}" aria-label="{{t "Search filters"}}" autocomplete="off" spellcheck="false">
+    <nav class="afmenu-nav" aria-label="{{t "Sections"}}">
+      {{range .Menu}}<a href="#af-{{.ID}}" data-af-jump="{{.ID}}">{{template "icon" .Icon}}<span>{{t .Label}}</span></a>{{end}}
+    </nav>
+    <p class="afmenu-hint muted">{{t "Shift or Alt with Enter or a click excludes instead."}}</p>
+  </div>
+  <div class="afmenu-list" data-af-list aria-labelledby="af-add-title">
+    {{range $s := .Menu}}
+    <section class="afsec" id="af-{{$s.ID}}" aria-labelledby="af-{{$s.ID}}-head" data-af-section>
+      <h3 class="afsec-head" id="af-{{$s.ID}}-head">{{template "icon" $s.Icon}}<span>{{t $s.Label}}</span></h3>
+      {{range $g := $s.Groups}}
+      {{if $g.Label}}<h4 class="afgrp-head" id="af-{{$g.ID}}-head">{{t $g.Label}}</h4>{{end}}
+      <ul class="afopts" data-af-group{{if $g.Label}} aria-labelledby="af-{{$g.ID}}-head"{{else}} aria-labelledby="af-{{$s.ID}}-head"{{end}}>
+        {{range $g.Options}}<li class="afopt-row{{if .Selected}} is-selected{{end}}{{if .Excluded}} is-excluded{{end}}">
+          <a class="afopt" href="{{.Href}}" data-af-term="{{.Term}}" data-af-exclude="{{.ExcludeHref}}"{{if .Selected}} data-af-selected{{end}}>
+            <span class="afopt-mark">{{if .Selected}}{{template "icon" "check"}}{{else if .Excluded}}{{template "icon" "circle-slash"}}{{end}}</span>
+            {{with .Avatar}}{{template "avatar" .}}{{end}}{{with .Accent}}<span class="afdot{{with projClass .Color}} {{.}}{{end}}"{{with projStyle .Color}} style="{{.}}"{{end}} aria-hidden="true"></span>{{end}}{{with .Icon}}{{template "icon" .}}{{end}}
+            <span class="afopt-label">{{if .Say}}{{t .Say}}{{else}}{{.Label}}{{end}}</span>
+            {{with .Note}}<span class="afopt-note mono">{{.}}</span>{{end}}
+            {{if .Selected}}<span class="sr-only"> {{t "(in force, choose to remove)"}}</span>{{else if .Excluded}}<span class="sr-only"> {{t "(excluded)"}}</span>{{end}}
+          </a>
+          <a class="afopt-not" href="{{.ExcludeHref}}" data-af-not title="{{if .Excluded}}{{t "Stop excluding"}}{{else}}{{t "Exclude"}}{{end}}" aria-label="{{if .Excluded}}{{t "Stop excluding %s" .Term}}{{else}}{{t "Exclude %s" .Term}}{{end}}">{{template "icon" "circle-slash"}}</a>
+        </li>{{else}}<li class="afopt-none muted">{{t "Nothing recorded yet."}}</li>{{end}}
+      </ul>
+      {{end}}
+    </section>
+    {{end}}
+    <p class="afmenu-empty muted" data-af-empty hidden>{{t "No matches"}}</p>
+  </div>
+  <button type="button" class="flowclose" popovertarget="af-add" popovertargetaction="hide">{{t "Close"}}</button>
+</div>
+{{end}}
+
+{{/* The time control: the usual windows as links, and a From and To pair
+     in the reader's own zone that the screen turns into since: and until:. */}}
+{{define "activity-time"}}
+<div id="af-time" class="flowmenu aftime" popover>
+  <p class="flowhead">{{t "Time"}}</p>
+  <ul class="aftime-presets">
+    {{range .Presets}}<li><a class="flowgo{{if .On}} is-on{{end}}" href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>{{template "icon" .Icon}}<span>{{t .Say}}</span></a></li>{{end}}
+    <li><a class="flowgo{{if not .Active}} is-on{{end}}" href="{{.Clear}}"{{if not .Active}} aria-current="true"{{end}}>{{template "icon" "x"}}<span>{{t "Any time"}}</span></a></li>
+  </ul>
+  <form method="get" action="/activity" class="aftime-form">
+    {{if .Base}}<input type="hidden" name="filter" value="{{.Base}}">{{end}}
+    <label class="aftime-field"><span>{{t "From"}}</span><input type="datetime-local" name="from" value="{{.From}}"></label>
+    <label class="aftime-field"><span>{{t "To"}}</span><input type="datetime-local" name="to" value="{{.To}}"></label>
+    <button type="submit">{{t "Apply"}}</button>
+  </form>
+  <p class="muted aftime-zone">{{t "Times are in your time zone."}}</p>
+  <button type="button" class="flowclose" popovertarget="af-time" popovertargetaction="hide">{{t "Close"}}</button>
+</div>
 {{end}}

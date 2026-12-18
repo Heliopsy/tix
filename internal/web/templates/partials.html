@@ -707,32 +707,50 @@
      JavaScript. */}}
 {{define "activity-rows"}}
 {{range .Data.Groups}}
-  <li{{with projClass .Accent.Color}} class="is-accented {{.}}"{{end}}{{with projStyle .Accent.Color}} style="{{.}}"{{end}}>
-    <span class="badge act-{{.Group.Verb}}">{{.Group.Verb}}</span>
-    {{template "proj-icon" (projIcon .Accent false)}}
-    {{/* Both the actor and the record it changed are links: the actor to this
-         same feed narrowed to them, the record to the thing itself -- a task,
-         a project, a workflow, or the comment's own place on its task. A row
-         nobody could click through to was the whole complaint about this
-         screen. */}}
-    <span class="subject">{{sentenceSubject ($.Data.Names.Label .Group.Latest.Entry.ActorID) .ActorHref .Subject .SubjectHref .Group}}</span>
-    {{/* The actor used to be repeated at the end of the row as well as
-         inside the sentence. One of the two had to go, and the one in the
-         sentence is the one that reads; what is left here is when it
-         happened and which surface it came from. */}}
+  {{/* A heading row opens each calendar day in the reader's zone. */}}
+  {{if .NewDay}}<li class="actday" data-day="{{.Day}}"><h2 class="actday-head">{{if eq .DayKind "today"}}{{t "Today"}}{{else if eq .DayKind "yesterday"}}{{t "Yesterday"}}{{else}}{{day .Day}}{{end}}</h2></li>{{end}}
+  <li class="actrow{{if .Run}} is-run{{end}}{{with projClass .Accent.Color}} is-accented {{.}}{{end}}"{{with projStyle .Accent.Color}} style="{{.}}"{{end}}{{with .ActorTerm}} data-af-actor="{{.}}"{{end}}>
+    {{/* The picture is a second way to the same narrowing as the actor's
+         name in the sentence, so it is hidden from the keyboard and from
+         screen readers, which already meet the name. */}}
+    {{if .ActorHref}}<a class="actrow-av" href="{{.ActorHref}}" data-af-term="{{.ActorTerm}}" tabindex="-1" aria-hidden="true">{{template "avatar" .Avatar}}</a>{{else}}<span class="actrow-av is-system" aria-hidden="true">{{template "icon" "settings"}}</span>{{end}}
+    <div class="actrow-main">
+      {{/* Both the actor and the record it changed are links: the actor to
+           this same feed narrowed to them, the record to the thing itself.
+           A folded run says what the rows it counts did, in one sentence. */}}
+      <span class="subject">{{if .Run}}{{.RunSentence}}{{else}}{{sentenceSubject ($.Data.Names.Label .Group.Latest.Entry.ActorID) .ActorHref .Subject .SubjectHref .Group}}{{end}}</span>
+      {{template "activity-meta" .}}
+      {{/* The rows a run counts, each with its own time and menu. */}}
+      {{if .Run}}<details class="actrun"><summary>{{tn "%d entry" "%d entries" (len .Run)}}</summary>
+      <ol class="plain actrun-list">{{range .Run}}
+        <li class="actrun-item"><span class="subject">{{sentenceSubject ($.Data.Names.Label .Group.Latest.Entry.ActorID) .ActorHref .Subject .SubjectHref .Group}}</span><span class="muted when">{{whenRel .Group.Latest.Entry.OccurredAt}}</span>{{template "activity-tools" ($.Data.RawOpener .)}}</li>{{end}}
+      </ol></details>{{end}}
+    </div>
     <span class="muted when">{{whenRel .Group.Latest.Entry.OccurredAt}}</span>
-    {{/* The channel links to the feed narrowed to it, and to the token when
-         the change was made with one; its details are in the hover and in
-         the raw view below. */}}
-    <a class="via-link" href="{{.ViaHref}}">{{template "via" .Group.Channel}}</a>
-    {{/* Last on the row, so it follows the timestamp; it opens the row's
-         raw entries in a dialog of their own (raw-dialog). */}}
-    {{template "raw-open" ($.Data.RawOpener .)}}
+    {{if not .Run}}{{template "activity-tools" ($.Data.RawOpener .)}}{{end}}
   </li>
 {{else}}
-  <li class="empty">{{if .Data.Query.Active}}{{t "Nothing here matches that filter, anywhere in this tenant's history."}} <a href="/activity">{{t "Clear the filter to see everything."}}</a>{{else}}{{t "No recorded activity."}}{{end}}</li>
+  {{if .Data.Failed}}<li class="empty">{{t "Nothing is shown until the filter reads. Fix the marked term, or start again."}} <a href="/activity">{{t "Clear all"}}</a></li>
+  {{else if .Data.Query.Active}}<li class="empty actempty"><p>{{t "Nothing here matches that filter, anywhere in this tenant's history."}}</p>{{with .Data.NarrowestTerm}}<p><a href="{{$.Data.NarrowestHref}}">{{t "Try without %s" .}}</a></p>{{end}}<p><a href="/activity">{{t "Clear the filter to see everything."}}</a></p></li>
+  {{else}}<li class="empty">{{t "No recorded activity."}}</li>{{end}}
 {{end}}
 {{end}}
+
+{{/* activity-meta is a feed row's facts: the action when the sentence
+     cannot say it, the project, the kind of record and the channel, each a
+     link narrowing the feed to it. Takes activityGroup. */}}
+{{define "activity-meta"}}<span class="actrow-meta">
+  {{with .Badge}}<span class="badge actrow-action">{{.}}</span>{{end}}
+  {{if .ProjectHref}}<a class="actrow-proj" href="{{.ProjectHref}}" data-af-term="{{.ProjectTerm}}" title="{{t "Only %s" .Accent.Name}}">{{template "proj-icon" (projIcon .Accent true)}}<span class="afdot{{with projClass .Accent.Color}} {{.}}{{end}}"{{with projStyle .Accent.Color}} style="{{.}}"{{end}} aria-hidden="true"></span><span>{{.Accent.Name}}</span></a>{{end}}
+  {{if .KindHref}}<a class="actrow-kind" href="{{.KindHref}}" data-af-term="{{.KindTerm}}" title="{{t "Only %s" (t .KindLabel)}}">{{t .KindLabel}}</a>{{end}}
+  <a class="via-link" href="{{.ViaHref}}" data-af-term="{{.ViaTerm}}">{{template "via" .Group.Channel}}</a>
+</span>{{end}}
+
+{{/* activity-tools is a feed row's Raw and Copy JSON, drawn where the
+     pointer or the keyboard is (830-activity-bar.css). A menu was tried
+     first, but Raw's dialog hands focus back to Raw when it closes, and a
+     closed menu cannot take it. Takes rawOpener. */}}
+{{define "activity-tools"}}<span class="actrow-tools">{{template "raw-open" .}}</span>{{end}}
 
 {{/* via is a recorded change's access channel: an icon and a few words,
      "via SSH" or "via token ci-agent", with every detail the entry recorded

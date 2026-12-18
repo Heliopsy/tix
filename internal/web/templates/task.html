@@ -358,7 +358,7 @@
     </section>
 
     <section class="ttab-panel" role="tabpanel" id="{{.IDPrefix}}history" aria-labelledby="{{.IDPrefix}}tab-history" data-tab-panel="history">
-      <div class="tsec-head ttab-head"><h2>{{t "History"}}</h2></div>
+      <div class="tsec-head ttab-head"><h2>{{t "History"}}</h2>{{if .Data.CanAudit}}<a class="btn link small tsec-more" href="{{.Data.ActivityHref}}">{{t "All activity"}}</a>{{end}}</div>
       <div class="body" id="task-history">{{template "task-history" .}}</div>
       {{/* Where a row's Raw control puts the dialog it fetches, outside the
            region a live update replaces, and where the dialog the address

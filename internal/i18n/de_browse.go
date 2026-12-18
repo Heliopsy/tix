@@ -163,16 +163,10 @@ func init() {
 		// Activity.
 		"Recent changes for this tenant, newest first.":      "Letzte Änderungen in diesem Mandanten, neueste zuerst.",
 		"With JavaScript the list updates as events arrive.": "Mit JavaScript aktualisiert sich die Liste, sobald Ereignisse eintreffen.",
-		"Search records, for example infra-5":                "Einträge suchen, z. B. infra-5",
-		"Search activity":                                    "Aktivität durchsuchen",
-		"Kind of record":                                     "Art des Eintrags",
-		"Everything":                                         "Alles",
-		"Showing":                                            "Angezeigt",
-		"matching “%s”":                                      "passend zu „%s“",
-		"(remove this filter)":                               "(diesen Filter entfernen)",
-		"by %s":                                              "von %s",
-		"from %s":                                            "über %s",
-		"Clear all":                                          "Alle entfernen",
+		"Showing":              "Angezeigt",
+		"(remove this filter)": "(diesen Filter entfernen)",
+		"by %s":                "von %s",
+		"Clear all":            "Alle entfernen",
 		"Every change recorded in this tenant's audit log: what changed, who changed it and from which surface. Entries older than the audit retention window are pruned, and then they are gone from here too.": "Jede Änderung im Audit-Log dieses Mandanten: was sich geändert hat, wer es geändert hat und über welche Oberfläche. Einträge, die älter als die Aufbewahrungsdauer des Audit-Logs sind, werden bereinigt und verschwinden dann auch hier.",
 
 		// Directory.

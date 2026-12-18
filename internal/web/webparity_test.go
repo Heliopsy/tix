@@ -124,7 +124,7 @@ func TestTheActorScreenListsRecentActivityToAnAuditReader(t *testing.T) {
 	if !strings.Contains(recent, ref) {
 		t.Errorf("alice's recent activity does not name the task she created, %s:\n%s", ref, recent)
 	}
-	if !strings.Contains(recent, `href="/activity?actor=`+f.actorA.ID+`"`) {
+	if !strings.Contains(recent, `href="`+feedHref("actor:@alice")+`"`) {
 		t.Errorf("the recent activity does not lead to the feed narrowed to alice:\n%s", recent)
 	}
 

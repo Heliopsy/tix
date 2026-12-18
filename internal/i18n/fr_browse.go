@@ -163,16 +163,10 @@ func init() {
 		// Activity.
 		"Recent changes for this tenant, newest first.":      "Modifications récentes de cet espace, les plus récentes d’abord.",
 		"With JavaScript the list updates as events arrive.": "Avec JavaScript, la liste se met à jour à l’arrivée des événements.",
-		"Search records, for example infra-5":                "Rechercher des enregistrements, par exemple infra-5",
-		"Search activity":                                    "Rechercher dans l’activité",
-		"Kind of record":                                     "Type d’enregistrement",
-		"Everything":                                         "Tout",
-		"Showing":                                            "Affichage",
-		"matching “%s”":                                      "correspondant à « %s »",
-		"(remove this filter)":                               "(retirer ce filtre)",
-		"by %s":                                              "par %s",
-		"from %s":                                            "via %s",
-		"Clear all":                                          "Tout effacer",
+		"Showing":              "Affichage",
+		"(remove this filter)": "(retirer ce filtre)",
+		"by %s":                "par %s",
+		"Clear all":            "Tout effacer",
 		"Every change recorded in this tenant's audit log: what changed, who changed it and from which surface. Entries older than the audit retention window are pruned, and then they are gone from here too.": "Chaque modification enregistrée dans le journal d’audit de cet espace : ce qui a changé, qui l’a changé et depuis quelle interface. Les entrées plus anciennes que la durée de conservation de l’audit sont purgées et disparaissent alors aussi d’ici.",
 
 		// Directory.
