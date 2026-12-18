@@ -219,9 +219,9 @@ type Model struct {
 	// the form that classifies the artifact.
 	pendingArtifact string
 
-	// activityFilter narrows the live tail. It is the audit filter the CLI
-	// takes, parsed by the same grammar, minus the terms an event cannot
-	// answer.
+	// activityFilter narrows the activity view. It is the audit filter the
+	// CLI takes, parsed by the same grammar; the live tail refuses the terms
+	// an event cannot answer.
 	activityFilterText string
 	activityFilter     query.ActivityFilter
 	activityFilterErr  string
