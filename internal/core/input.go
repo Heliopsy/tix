@@ -664,6 +664,10 @@ func (in WorkflowInput) Validate() error {
 		}
 	}
 
+	if err := d.validateCreateIn(); err != nil {
+		return err
+	}
+
 	for _, t := range d.Transitions {
 		if !seen[t.From] {
 			return Invalid("transition references undefined state %q", t.From)
@@ -682,6 +686,27 @@ func (in WorkflowInput) Validate() error {
 	return nil
 }
 
+// validateCreateIn checks that create_in names defined states, each once,
+// and that it keeps the initial state, where a task with no status starts.
+func (d WorkflowDefinition) validateCreateIn() error {
+	listed := make(map[string]bool, len(d.CreateIn))
+	for _, key := range d.CreateIn {
+		if !d.HasState(key) {
+			keys := d.StateKeys()
+			return Invalid("create_in names %q, which is not a state of this workflow; its states are %s",
+				key, strings.Join(keys, ", ")).WithDetail("states", keys)
+		}
+		if listed[key] {
+			return Invalid("create_in names %q more than once", key)
+		}
+		listed[key] = true
+	}
+	if len(d.CreateIn) > 0 && !listed[d.Initial] {
+		return Invalid("create_in must include the initial state %q, where a task created without a status starts", d.Initial)
+	}
+	return nil
+}
+
 // CreateTaskInput creates a task.
 type CreateTaskInput struct {
 	// ProjectRef is the key or identifier of the project to create the task
@@ -693,7 +718,8 @@ type CreateTaskInput struct {
 	// Body is the Markdown description, up to 1 MiB.
 	Body string `json:"body,omitempty" yaml:"body,omitempty"`
 	// Status is the starting state of the project's workflow; empty uses the
-	// workflow's initial state.
+	// workflow's initial state. A workflow that lists create_in refuses a
+	// state it does not name.
 	Status string `json:"status,omitempty" yaml:"status,omitempty"`
 	// Priority runs from 1 (highest) to 5 (lowest); 0 or omitted means 3.
 	Priority Priority `json:"priority,omitempty" yaml:"priority,omitempty"`

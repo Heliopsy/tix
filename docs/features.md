@@ -79,7 +79,7 @@ terminal's new-task prompt (always), `tix task add --parse` and `POST /v1/tasks`
 | `due:X` | due date | `today`, `tomorrow`, a weekday (`fri`, `friday`), `+3d`, `+2w`, `2026-11-20`, RFC 3339 |
 | `+key`, `project:key` | project | takes the place of the box's project picker |
 | `^ref`, `parent:ref` | parent task | |
-| `status:X` | initial status | any state of the project's workflow |
+| `status:X` | initial status | a state of the project's workflow; one its `create_in` lists, when it has one ([workflows](workflows.md#where-a-new-task-may-start)) |
 
 A weekday is the next one after today, never today itself, which is `due:today`. Dates count in the
 reader's calendar: the local zone on the command line and in the terminal, the zone chosen under Settings

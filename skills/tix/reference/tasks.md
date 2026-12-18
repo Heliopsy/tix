@@ -37,6 +37,13 @@ hops would, and writes nothing. When two
 routes are equally short it refuses rather than guessing, and asks you to name
 one, written `doing>done`.
 
+A workflow may list `create_in`, the states a new task may start in. Then
+`tix task add --status done` (or a `status:done` word) exits `2` with `a new
+task cannot start in "done"` and names the allowed states: add the task in
+one of them, then `tix task mv REF done --hops`, so the work goes through the
+flow and its rules. Moving a task between projects and imports are not bound
+by it.
+
 ## Dependencies
 
 ```sh

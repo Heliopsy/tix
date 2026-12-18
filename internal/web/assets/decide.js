@@ -1082,11 +1082,28 @@
     while (end < value.length && !/\s/.test(value.charAt(end))) {
       end++;
     }
+    var word = value.slice(start, end);
+    if (/^status:/i.test(word) && at >= start + 7) {
+      return { start: start, end: end, neg: false, key: "status:", typed: word.slice(7) };
+    }
     var sigil = value.charAt(start);
     if ("#@+".indexOf(sigil) < 0 || end === start) {
       return null;
     }
     return { start: start, end: end, neg: false, key: sigil, typed: value.slice(start + 1, end) };
+  };
+
+  // quickProject is the project a quick-add line adds to: the one a +key or
+  // project:key word names, else the box's own, which may be "".
+  tix.quickProject = function (text, fallback) {
+    var words = String(text || "").split(/\s+/);
+    for (var i = 0; i < words.length; i++) {
+      var m = /^(?:\+|project:)([^\s]+)$/i.exec(words[i]);
+      if (m) {
+        return m[1].toLowerCase();
+      }
+    }
+    return String(fallback || "").toLowerCase();
   };
 
   // quickTag and quickHandle mirror internal/quickadd's validTag and
@@ -1105,8 +1122,10 @@
   }
 
   // quickSuggest lists what a quick-add token completes to: tags after #,
-  // handles after @, projects (noted with their names) after +.
-  tix.quickSuggest = function (data, tok, limit) {
+  // handles after @, projects (noted with their names) after +, and after
+  // status: the states a new task may start in, in the project the line adds
+  // to when it names one.
+  tix.quickSuggest = function (data, tok, limit, project) {
     if (!data || !tok) {
       return [];
     }
@@ -1118,6 +1137,11 @@
     } else if (tok.key === "@") {
       values = (data.person || []).map(function (v) { return { value: String(v) }; });
       show = function (v) { return { label: "@" + v.value, insert: quickWord("@", "assignee", quickHandle, v.value), note: "" }; };
+    } else if (tok.key === "status:") {
+      values = (data.status || []).filter(function (v) {
+        return !project || (v.p || []).indexOf(project) >= 0;
+      }).map(function (v) { return { value: v.k, note: v.n, match: v.k + " " + v.n }; });
+      show = function (v) { return { label: "status:" + v.value, insert: "status:" + v.value, note: v.note || "" }; };
     } else if (tok.key === "+") {
       values = (data.project || []).map(function (p) { return { value: p.k, note: p.n, match: p.k + " " + p.n }; });
       show = function (v) { return { label: "+" + v.value, insert: "+" + v.value, note: v.note || "" }; };

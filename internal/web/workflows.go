@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"unicode"
 
 	"github.com/heliopsy/tix/internal/core"
 )
@@ -49,6 +50,7 @@ type workflowView struct {
 	Workflow    core.Workflow
 	States      string
 	Transitions string
+	CreateIn    string
 }
 
 // showWorkflow renders one workflow's states and transitions for editing.
@@ -61,6 +63,7 @@ func (h *handler) showWorkflow(w http.ResponseWriter, r *http.Request) error {
 		Workflow:    *wf,
 		States:      renderStates(wf.Definition.States),
 		Transitions: renderTransitions(wf.Definition.Transitions),
+		CreateIn:    strings.Join(wf.Definition.CreateIn, ", "),
 	})
 }
 
@@ -102,6 +105,7 @@ func (h *handler) putWorkflow(w http.ResponseWriter, r *http.Request) error {
 			Initial:     field(r, "initial"),
 			States:      states,
 			Transitions: parseTransitions(field(r, "transitions")),
+			CreateIn:    parseStateList(field(r, "create_in")),
 		},
 		Migrate: migrate,
 	}
@@ -111,6 +115,9 @@ func (h *handler) putWorkflow(w http.ResponseWriter, r *http.Request) error {
 	}
 	if stored != nil {
 		in.Definition = mergeDefinition(*stored, in.Definition, migrate)
+		if !r.PostForm.Has("create_in") {
+			in.Definition.CreateIn = stored.CreateIn
+		}
 	}
 	wf, err := h.svc.PutWorkflow(r.Context(), in)
 	if err != nil {
@@ -248,6 +255,11 @@ func parseTransitions(raw string) []core.Transition {
 			From: strings.TrimSpace(from), To: strings.TrimSpace(to)})
 	}
 	return out
+}
+
+// parseStateList reads a list of state keys separated by commas or spaces.
+func parseStateList(raw string) []string {
+	return strings.FieldsFunc(raw, func(r rune) bool { return r == ',' || unicode.IsSpace(r) })
 }
 
 // parseMigrations reads the editor's state migration lines.

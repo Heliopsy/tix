@@ -12,7 +12,8 @@
 // applies on Enter.
 //
 // The quick-add box uses the same list with data-suggest-mode="quick": it
-// completes only #tag, @handle and +project, from its own data, and Enter
+// completes only #tag, @handle, +project and status:state, from its own
+// data, offering only the states the line's project starts new tasks in; Enter
 // with no option reached still adds the task.
 //
 // The decisions (which word, what matches, what the box becomes, what a key
@@ -24,7 +25,7 @@
   function say(text) {
     return tix && tix.t ? tix.t(text) : text;
   }
-  if (!tix || !document.addEventListener || !tix.filterTokenAt || !tix.filterSuggest || !tix.quickTokenAt) {
+  if (!tix || !document.addEventListener || !tix.filterTokenAt || !tix.filterSuggest || !tix.quickTokenAt || !tix.quickProject) {
     return;
   }
 
@@ -131,11 +132,18 @@
     box.removeAttribute("aria-activedescendant");
   }
 
+  // boxProject is the project the box's own form adds to.
+  function boxProject(box) {
+    var elements = box.form && box.form.elements;
+    var field = elements && elements.namedItem ? elements.namedItem("project_ref") : null;
+    return field ? field.value : "";
+  }
+
   function suggest(box) {
     var at = quick(box) ? tix.quickTokenAt : tix.filterTokenAt;
     var list = quick(box) ? tix.quickSuggest : tix.filterSuggest;
     var tok = at(box.value, box.selectionStart);
-    var items = tok ? list(dataFor(box), tok, 8) : [];
+    var items = tok ? list(dataFor(box), tok, 8, quick(box) ? tix.quickProject(box.value, boxProject(box)) : undefined) : [];
     if (!items.length) {
       close();
       return;

@@ -55,6 +55,9 @@ func (l *Local) createTask(ctx context.Context, in core.CreateTaskInput) (*core.
 			if !wf.Definition.HasState(in.Status) {
 				return core.Invalid("status %q is not a state of workflow %q", in.Status, wf.Key)
 			}
+			if !wf.Definition.CanCreateIn(in.Status) {
+				return core.OnField(wf.Definition.NotCreatable(in.Status), "status")
+			}
 			status = in.Status
 		}
 
