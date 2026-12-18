@@ -347,16 +347,52 @@ func (v tasksView) Suggest() filterSuggest {
 }
 
 // quickSuggest is what the quick-add box completes from: the projects for
-// +key, the tags for #tag and the people for @handle.
+// +key, the tags for #tag, the people for @handle and the states for
+// status:state.
 type quickSuggest struct {
 	Project []suggestProject `json:"project"`
 	Tag     []string         `json:"tag"`
 	Person  []string         `json:"person"`
+	Status  []suggestStatus  `json:"status"`
+}
+
+// suggestStatus is a state quick add may start a task in, with the keys of
+// the projects whose workflow lets a new task start there.
+type suggestStatus struct {
+	Key      string   `json:"k"`
+	Name     string   `json:"n"`
+	Projects []string `json:"p"`
 }
 
 // QuickSuggest is what the quick-add box completes from. Unlike Suggest it
 // keeps every project on a project page, where +key adds to another one.
 func (v tasksView) QuickSuggest() quickSuggest {
 	s := newFilterSuggest(v.Projects, v.Tags, v.Names.Handles(), filterPickers{}, false)
-	return quickSuggest{Project: s.Project, Tag: s.Tag, Person: s.Person}
+	return quickSuggest{Project: s.Project, Tag: s.Tag, Person: s.Person, Status: startStatuses(v.Projects, v.Moves)}
+}
+
+// startStatuses lists every state a new task may start in in at least one
+// of the projects, in the order the projects' workflows first name them.
+func startStatuses(projects []core.Project, moves map[string]core.WorkflowDefinition) []suggestStatus {
+	out := []suggestStatus{}
+	at := map[string]int{}
+	for _, p := range projects {
+		def, ok := moves[p.ID]
+		if !ok {
+			continue
+		}
+		for _, st := range def.States {
+			if !def.CanCreateIn(st.Key) {
+				continue
+			}
+			i, seen := at[st.Key]
+			if !seen {
+				i = len(out)
+				at[st.Key] = i
+				out = append(out, suggestStatus{Key: st.Key, Name: core.StateLabel(st)})
+			}
+			out[i].Projects = append(out[i].Projects, p.Key)
+		}
+	}
+	return out
 }

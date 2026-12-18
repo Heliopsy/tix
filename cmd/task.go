@@ -74,8 +74,10 @@ func taskAddCmd(g *globals) *cobra.Command {
 			"leaves ! and # alone. A flag the line contradicts is refused.\n\n" +
 			"--lease sets how long a claim on the task holds when the claim names no --ttl, such as 2h, " +
 			"as tix task edit --lease does. A length above the maximum is refused and nothing is created.\n\n" +
-			"Exit codes: 2 invalid input or a lease above the maximum, 3 unknown project, parent or assignee, " +
-			"5 permission denied.",
+			"--status starts the task in another state than the workflow's initial one. A workflow that lists " +
+			"create_in refuses any state it does not name; add the task in one it does, then tix task mv REF STATE --hops.\n\n" +
+			"Exit codes: 2 invalid input, a lease above the maximum or a status the workflow does not start tasks in, " +
+			"3 unknown project, parent or assignee, 5 permission denied.",
 		Example: "  tix task add \"buy milk\"\n  tix task add \"ship release\" -p infra --priority high --tag ops\n" +
 			"  tix task add \"pay rent\" --due 2026-12-01 --repeat monthly\n" +
 			"  tix task add --parse 'Fix login !high #auth @raj due:fri +web'\n" +
@@ -156,7 +158,7 @@ func taskAddCmd(g *globals) *cobra.Command {
 	f := cmd.Flags()
 	f.StringVarP(&project, "project", "p", "", "project key the task belongs to")
 	f.StringVar(&bodyFlag, "body", "", "task body, or - to read standard input")
-	f.StringVar(&status, "status", "", "initial status")
+	f.StringVar(&status, "status", "", "state to start in; the workflow's create_in limits which")
 	f.StringVar(&priority, "priority", "", "priority name or number")
 	f.StringVar(&assignee, "assignee", "", "actor handle or id the task is assigned to")
 	f.StringVar(&parent, "parent", "", "parent task reference")

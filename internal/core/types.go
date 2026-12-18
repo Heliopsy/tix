@@ -477,6 +477,9 @@ type WorkflowDefinition struct {
 	// the claim, task and project name none, as a duration such as "4h". Zero or
 	// absent defers to the tenant.
 	DefaultLease Duration `json:"default_lease,omitempty" yaml:"default_lease,omitempty"`
+	// CreateIn lists the states a new task may start in. It includes the
+	// initial state. Empty or absent lets a new task start in any state.
+	CreateIn []string `json:"create_in,omitempty" yaml:"create_in,omitempty"`
 }
 
 // State returns the named state.
@@ -510,6 +513,37 @@ func (d WorkflowDefinition) UnknownState(key string) *Error {
 	keys := d.StateKeys()
 	return Invalid("status %q is not a state of this project's workflow; its states are %s",
 		key, strings.Join(keys, ", ")).WithDetail("states", keys)
+}
+
+// CanCreateIn reports whether a new task may start in the named state: one
+// the workflow defines and, when it lists create_in, one that list names.
+func (d WorkflowDefinition) CanCreateIn(key string) bool {
+	if !d.HasState(key) {
+		return false
+	}
+	return len(d.CreateIn) == 0 || slices.Contains(d.CreateIn, key)
+}
+
+// CreateStates returns the keys of the states a new task may start in, in
+// the workflow's order.
+func (d WorkflowDefinition) CreateStates() []string {
+	var out []string
+	for _, s := range d.States {
+		if d.CanCreateIn(s.Key) {
+			out = append(out, s.Key)
+		}
+	}
+	return out
+}
+
+// NotCreatable refuses starting a new task in a state the workflow keeps for
+// work that came through its flow, naming the states a new task may start in
+// and the move that reaches the asked one.
+func (d WorkflowDefinition) NotCreatable(key string) *Error {
+	allowed := d.CreateStates()
+	return Invalid("a new task cannot start in %q: this project's workflow starts new tasks in %s; "+
+		"create it there, then move it with tix task mv REF %s --hops",
+		key, strings.Join(allowed, ", "), key).WithDetail("create_in", allowed)
 }
 
 // StartState is the state a claim that starts work moves a task to from the

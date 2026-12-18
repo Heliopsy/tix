@@ -105,8 +105,14 @@
   var quickSeq = 0;
   var quickTimer = null;
 
+  // quickURL carries the box's project too, so the preview can say when the
+  // line asks for a state that project's workflow starts no new task in.
   function quickURL(input) {
-    return input.getAttribute("data-quickadd") + "?title=" + encodeURIComponent(input.value);
+    var url = input.getAttribute("data-quickadd") + "?title=" + encodeURIComponent(input.value);
+    var elements = input.form && input.form.elements;
+    var project = elements && elements.namedItem ? elements.namedItem("project_ref") : null;
+    if (project && project.value) url += "&project_ref=" + encodeURIComponent(project.value);
+    return url;
   }
 
   // onQuickInput schedules the preview for the box's current line, reporting

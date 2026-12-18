@@ -1080,7 +1080,7 @@
     {{else if eq .Kind "due"}}<span class="qchip-kind">{{t "Due date"}}</span> {{.Value}}
     {{else if eq .Kind "project"}}<span class="qchip-kind">{{t "Project"}}</span> {{.Value}}{{if .Unknown}} <span class="qchip-why">{{t "no such project"}}</span>{{end}}
     {{else if eq .Kind "parent"}}<span class="qchip-kind">{{t "Parent task"}}</span> {{.Value}}
-    {{else if eq .Kind "status"}}<span class="qchip-kind">{{t "Status"}}</span> {{.Value}}{{end}}
+    {{else if eq .Kind "status"}}<span class="qchip-kind">{{t "Status"}}</span> {{.Value}}{{if .StartsIn}} <span class="qchip-why">{{t "new tasks start in %s" .StartsIn}}</span>{{else if .Unknown}} <span class="qchip-why">{{t "no such state in this project"}}</span>{{end}}{{end}}
   </li>{{end}}
 </ul>{{end}}
 {{end}}

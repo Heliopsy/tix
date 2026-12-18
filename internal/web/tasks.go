@@ -642,7 +642,7 @@ func (h *handler) buildTaskScreen(r *http.Request, mine bool, scope *taskScope) 
 	var arrange arrangement
 	switch {
 	case view == TaskViewBoard && board.Agreed:
-		arrange = h.arrangeBoard(r, &board, scope.boardView(), self)
+		arrange = h.arrangeBoard(r, &board, moves, scope.boardView(), self)
 	case view == TaskViewLanes && lanesBy == core.LanesByProject:
 		arrange = h.arrangeLanes(r, &lanes, projects, self)
 	case view == TaskViewLanes:

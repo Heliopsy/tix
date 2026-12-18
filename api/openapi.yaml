@@ -17129,7 +17129,8 @@ components:
           type: string
         status:
           description: Status is the starting state of the project's workflow; empty
-            uses the workflow's initial state.
+            uses the workflow's initial state. A workflow that lists create_in refuses
+            a state it does not name.
           type: string
         tags:
           description: Tags names the tags to attach, creating any that do not exist.
@@ -23000,6 +23001,12 @@ components:
     WorkflowDefinition:
       description: WorkflowDefinition is the state machine, stored as one JSON document.
       properties:
+        create_in:
+          description: CreateIn lists the states a new task may start in. It includes
+            the initial state. Empty or absent lets a new task start in any state.
+          items:
+            type: string
+          type: array
         default_lease:
           description: DefaultLease is how long a claim on a task under this workflow
             holds when the claim, task and project name none, as a duration such as

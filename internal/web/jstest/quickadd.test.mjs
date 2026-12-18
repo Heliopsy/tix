@@ -126,3 +126,27 @@ test("quickPaste fills the box with the first line and does not submit", async (
   assert.equal(box.focused, true);
   assert.deepEqual(events, ["input"], "only the preview's input event, no submit");
 });
+
+test("status: completes the states the line's project starts new tasks in", () => {
+  const states = {
+    status: [
+      { k: "triage", n: "Triage", p: ["web"] },
+      { k: "todo", n: "To do", p: ["infra", "web"] },
+      { k: "doing", n: "Doing", p: ["infra"] },
+    ],
+  };
+  const tok = tix.quickTokenAt("Fix status:", 11);
+  assert.deepEqual(plain(tok), { start: 4, end: 11, neg: false, key: "status:", typed: "" });
+  const keys = (project) => plain(tix.quickSuggest(states, tok, 8, project)).map((s) => s.insert);
+  assert.deepEqual(keys("web"), ["status:triage", "status:todo"], "doing is not a state web starts tasks in");
+  assert.deepEqual(keys("infra"), ["status:todo", "status:doing"]);
+  assert.deepEqual(keys(""), ["status:triage", "status:todo", "status:doing"], "no project offers them all");
+  assert.equal(tix.quickTokenAt("Fix stat", 8), null, "a bare word is still the title");
+});
+
+test("quickProject is the project the line names, else the box's", () => {
+  assert.equal(tix.quickProject("Fix +web status:", "infra"), "web");
+  assert.equal(tix.quickProject("Fix project:Ops status:", "infra"), "ops");
+  assert.equal(tix.quickProject("Fix status:", "infra"), "infra");
+  assert.equal(tix.quickProject("Fix status:", undefined), "");
+});

@@ -273,6 +273,20 @@ func statusHead(state core.State, count int, projects []core.Project) groupHead 
 		Projects: projects, Status: state.Key}
 }
 
+// startersIn keeps the projects whose workflow lets a new task start in the
+// state, so a column's add form never offers a create the service refuses. A
+// project whose workflow this screen could not read is kept, and the service
+// decides.
+func startersIn(projects []core.Project, moves map[string]core.WorkflowDefinition, state string) []core.Project {
+	var out []core.Project
+	for _, p := range projects {
+		if def, ok := moves[p.ID]; !ok || def.CanCreateIn(state) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 // projectHead is the heading of a lane or list group of one project.
 func projectHead(p core.Project, count int) groupHead {
 	return groupHead{Key: p.Key, Name: p.Name, Count: count, Kind: groupProject, Projects: []core.Project{p}}
@@ -362,7 +376,9 @@ func buildListGroups(by string, projects []core.Project, tasks []core.Task, move
 				rank[s.Key] = len(rank)
 				states[s.Key] = s
 			}
-			makers[s.Key] = append(makers[s.Key], p)
+			if def.CanCreateIn(s.Key) {
+				makers[s.Key] = append(makers[s.Key], p)
+			}
 		}
 	}
 	sorted := append([]core.Task(nil), tasks...)
@@ -388,12 +404,11 @@ func buildListGroups(by string, projects []core.Project, tasks []core.Task, move
 const tasksRegion = "#tasks-listing"
 
 // arrangeBoard draws the task screen's board as the reader arranged it.
-func (h *handler) arrangeBoard(r *http.Request, board *taskBoard, view, self string) arrangement {
+func (h *handler) arrangeBoard(r *http.Request, board *taskBoard, moves map[string]core.WorkflowDefinition, view, self string) arrangement {
 	prefs := h.groupPrefs(r, view)
-	makers := board.Groups[0].Projects
 	for i := range board.Columns {
 		c := &board.Columns[i]
-		c.Head = statusHead(c.State, c.Total, makers)
+		c.Head = statusHead(c.State, c.Total, startersIn(board.Groups[0].Projects, moves, c.State.Key))
 	}
 	board.Columns, _ = arrangeGroups(board.Columns, colHead, groupPrefIndex(prefs))
 	hidden := hiddenOf(prefs, stateNamer(board.Groups[0].Workflow.Definition))

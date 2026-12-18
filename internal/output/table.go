@@ -215,7 +215,7 @@ func (t *tableFormatter) format(w io.Writer, data any, p Painter) error {
 var (
 	taskHeader     = table.Row{"REF", "TITLE", "STATUS", "PRIORITY", "ASSIGNEE", "TAGS", "DUE", "REPEAT", "UPDATED", "WAITING"}
 	projectHeader  = table.Row{"KEY", "NAME", "WORKFLOW", "COLOR", "ICON", "ARCHIVED", "RESTRICTED", "CREATED", "UPDATED"}
-	workflowHeader = table.Row{"KEY", "NAME", "INITIAL", "STATES", "TRANSITIONS", "BUILTIN", "UPDATED"}
+	workflowHeader = table.Row{"KEY", "NAME", "INITIAL", "CREATE IN", "STATES", "TRANSITIONS", "BUILTIN", "UPDATED"}
 	commentHeader  = table.Row{"ID", "TASK", "AUTHOR", "BODY", "REACTIONS", "CREATED"}
 	tokenHeader    = table.Row{"ID", "NAME", "ACTOR", "SCOPES", "PROJECT", "CLAIM", "CREATED", "EXPIRES", "LAST USED",
 		"REVOKED"}
@@ -665,11 +665,20 @@ func (p Painter) workflowRow(wf core.Workflow) table.Row {
 		initial = p.StatusIn(state.Category, initial)
 	}
 	return table.Row{
-		wf.Key, truncate(wf.Name, 40), initial,
+		wf.Key, truncate(wf.Name, 40), initial, createInCell(wf.Definition),
 		strconv.Itoa(len(wf.Definition.States)),
 		strconv.Itoa(len(wf.Definition.Transitions)),
 		yesNo(wf.Builtin), p.style.Format(wf.UpdatedAt),
 	}
+}
+
+// createInCell names the states a new task may start in, or any when the
+// workflow does not limit them.
+func createInCell(d core.WorkflowDefinition) string {
+	if len(d.CreateIn) == 0 {
+		return "any"
+	}
+	return strings.Join(d.CreateStates(), ", ")
 }
 
 func (p Painter) commentRow(c core.Comment) table.Row {

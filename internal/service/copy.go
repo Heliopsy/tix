@@ -199,9 +199,10 @@ func (c *copier) parentOf(src *core.Task, root bool) string {
 }
 
 // status is where a copy starts: the target's initial state, or the source's
-// own state when the caller asked to keep it and the target has one so named.
+// own state when the caller asked to keep it and the target's workflow lets a
+// new task start there. A copy is a new task, so create_in binds it.
 func (c *copier) status(from string) string {
-	if c.in.KeepStatus && c.workflow.HasState(from) {
+	if c.in.KeepStatus && c.workflow.CanCreateIn(from) {
 		return from
 	}
 	return c.workflow.Initial

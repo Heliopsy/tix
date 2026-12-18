@@ -167,6 +167,7 @@ key: review
 name: Review
 definition:
   initial: triage
+  create_in: [triage, working]
   default_lease: 15m
   states:
     - key: triage
@@ -335,6 +336,42 @@ rv-1: triage -> review -> shipped (2 steps)
 
 A route that is refused part way through leaves the task where the last successful hop put it, and says
 so rather than reporting only a failure.
+
+### Where a new task may start
+
+By default a task can be created in any state of its workflow, so `tix task add "fix it" --status done`
+records finished work that never went through the flow, skipping every rule on the transitions into
+done. `create_in` limits that to the states it lists:
+
+```yaml
+definition:
+  initial: triage
+  create_in: [triage, working]
+```
+
+```console
+$ tix task add "hotfix" -p rv --status shipped
+error: invalid: a new task cannot start in "shipped": this project's workflow starts new tasks in triage, working; create it there, then move it with tix task mv REF shipped --hops
+```
+
+That is exit 2, and nothing is created. The list must include the initial state, where a task created
+without a status starts, and may name only states the workflow defines; `tix workflow put` refuses
+anything else and lists the states. Leaving `create_in` out, or empty, keeps the default.
+
+Every way of creating a task obeys it: `tix task add --status`, a quick-add `status:` word, the web
+forms and a column's add field, the terminal, HTTP, MCP and calendar clients. The web board offers
+no add field on a column a new task cannot start in, and the quick-add box completes `status:` only
+with the states the project starts tasks in. `tix workflow get`, the browser's workflow editor and
+the terminal's project view show the list.
+
+Work that already exists is not new, so these keep their state:
+
+- `tix task move --to` another project keeps the task's state when the target has it.
+- `tix import` (a tenant snapshot), `tix bundle import`, `tix import tasks` from another tracker's
+  export and sync connections mirroring one bring tasks in the states they already reached.
+
+`tix task copy --keep-status` makes a new task, so it keeps the source's state only when the target
+starts tasks there, and starts in the initial state otherwise.
 
 ### Terminal states and dependencies
 

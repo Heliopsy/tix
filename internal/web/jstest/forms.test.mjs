@@ -183,6 +183,17 @@ test("the quick-add preview asks once the reader pauses, for the line as typed",
   assert.equal(row.innerHTML, "<ul>chips</ul>");
 });
 
+test("the quick-add preview names the box's project, so it can check the status", () => {
+  const { forms, timers, calls } = quickContext();
+  const box = quickBox();
+  const project = { value: "web" };
+  box.form = { elements: { namedItem: (name) => (name === "project_ref" ? project : null) } };
+  box.value = "Ship status:done";
+  forms.onInput({ target: box });
+  timers.fire();
+  assert.equal(calls[0].url, "/tasks/quickadd?title=Ship%20status%3Adone&project_ref=web");
+});
+
 test("a slow answer never overwrites a newer one", async () => {
   const { forms, timers, row, calls } = quickContext();
   const box = quickBox();

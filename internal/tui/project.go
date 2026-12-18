@@ -115,6 +115,9 @@ func workflowLines(state ProjectState) []ProjectLine {
 	w := *state.Workflow
 	out := []ProjectLine{{Text: "workflow: " + workflowTitle(w), Heading: true}}
 	out = append(out, projectRow("key", w.Key), projectRow("initial", w.Definition.Initial))
+	if len(w.Definition.CreateIn) > 0 {
+		out = append(out, projectRow("new tasks in", strings.Join(w.Definition.CreateStates(), ", ")))
+	}
 	if lease := w.Definition.DefaultLease; lease != 0 {
 		out = append(out, projectRow("default lease", lease.String()))
 	}

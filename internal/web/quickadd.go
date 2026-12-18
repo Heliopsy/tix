@@ -28,6 +28,9 @@ type quickChip struct {
 	Kind    string
 	Value   string
 	Unknown bool
+	// StartsIn names the states a new task may start in, on a status chip
+	// whose state the target project's workflow does not start tasks in.
+	StartsIn string
 }
 
 // readerNow is the present in the zone this reader chose under Settings, or
@@ -79,6 +82,8 @@ func (h *handler) previewLine(r *http.Request, line string) quickPreview {
 		case quickadd.KindProject:
 			_, err := h.svc.GetProject(r.Context(), tok.Value)
 			chip.Unknown = core.IsKind(err, core.KindNotFound)
+		case quickadd.KindStatus:
+			chip.Unknown, chip.StartsIn = h.statusRefused(r, parsed.Project, tok.Value)
 		case quickadd.KindAssignee:
 			if handles == nil {
 				handles = h.actorHandles(r)
@@ -89,6 +94,32 @@ func (h *handler) previewLine(r *http.Request, line string) quickPreview {
 		out.Chips = append(out.Chips, chip)
 	}
 	return out
+}
+
+// statusRefused reports whether the project the line adds to, the one it
+// names or else the box's own, starts no new task in the state, and if its
+// workflow lists create_in, the states it does start them in. A project or
+// workflow that cannot be read marks nothing.
+func (h *handler) statusRefused(r *http.Request, named, status string) (bool, string) {
+	ref := named
+	if ref == "" {
+		ref = r.URL.Query().Get("project_ref")
+	}
+	if ref == "" {
+		return false, ""
+	}
+	project, err := h.svc.GetProject(r.Context(), ref)
+	if err != nil {
+		return false, ""
+	}
+	wf, err := h.svc.GetWorkflow(r.Context(), project.WorkflowID)
+	if err != nil || wf.Definition.CanCreateIn(status) {
+		return false, ""
+	}
+	if !wf.Definition.HasState(status) {
+		return true, ""
+	}
+	return true, strings.Join(wf.Definition.CreateStates(), ", ")
 }
 
 // refusalMessage is the one message a refused quick add shows under the box,

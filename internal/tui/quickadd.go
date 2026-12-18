@@ -46,9 +46,27 @@ func (m Model) quickRow() (string, bool) {
 	if err != nil {
 		return "", false
 	}
+	if refused := m.statusRefused(parsed); refused != "" {
+		return m.theme.Error.Render("✗ " + refused), true
+	}
 	summary := QuickSummary(parsed)
 	if summary == "" {
 		return "", false
 	}
 	return m.theme.Dim.Render("sets " + summary), true
+}
+
+// statusRefused says why a line adding to the open project names a state its
+// workflow starts no new task in, before the add is sent. Empty when it does
+// not, or when the line adds to another project, whose workflow the board
+// has not read.
+func (m Model) statusRefused(parsed quickadd.Result) string {
+	if parsed.Status == "" || m.workflow == nil || (parsed.Project != "" && !strings.EqualFold(parsed.Project, m.project.Key)) {
+		return ""
+	}
+	if !m.workflow.HasState(parsed.Status) || m.workflow.CanCreateIn(parsed.Status) {
+		return ""
+	}
+	return "status " + parsed.Status + ": new tasks in " + m.project.Key + " start in " +
+		strings.Join(m.workflow.CreateStates(), ", ") + "; add it there, then move it"
 }
