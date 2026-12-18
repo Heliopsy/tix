@@ -219,9 +219,9 @@ type Model struct {
 	// the form that classifies the artifact.
 	pendingArtifact string
 
-	// activityFilter narrows the live tail. It is the audit filter the CLI
-	// takes, parsed by the same grammar, minus the terms an event cannot
-	// answer.
+	// activityFilter narrows the activity view. It is the audit filter the
+	// CLI takes, parsed by the same grammar; the live tail refuses the terms
+	// an event cannot answer.
 	activityFilterText string
 	activityFilter     query.ActivityFilter
 	activityFilterErr  string
@@ -232,6 +232,9 @@ type Model struct {
 	// them, so a line being read does not scroll away under the reader.
 	activityPaused bool
 	activityHeld   []core.Event
+	// actLog is the stored log the activity view reads in place of the tail
+	// when the reader may read the audit log.
+	actLog activityLog
 
 	// integ is the integrations view's whole state.
 	integ integrationsState
@@ -564,6 +567,13 @@ func (m Model) reduce(msg tea.Msg) (Model, tea.Cmd) {
 		return m.enterView(viewDetail), nil
 	case eventMsg:
 		return m.onEvent(msg)
+	case activityPageMsg:
+		return m.onActivityPage(msg)
+	case activityFacetsMsg:
+		if msg.err == nil {
+			m.actLog.facets = msg.facets
+		}
+		return m, nil
 	case streamMsg:
 		return m.onStream(msg)
 	case reconnectMsg:
@@ -726,10 +736,11 @@ func (m Model) onEvent(msg eventMsg) (Model, tea.Cmd) {
 	}
 	m.connected = true
 	m = m.recordActivity(msg.event)
+	m, follow := m.followActivityEvent(msg.event)
 	if m.events == nil {
-		return m, m.reloadFor(msg.event)
+		return m, tea.Batch(m.reloadFor(msg.event), follow)
 	}
-	return m, tea.Batch(nextEvent(m.events, m.gen), m.reloadFor(msg.event))
+	return m, tea.Batch(nextEvent(m.events, m.gen), m.reloadFor(msg.event), follow)
 }
 
 // reloadFor reloads only what an event can have changed.
@@ -1275,6 +1286,10 @@ func (m Model) performAction(id actionID) (Model, tea.Cmd, bool) {
 		m.helpOff = 0
 		return m.enterView(viewHelp), nil, true
 	case doRefresh:
+		if m.view == viewActivity && m.readsActivityLog() {
+			next, cmd := m.reloadActivity()
+			return next, cmd, true
+		}
 		return m, m.refresh(), true
 	case doMenu:
 		return m.openMenu(), nil, true
@@ -1286,7 +1301,8 @@ func (m Model) performAction(id actionID) (Model, tea.Cmd, bool) {
 	case doSettings:
 		return m.openSettings(), nil, true
 	case doActivity:
-		return m.openActivity(), nil, true
+		next, cmd := m.openActivity()
+		return next, cmd, true
 	case doHistory:
 		next, cmd := m.openHistory()
 		return next, cmd, true
@@ -1460,6 +1476,9 @@ func (m Model) handlePromptKey(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 	m.input, cmd = m.input.Update(msg)
 	if m.input.Value() != before {
 		m.quickErr = ""
+		if m.prompt == promptActivityFilter {
+			m.input.SetSuggestions(ActivityCompletions(m.input.Value(), m.activityVocabulary()))
+		}
 	}
 	return m, cmd
 }
@@ -1501,11 +1520,11 @@ func (m Model) submitPrompt(text string) (Model, tea.Cmd) {
 		return next.closePrompt(), next.loadTasks()
 	}
 	if m.prompt == promptActivityFilter {
-		next := m.applyActivityFilterText(m.promptValue())
+		next, cmd := m.applyActivityFilterText(m.promptValue())
 		if next.activityFilterErr != "" {
 			return next, nil
 		}
-		return next.closePrompt(), nil
+		return next.closePrompt(), cmd
 	}
 	if text == "" {
 		return m.closePrompt(), nil
@@ -1660,6 +1679,8 @@ func (m Model) startPrompt(kind promptKind, initial string) Model {
 // closePrompt dismisses the open input.
 func (m Model) closePrompt() Model {
 	m.prompt, m.filterErr, m.activityFilterErr, m.quickErr = promptNone, "", "", ""
+	m.input.ShowSuggestions = false
+	m.input.SetSuggestions(nil)
 	m.input.SetValue("")
 	m.input.Blur()
 	m.area.SetValue("")

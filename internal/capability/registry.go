@@ -1169,9 +1169,8 @@ var registry = []Operation{
 		HTTP:  apiGet(wire.RouteAuditFacets),
 		// The Activity screen offers the token names and actions it lists.
 		Web: webGet(web.RouteActivity, tplActivity),
-		Exempt: []Exemption{
-			off(SurfaceTUI, "the terminal history view is reached from a task or project and filters nothing, so it has no picker to fill"),
-		},
+		// The activity view's filter bar completes actors and tokens from it.
+		TUI: "activity",
 	},
 	{
 		Name: "event.subscribe", Method: "Subscribe", Contract: Contract{Body: None{}, Resp: None{}, Status: http.StatusSwitchingProtocols},

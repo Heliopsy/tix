@@ -28,7 +28,7 @@ was the only way to tell where you were.
 | board | `enter` on a project | one project's tasks in columns, one column per workflow state |
 | project | `w` | one project's attributes, the workflow it runs on, its custom field definitions and, if you may manage it, who may use it |
 | detail | `enter` on a card | one task in full: body, custom fields, subtasks, dependencies, artifacts, comments |
-| activity | `v` | the live event tail, filtered by the audit grammar |
+| activity | `v` | the audit log filtered on the server by the activity grammar, following new entries live; the live event tail for a reader who may not read the log |
 | history | `H` | the stored audit log for the selected task, the open project or the tenant |
 | inbox | `I` | your mentions, assignments, comments on tasks you follow and status changes, newest first |
 | statistics | `S` | the same figures as `tix stats`, for the open project or the whole tenant |
@@ -183,8 +183,8 @@ an action unbound.
 | `ctrl+s` | apply an input, including from a multi-line field | wherever one is open |
 | `esc`/`backspace` | back one level | everywhere |
 | `/` | filter; shows only your starred projects, and again every project, on projects | board, activity, projects; cycles the window on statistics; asks for an email whose account log to read on global admin; on people, toggles the list to those without a second factor |
-| `C` | clear the filter, and on activity the project the start menu picked | board, activity |
-| `space` | pause the tail, holding new events back; again to resume and draw them | activity |
+| `C` | clear the filter, and on activity the project or task it was opened for | board, activity |
+| `space` | pause the view, holding new entries back; again to resume and draw them | activity |
 | `s` | apply one of your saved filters, or one shared with the tenant | board |
 | `K` | keep the board's filter as a saved filter, under a name | board |
 | `c` | claim | board, detail |
@@ -212,7 +212,7 @@ an action unbound.
 | `b` | snooze the task until a time you type, or unsnooze a snoozed one | board, detail |
 | `Y` | copy the task to any project, this one included, with a form for the title and what travels | board, detail |
 | `d` | move the task to another project, picked from a list; it keeps everything and takes a new number there | board, detail |
-| `^` | share the task: copy its link, a Markdown link or its key and title to the terminal's clipboard; on activity, copy the selected event as JSON | board, detail, activity |
+| `^` | share the task: copy its link, a Markdown link or its key and title to the terminal's clipboard; on activity, copy the selected entry as JSON | board, detail, activity |
 | `B` | pick a task template: create a task from it, show it, rename it or delete it | board, detail |
 | `E` | save the task as a template, for this project or the whole tenant | board, detail |
 | `X` | delete the task, or the selected comment when you wrote it or are a tenant admin; removes the selected domain or member; deletes the selected user or revokes the selected invite; removes the selected endpoint or source; ends a connection; deletes a tenant or user, revokes a global admin; revokes the selected token, key or session | board, detail, project, tenant, people, integrations, server, global admin, account |
@@ -648,17 +648,25 @@ shared parser already had, so it is the terminal's equivalent of `tix task ls --
 on one of those cards is what brings it back. `is:trashed` shows the deleted cards alone, the board's
 trash, the way `tix task ls --trashed` does; `u` on a live card refuses and names that term.
 
-`/` on the activity view takes a different grammar: the audit filter `tix audit ls --filter` takes,
-because an event has a kind and an actor and no status, tag or due date to ask about. A term the live tail
-cannot answer is refused by name, pointing at `tix audit ls --filter` for the question that needs the
-stored log:
+`/` on the activity view takes a different grammar: the activity filter `tix audit ls --filter`, the
+web Activity screen and `GET /api/v1/audit?filter=` take, because an entry has a kind, an action, an actor,
+a project and a channel and no status, tag or due date to ask about. The expression goes to the server
+whole, so `project:`, `task:`, `since:`, `until:`, `source:`, action prefixes such as `action:task.*` and
+negation of every term work the same here as everywhere else:
 
 ```text
-activity: kind:task actor:ada -action:task.updated word
+activity: project:INFRA kind:task actor:@ada since:7d -action:task.update word
 ```
 
-The text the filter is answered against is the text the line on screen says, so a word somebody can read
-in the tail is a word they can filter it by.
+An expression that does not parse is refused where it was typed and the filter in force keeps selecting;
+one the server refuses, a project key or task reference that names nothing you can see, says why above the
+rows. `tab` completes the word being typed: a key first, then its values, the kinds and actions the
+service records, the channels and surfaces, the projects you can read, `me` and the handles and token
+names the log holds. `↓` and `ctrl+n` step through the candidates, which are listed under the field.
+
+A reader who may subscribe to events but not read the audit log keeps the live tail of this session, and
+there a term an event cannot answer (`source:`, `project:`, `task:`, `since:`, `until:`) is refused by
+name, pointing at `tix audit ls --filter`.
 
 `/` on the statistics view cycles the window, over 7, 14, 30 and 90 days. A statistics screen has one
 thing worth narrowing and it is the period, so rather than open a text prompt for a single number, the key
@@ -668,8 +676,8 @@ that means "narrow this" everywhere else steps through the windows.
 
 `~` opens a menu with one row per interface a session can host. Today that is Boards, which opens the
 project list, and Watch, which opens the activity view. On the Watch row `←` and `→` step through
-`all projects` and every project you can read, and `enter` opens the tail narrowed to the one picked;
-`v` from anywhere else always watches every project. `esc` goes back to the menu from whichever
+`all projects` and every project you can read, and `enter` opens the activity view filtered to the one
+picked (`project:KEY`). `esc` goes back to the menu from whichever
 interface it opened.
 
 The rows come from one registry in `internal/tui/interfaces.go`, the same one the SSH listener reads its
@@ -680,24 +688,34 @@ seeded board. See [deployment.md](deployment.md#the-command-picks-the-interface)
 
 ## The activity view
 
-`v` draws the live event tail. The subscription is already running for every view, so opening this one
-changes what is drawn and never what is fetched, and each line is rendered from the same field extraction
-`tix watch` uses, so the two surfaces cannot describe one event two different ways.
+`v` reads the audit log, newest at the bottom, filtered on the server by the expression in force. Opened
+from a board or a project's settings it starts as `project:KEY`, opened from a task as `task:REF`, and
+from anywhere else with the filter it had. The heading above the rows draws that filter as its terms, the
+project in its own colour and an excluded term marked, so what is being shown is never a guess.
 
-The view keeps the most recent 200 events and drops the rest, so a long session watching a busy tenant
-cannot grow without limit, and the view says so rather than silently dropping what it held. It follows the
-newest event until the selection is pulled back to read an older one, and then stays where it was put.
-`space` pauses it outright: new events are held back, the title bar says `paused, N new`, and a second
-`space` draws them and follows the newest line again. The held events count against the same 200 cap.
+Each row reads like a row of the web Activity screen: when (the clock today, the day and clock before
+that), who, the sentence the server words for the entry, the project in its colour and the channel it
+arrived through. The selected row's detail is drawn below the rows: the action and its sequence number,
+the full time, the task and its title, the project, who did it and how.
 
-The status bar counts what is held, and what the filter is keeping when one is in force, so a short list
-is never mistaken for a quiet tenant. The empty state distinguishes the three cases for the same reason:
-a filter that matches nothing, a subscription that has actually dropped, and a tenant with nothing
-happening are three different problems, and a long silence must not look like a stalled program.
+The first read is the newest page of a hundred entries. Moving to the top row reads the page before it,
+with a `loading older entries` line while it is read, until the start of the log, which is marked. New
+changes appear at the bottom as they are made: each event the subscription delivers that the filter could
+select reads the newest page again and adds what is new, so a line is always the stored entry, never a
+guess at one from the event. The view follows the newest line until the selection is pulled back, and
+`space` pauses it outright: the title bar says `paused, N new`, and a second `space` reads them in and
+follows the newest line again. `r` reads the newest page afresh.
 
-`^` copies the selected event as pretty-printed JSON, the shape `tix watch -o json` prints, to the
-terminal's clipboard with OSC 52, the same way sharing a task does, and draws it too in case the terminal
-ignored the request.
+The status bar counts the entries held and says when older ones are above. The empty state tells a read
+in progress, a refused read, a filter that matches nothing and an empty log apart.
+
+`^` copies the selected entry as pretty-printed JSON, the shape `tix audit ls -o json` and the API print,
+display words included, to the terminal's clipboard with OSC 52, the same way sharing a task does, and
+draws it too in case the terminal ignored the request.
+
+A reader who may subscribe to events but not read the audit log gets the live tail of this session
+instead: the latest 200 events, each line rendered from the field extraction `tix watch` uses, filtered on
+the terms an event can answer, with the same pause and copy keys.
 
 The title bar carries `● live` or `○ disconnected, retrying`. A dropped subscription is reopened from the
 last sequence seen, so reconnecting does not skip events.
@@ -709,12 +727,9 @@ project, or the tenant when neither is named. The heading says which, because a 
 subject named is a listing of changes to whatever happened to be selected. There is no filter bar here:
 the subject is the filter, and it is chosen by what you press `H` from rather than typed.
 
-It is kept apart from the activity tail for two reasons. Activity is a live
-subscription: it starts empty, holds the latest two hundred events of this session, and is offered to a
-reader holding `event:subscribe`. History is the stored log: it answers what happened before this session
-opened, it is bounded by a page rather than by a session, and reading it needs `audit:read`. One view for
-both would offer a reader holding `audit:read` no history at all, and would promise a reader holding only
-`event:subscribe` a record the service refuses.
+It stays apart from the activity view, which reads the same stored log, because it answers a narrower
+question with no filter to type: what happened to this one thing, in the words `tix audit ls` prints.
+Activity is the place to filter, follow and page back through the log.
 
 Each line is the same reduction `tix audit ls` prints, so the two surfaces cannot describe one change two
 different ways: the sequence it was written at, when it happened, who did it, what was done and to what,
@@ -1031,7 +1046,7 @@ first.
 | project | the actor may read projects, or read workflows |
 | detail | always in practice: resolving an identifier to a handle needs no scope |
 | statistics | the actor may read tasks |
-| activity | the actor may subscribe to events |
+| activity | the actor may subscribe to events, or read the audit log |
 | history | the actor may read the audit log |
 | tenant | always: asking a tenant who you are there needs only a session |
 | people | the actor may administer users (`user:admin`, which the admin role holds) |

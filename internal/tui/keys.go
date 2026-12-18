@@ -698,7 +698,9 @@ func (k KeyMap) ViewHelp(v viewKind, may func(string) bool) []HelpEntry {
 	case viewActivity:
 		return []HelpEntry{
 			entry(k.Up), entry(k.Down), entry(k.Top), entry(k.Bottom),
-			entry(k.Filter), entry(k.ClearFltr), entry(k.Pause), entry(k.CopyEntry), entry(k.Back),
+			{Keys: "↑ at the top", Desc: "read the older entries of the log"},
+			entry(k.Filter), {Keys: "tab", Desc: "complete a filter term while typing one"},
+			entry(k.ClearFltr), entry(k.Pause), entry(k.CopyEntry), entry(k.Refresh), entry(k.Back),
 		}
 	case viewMenu:
 		return []HelpEntry{

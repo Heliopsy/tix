@@ -50,13 +50,22 @@ func (m Model) handleMenuKey(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 }
 
 // openInterface enters the view a menu row stands for. Watch carries the
-// project its row picked; the activity filter typed with / stays as it was.
+// project its row picked: as project:KEY over the stored log, or as the
+// tail's project otherwise.
 func (m Model) openInterface(i Interface) (Model, tea.Cmd) {
+	m.err = ""
+	if i.opens == viewActivity && m.readsActivityLog() {
+		scope := ""
+		if p := m.menuPicked(); p.Key != "" {
+			scope = "project:" + output.ShowKey(p.Key)
+		}
+		m, cmd := m.applyActivityFilterText(scope)
+		return m.enterView(i.opens), cmd
+	}
 	if i.opens == viewActivity {
 		m.activityProject = m.menuPicked()
 		m = m.reselectActivity(true)
 	}
-	m.err = ""
 	return m.enterView(i.opens), nil
 }
 

@@ -441,6 +441,7 @@ func (m Model) onTenant(msg tenantMsg) (Model, tea.Cmd) {
 	m.integ = integrationsState{}
 	m.people = peopleState{}
 	m.activity, m.activitySel, m.activityOff = nil, 0, 0
+	m.actLog = activityLog{gen: m.actLog.gen + 1}
 	m.events, m.connected, m.lastSeq = nil, false, 0
 	m.err, m.status = "", notice
 	m = m.rootView()

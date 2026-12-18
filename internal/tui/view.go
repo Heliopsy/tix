@@ -69,9 +69,11 @@ func (m Model) titleBar() string {
 	if m.view == viewActivity && m.activityPaused {
 		parts = append(parts, m.theme.Header.Render(m.pausedLabel()))
 	}
-	if m.view == viewActivity && m.activityFilterText != "" {
+	switch {
+	case m.view == viewActivity && m.readsActivityLog():
+	case m.view == viewActivity && m.activityFilterText != "":
 		parts = append(parts, m.theme.Ref.Render("activity: "+m.activityFilterText))
-	} else if m.filterText != "" {
+	case m.filterText != "":
 		parts = append(parts, m.theme.Ref.Render("filter: "+m.filterText))
 	}
 	return m.fit(strings.Join(parts, m.theme.Bar.Render(" │ ")))
@@ -1062,6 +1064,11 @@ func (m Model) promptPanel() Panel {
 	rows := []string{m.fit(row)}
 	if m.prompt == promptNewTask {
 		if extra, ok := m.quickRow(); ok {
+			rows = append(rows, m.fit("  "+pad("", FormLabelWidth)+extra))
+		}
+	}
+	if m.prompt == promptActivityFilter {
+		if extra, ok := m.activityCompletionRow(); ok {
 			rows = append(rows, m.fit("  "+pad("", FormLabelWidth)+extra))
 		}
 	}

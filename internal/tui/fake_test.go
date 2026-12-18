@@ -101,6 +101,8 @@ type fakeService struct {
 	auditFilter []core.AuditFilter
 	auditCursor string
 	auditErr    error
+	// facets is what AuditFacets answers, empty when unset.
+	facets *core.AuditFacets
 
 	// what the corrective and recording calls took.
 	restored    []core.TaskRef
@@ -856,6 +858,9 @@ func (f *fakeService) ListAudit(_ context.Context, filter core.AuditFilter) ([]c
 	return f.audit, f.auditCursor, nil
 }
 func (f *fakeService) AuditFacets(context.Context) (*core.AuditFacets, error) {
+	if f.facets != nil {
+		return f.facets, nil
+	}
 	return &core.AuditFacets{}, nil
 }
 func (f *fakeService) Prune(context.Context, core.PruneInput) (*core.PruneResult, error) {
