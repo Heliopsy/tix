@@ -91,7 +91,7 @@ var promptSpecs = map[promptKind]PromptSpec{
 	// The activity bar takes the audit filter's own grammar rather than the
 	// task filter's: an event has a kind and an actor, and no status, tag or
 	// due date to ask about.
-	promptActivityFilter: {Prompt: "activity: ", Placeholder: "kind:task actor:ada -action:task.updated word", Limit: 512, Field: "expression"},
+	promptActivityFilter: {Prompt: "activity: ", Placeholder: "project:INFRA kind:task actor:@ada since:7d -action:task.update word", Limit: 512, Field: "expression"},
 	promptTenant:         {Prompt: "tenant: ", Placeholder: "tenant key, such as acme", Limit: 128, Field: "tenant key"},
 
 	// The project screen's own inputs. Each is seeded with the value it would

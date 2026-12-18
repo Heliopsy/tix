@@ -5,6 +5,7 @@ package tui
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/textinput"
@@ -12,19 +13,31 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/heliopsy/tix/internal/core"
 	"github.com/heliopsy/tix/internal/output"
+	"github.com/heliopsy/tix/internal/query"
 )
 
 // activityCap bounds how many events the activity view keeps, so a long
 // session watching a busy tenant cannot grow this without limit.
 const activityCap = 200
 
-// openActivity shows the live event tail. The subscription already runs in
-// the background for every view, so opening this one only changes what is
-// drawn, never what is fetched.
-// It watches every project: narrowing to one is the start menu's Watch row.
-func (m Model) openActivity() Model {
+// openActivity opens the activity view. A reader who may read the audit log
+// gets the stored log, filtered on the server and scoped to the project or
+// task it was opened from; anyone else gets the live tail of this session.
+func (m Model) openActivity() (Model, tea.Cmd) {
 	m.activityProject = core.Project{}
-	return m.reselectActivity(true).enterView(viewActivity)
+	if !m.readsActivityLog() {
+		return m.reselectActivity(true).enterView(viewActivity), nil
+	}
+	if !m.canReach(viewActivity) {
+		return m, nil
+	}
+	if scope := m.activityScope(); scope != "" {
+		if parsed, err := query.ParseActivity(scope); err == nil {
+			m.activityFilterText, m.activityFilter = scope, parsed
+		}
+	}
+	m, cmd := m.reloadActivity()
+	return m.enterView(viewActivity), cmd
 }
 
 // recordActivity appends an event to the capped ring the activity view draws
@@ -50,21 +63,29 @@ func capEvents(events []core.Event) []core.Event {
 	return append([]core.Event(nil), events[len(events)-activityCap:]...)
 }
 
-// togglePause stops the tail moving, or resumes it, drawing everything that
+// togglePause stops the view moving, or resumes it, drawing everything that
 // arrived meanwhile and following the newest line again.
-func (m Model) togglePause() Model {
+func (m Model) togglePause() (Model, tea.Cmd) {
 	if !m.activityPaused {
 		m.activityPaused = true
-		return m
+		return m, nil
 	}
 	m.activityPaused = false
 	m.activity = capEvents(append(m.activity, m.activityHeld...))
 	m.activityHeld = nil
-	return m.reselectActivity(true)
+	if m.readsActivityLog() && m.actLog.held > 0 {
+		m.actLog.held = 0
+		m, cmd := m.readNewestActivity()
+		return m.reselectActivity(true), cmd
+	}
+	return m.reselectActivity(true), nil
 }
 
-// pausedLabel says the tail is paused and how much it is holding back.
+// pausedLabel says the view is paused and how much it is holding back.
 func (m Model) pausedLabel() string {
+	if m.readsActivityLog() {
+		return fmt.Sprintf("paused, %d new", m.actLog.held)
+	}
 	return fmt.Sprintf("paused, %d new", len(m.activityHeld))
 }
 
@@ -84,10 +105,19 @@ func (m Model) shownActivity() []core.Event {
 	return out
 }
 
-// reselectActivity keeps the selection inside the filtered tail, pinning it
+// activityLen is how many lines the activity view selects among: the stored
+// entries it has read, or the events of the tail the filter keeps.
+func (m Model) activityLen() int {
+	if m.readsActivityLog() {
+		return len(m.actLog.entries)
+	}
+	return len(m.shownActivity())
+}
+
+// reselectActivity keeps the selection inside what the view draws, pinning it
 // to the newest line when the view was following it.
 func (m Model) reselectActivity(following bool) Model {
-	shown := len(m.shownActivity())
+	shown := m.activityLen()
 	if following {
 		m.activitySel = shown - 1
 	}
@@ -98,35 +128,51 @@ func (m Model) reselectActivity(following bool) Model {
 
 // activityRows is how many event lines the activity view has room to draw.
 func (m Model) activityRows() int {
-	return VisibleRows(LayoutFor(m.width, m.height, len(m.columns)).BodyHeight, len(m.shownActivity()))
+	body := LayoutFor(m.width, m.height, len(m.columns)).BodyHeight
+	if m.readsActivityLog() {
+		body -= activityChrome(body)
+	}
+	return VisibleRows(max(1, body), m.activityLen())
 }
 
 // applyActivityFilterText parses an activity expression, keeping the filter
-// already in force when the new one cannot be read.
-func (m Model) applyActivityFilterText(text string) Model {
+// already in force when the new one cannot be read. Over the stored log the
+// server answers every term; the live tail refuses the ones an event cannot.
+func (m Model) applyActivityFilterText(text string) (Model, tea.Cmd) {
+	text = strings.TrimSpace(text)
+	if m.readsActivityLog() {
+		parsed, err := query.ParseActivity(text)
+		if err != nil {
+			m.activityFilterErr = err.Error()
+			return m, nil
+		}
+		m.activityFilterErr, m.activityFilterText, m.activityFilter = "", text, parsed
+		return m.reloadActivity()
+	}
 	parsed, err := ParseActivityFilter(text)
 	if err != nil {
 		m.activityFilterErr = err.Error()
-		return m
+		return m, nil
 	}
 	m.activityFilterErr, m.activityFilterText, m.activityFilter = "", text, parsed
-	return m.reselectActivity(false)
+	return m.reselectActivity(false), nil
 }
 
-// handleActivityKey scrolls the event tail and returns to where it was opened
-// from, the same back-navigation every other view follows.
+// handleActivityKey scrolls the view and returns to where it was opened
+// from, the same back-navigation every other view follows. Reaching the top
+// of the stored log reads the page before it.
 func (m Model) handleActivityKey(msg tea.KeyPressMsg) (Model, tea.Cmd) {
-	shown := len(m.shownActivity())
+	shown := m.activityLen()
 	switch {
 	case key.Matches(msg, m.keys.Back):
 		return m.leave(nil)
 	case key.Matches(msg, m.keys.Filter):
-		return m.startPrompt(promptActivityFilter, m.activityFilterText), textinput.Blink
+		return m.startActivityPrompt(), textinput.Blink
 	case key.Matches(msg, m.keys.ClearFltr):
 		m.activityProject = core.Project{}
-		return m.applyActivityFilterText(""), nil
+		return m.applyActivityFilterText("")
 	case key.Matches(msg, m.keys.Pause):
-		return m.togglePause(), nil
+		return m.togglePause()
 	case key.Matches(msg, m.keys.CopyEntry):
 		return m.copyActivityEntry()
 	case key.Matches(msg, m.keys.Up):
@@ -139,13 +185,28 @@ func (m Model) handleActivityKey(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 		m.activitySel = max(0, shown-1)
 	}
 	m.activityOff = ScrollWindow(m.activityOff, m.activitySel, m.activityRows(), shown)
+	if m.activitySel == 0 {
+		return m.readOlderActivity()
+	}
 	return m, nil
 }
 
-// copyActivityEntry sends the selected event, as the JSON the API and
-// tix watch -o json give for it, to the terminal's clipboard the way share
-// does, and draws it too.
+// copyActivityEntry sends the selected line, as the JSON the API gives for
+// it, to the terminal's clipboard the way share does, and draws it too.
 func (m Model) copyActivityEntry() (Model, tea.Cmd) {
+	if m.readsActivityLog() {
+		entry, ok := m.selectedActivityEntry()
+		if !ok {
+			m.err = "no entry is selected"
+			return m, nil
+		}
+		text, err := AuditEntryJSON(entry)
+		if err != nil {
+			m.err = err.Error()
+			return m, nil
+		}
+		return m.copyShare(Choice{Label: "entry as JSON", Value: text})
+	}
 	shown := m.shownActivity()
 	if m.activitySel < 0 || m.activitySel >= len(shown) {
 		m.err = "no event is selected"
@@ -172,6 +233,9 @@ func EventJSON(e core.Event) (string, error) {
 // and the project list are, and says plainly when there is nothing yet or
 // when the subscription has actually dropped.
 func (m Model) activityLines(layout Layout) []string {
+	if m.readsActivityLog() {
+		return m.activityLogLines(layout)
+	}
 	shown := m.shownActivity()
 	if empty := ActivityEmptyState(len(shown), len(m.activity), m.connected); !empty.Zero() {
 		return m.emptyLines(empty)
@@ -213,6 +277,9 @@ func (m Model) eventLine(e core.Event, selected bool) string {
 // size of the tail, and how much of it the filter is keeping when one is in
 // force, so a short list is never mistaken for a quiet tenant.
 func (m Model) activityCount() string {
+	if m.readsActivityLog() {
+		return m.activityLogCount()
+	}
 	kept := len(m.activity)
 	if !m.activityFilter.Active() {
 		return fmt.Sprintf("%d events kept, cap %d", kept, activityCap)

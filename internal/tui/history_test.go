@@ -124,10 +124,10 @@ func TestTheHistoryViewReadsTheStoredLogForWhatIsSelected(t *testing.T) {
 	}
 }
 
-// TestTheStoredHistoryIsNotTheLiveTail is the decision this view exists for,
-// stated as a guard. Activity draws the subscription this session has seen;
-// history draws what the store recorded before it. Folding one into the other
-// would have this assertion fail in both directions at once.
+// TestTheStoredHistoryIsNotTheLiveTail guards the history view against
+// drawing what the subscription sent. The activity view, for a reader who may
+// read the audit log, reads the same stored log filtered, and follows events
+// by reading the log again rather than drawing the event itself.
 func TestTheStoredHistoryIsNotTheLiveTail(t *testing.T) {
 	m := boardModel(t)
 	svc := historyService()
@@ -145,16 +145,18 @@ func TestTheStoredHistoryIsNotTheLiveTail(t *testing.T) {
 		t.Errorf("the history view drew a live event it never read:\n%s", stored)
 	}
 
-	m, _ = m.reduce(pressKey("v"))
+	m, cmd = m.reduce(pressKey("v"))
 	if m.view != viewActivity {
 		t.Fatalf("v did not open the activity view; view = %v", m.view)
 	}
-	tail := m.Frame()
-	if !strings.Contains(tail, "created") {
-		t.Errorf("the activity view does not draw the live event:\n%s", tail)
+	m = settle(t, m, cmd)
+	body := activityBody(t, m)
+	if !strings.Contains(body, "Task transitioned") {
+		t.Errorf("the activity view does not draw the stored entry:\n%s", body)
 	}
-	if strings.Contains(tail, "task.transitioned") {
-		t.Errorf("the activity view drew a stored entry the subscription never sent:\n%s", tail)
+	if len(m.actLog.entries) != len(svc.audit) {
+		t.Errorf("the activity view holds %d lines, want the %d stored entries and not the live event",
+			len(m.actLog.entries), len(svc.audit))
 	}
 }
 
