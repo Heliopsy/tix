@@ -536,7 +536,7 @@ jobs:
       # itself still runs above and still fails the job on findings.
       - name: Upload SARIF to GitHub Security tab
         if: github.event.repository.visibility == 'public'
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3  # v4.39.6
         with:
           sarif_file: gosec.sarif
 
@@ -593,7 +593,7 @@ jobs:
 
       - name: Upload Trivy SARIF
         if: always() && github.event.repository.visibility == 'public'
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3  # v4.39.6
         with:
           sarif_file: trivy.sarif
 
