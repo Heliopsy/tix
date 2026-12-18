@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.78.0](https://github.com/Heliopsy/tix/compare/v0.77.0...v0.78.0) (2026-12-18)
+
+
+### Features
+
+* **activity:** answer the whole activity filter on the server ([#451](https://github.com/Heliopsy/tix/issues/451)) ([86eb1e8](https://github.com/Heliopsy/tix/commit/86eb1e8402ef45d70950de2e8b7d280bea338cb3))
+* **tui:** read the stored activity log, filtered on the server ([#452](https://github.com/Heliopsy/tix/issues/452)) ([7296b65](https://github.com/Heliopsy/tix/commit/7296b65ff9bc4a4aaee4c8725f07f9fd9eab65f4))
+* **web:** give Activity a real filter bar ([#453](https://github.com/Heliopsy/tix/issues/453)) ([725a611](https://github.com/Heliopsy/tix/commit/725a6115fca5790b25333c4bfc8a0a85e5534ce9))
+* **workflows:** let a workflow limit the states a new task may start in ([#457](https://github.com/Heliopsy/tix/issues/457)) ([8d97fa7](https://github.com/Heliopsy/tix/commit/8d97fa702b5a4699344d312811a8a280ac28cf5d))
+
 ## [0.77.0](https://github.com/Heliopsy/tix/compare/v0.76.0...v0.77.0) (2026-12-17)
 
 

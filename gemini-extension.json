@@ -1,6 +1,6 @@
 {
   "name": "tix",
-  "version": "0.77.0",
+  "version": "0.78.0",
   "description": "Work a tix task queue: claim the next task under a lease, renew it, report results and recover after a crash. Needs the tix binary on PATH.",
   "contextFileName": "gemini-context.md",
   "mcpServers": {
