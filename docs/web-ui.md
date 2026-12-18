@@ -1729,12 +1729,12 @@ A term the server cannot answer, an unknown kind or a project that is not there,
 the reason is shown under the box with the term at fault marked, and that pill is marked too. A filter
 that matches nothing offers to drop its narrowest term.
 
-On every row the actor's picture and name, the project, the kind of record and the channel are links that
-add that term to the filter; Shift or Alt with the click excludes it instead. Each row ends with when it
-happened, relative, with the exact time on hover or focus, then Raw and Copy JSON, which show when the
-pointer or the keyboard is on the row (always on a touch screen). The action is named as a badge only where the sentence cannot say it ("Sync run", "Webhook ping");
-"alice created INFRA-5" needs no create badge. A long name ends in an ellipsis, with the whole of it on
-hover.
+On every row the actor's picture and name, the project, the kind of record and the channel are links that add
+that term to the filter; Shift or Alt with the click excludes it instead. Each row ends with when it happened,
+relative, with the exact time on hover or focus, then Raw and Copy JSON, which show when the pointer or the
+keyboard is on the row (always on a touch screen). The action is named as a badge only where the sentence
+cannot say it ("Sync run", "Webhook ping"); "alice created INFRA-5" needs no create badge. A long name ends in
+an ellipsis, with the whole of it on hover.
 
 Back-to-back entries by one person fold into one row that counts them: entries about the same task,
 whatever was done to it ("nadia updated INFRA-5 6 times and commented 6 times"), or, with no task, the
