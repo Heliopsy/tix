@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/heliopsy/tix/internal/core"
+	"github.com/heliopsy/tix/internal/i18n"
 	"github.com/heliopsy/tix/internal/output"
 )
 
@@ -50,88 +51,95 @@ var taskPhrases = map[string]runPhrase{
 	"task.lease_expire": {"let the claim on %s expire", "let the claim expire"},
 }
 
+// extraPhrases word what a run may do beside the task's own actions: a
+// comment or an artifact on it, or an action with no words of its own,
+// worded from its Verb.
+var extraPhrases = map[string]runPhrase{
+	"comment.create":  {"commented on %s", "commented"},
+	"comment.delete":  {"deleted a comment on %s", "deleted a comment"},
+	"comment.update":  {"edited a comment on %s", "edited a comment"},
+	"artifact.delete": {"removed an artifact from %s", "removed an artifact"},
+	"artifact.create": {"added an artifact to %s", "added an artifact"},
+	"create":          {"created %s", "created it"},
+	"delete":          {"deleted %s", "deleted it"},
+	"update":          {"updated %s", "updated it"},
+	"other":           {"changed %s", "changed it"},
+}
+
 // phraseOf words one entry for a run's sentence.
 func phraseOf(e core.AuditEntry) runPhrase {
 	if ph, ok := taskPhrases[e.Action]; ok {
 		return ph
 	}
+	verb := Verb(e.Action)
 	switch e.SubjectType {
 	case "comment":
-		switch Verb(e.Action) {
-		case "create":
-			return runPhrase{"commented on %s", "commented"}
-		case "delete":
-			return runPhrase{"deleted a comment on %s", "deleted a comment"}
-		default:
-			return runPhrase{"edited a comment on %s", "edited a comment"}
+		if verb != "create" && verb != "delete" {
+			verb = "update"
 		}
+		return extraPhrases["comment."+verb]
 	case "artifact":
-		if Verb(e.Action) == "delete" {
-			return runPhrase{"removed an artifact from %s", "removed an artifact"}
+		if verb != "delete" {
+			verb = "create"
 		}
-		return runPhrase{"added an artifact to %s", "added an artifact"}
+		return extraPhrases["artifact."+verb]
 	}
-	past := pastTense(e.Action)
-	return runPhrase{past + " %s", past + " it"}
+	return pastPhrase(e.Action)
 }
 
-// pastTense is the plain verb a sentence uses for an action it has no words
+// pastPhrase is the plain verb a sentence uses for an action it has no words
 // of its own for.
-func pastTense(action string) string {
-	switch Verb(action) {
-	case "create":
-		return "created"
-	case "delete":
-		return "deleted"
-	case "update":
-		return "updated"
-	default:
-		return "changed"
+func pastPhrase(action string) runPhrase {
+	if ph, ok := extraPhrases[Verb(action)]; ok {
+		return ph
 	}
+	return extraPhrases["other"]
 }
 
-// Times says how often: once, twice, 3 times.
-func Times(n int) string {
+// Times says how often in lang: once, twice, 3 times.
+func Times(lang string, n int) string {
 	switch n {
 	case 1:
-		return "once"
+		return word(lang, "once")
 	case 2:
-		return "twice"
+		return word(lang, "twice")
 	}
-	return strconv.Itoa(n) + " times"
+	return say(lang, "%d times", n)
 }
 
-// RunSentence words a run, oldest entry first, as one sentence: "nadia
-// updated INFRA-5 6 times and commented 6 times", "nadia created 25 API
-// tokens". actor is already rendered; subject renders a record the way the
-// caller links one; esc renders every other dynamic piece.
+// RunSentence words a run, oldest entry first, as one sentence in the page's
+// language: "nadia updated INFRA-5 6 times and commented 6 times", "nadia
+// created 25 API tokens". actor is already rendered; subject renders a
+// record the way the caller links one; esc renders every other dynamic
+// piece.
 func (p *Page) RunSentence(actor string, subject func(Subject) string, run []core.AuditEntry, esc func(string) string) string {
 	first := run[0]
 	if task := p.entryTask(first); task != nil && task.Ref != "" {
 		ref := output.ShowRef(task.Ref)
 		named := subject(Subject{Label: ref, Ref: ref, Link: RouteTasks + "/" + task.Ref, ProjectID: task.ProjectID})
-		return actor + " " + countedPhrases(run, named)
+		return actor + " " + p.countedPhrases(run, named)
 	}
 	switch first.Action {
 	case "user.login":
-		return actor + " signed in " + Times(len(run))
+		return say(p.lang, "%s signed in %s", actor, Times(p.lang, len(run)))
 	case "user.logout":
-		return actor + " signed out " + Times(len(run))
+		return say(p.lang, "%s signed out %s", actor, Times(p.lang, len(run)))
 	}
 	same := true
 	for _, e := range run[1:] {
 		same = same && e.SubjectID == first.SubjectID
 	}
+	lead := pastPhrase(first.Action).lead
 	if same {
-		return actor + " " + pastTense(first.Action) + " " + subject(p.Subject(first)) + " " + Times(len(run))
+		return actor + " " + say(p.lang, lead, subject(p.Subject(first))) + " " + Times(p.lang, len(run))
 	}
-	return actor + " " + pastTense(first.Action) + " " + strconv.Itoa(len(run)) + " " + esc(plural(first.SubjectType))
+	return actor + " " + say(p.lang, lead, strconv.Itoa(len(run))+" "+esc(p.plural(first.SubjectType)))
 }
 
 // countedPhrases words each kind of thing a run did to one task with how
 // often, in the order it was first done, the task named in the first. A
 // thing done once goes uncounted: "created INFRA-5 and updated it twice".
-func countedPhrases(run []core.AuditEntry, named string) string {
+func (p *Page) countedPhrases(run []core.AuditEntry, named string) string {
 	var order []runPhrase
 	counts := map[runPhrase]int{}
 	for _, e := range run {
@@ -143,32 +151,28 @@ func countedPhrases(run []core.AuditEntry, named string) string {
 	}
 	parts := make([]string, len(order))
 	for i, ph := range order {
-		parts[i] = ph.bare
+		parts[i], _ = i18n.Lookup(p.lang, ph.bare)
 		if i == 0 {
-			parts[i] = strings.Replace(ph.lead, "%s", named, 1)
+			parts[i] = say(p.lang, ph.lead, named)
 		}
 		if counts[ph] > 1 {
-			parts[i] += " " + Times(counts[ph])
+			parts[i] += " " + Times(p.lang, counts[ph])
 		}
 	}
 	if len(parts) == 1 {
 		return parts[0]
 	}
-	return strings.Join(parts[:len(parts)-1], ", ") + " and " + parts[len(parts)-1]
+	return say(p.lang, "%s and %s", strings.Join(parts[:len(parts)-1], ", "), parts[len(parts)-1])
 }
 
 // plural names records of a kind in the middle of a sentence: "API tokens",
-// "sync sources". A label opening on an acronym keeps its capitals.
-func plural(subjectType string) string {
+// "sync sources".
+func (p *Page) plural(subjectType string) string {
 	kind, ok := core.AuditKindOf(subjectType)
 	if !ok {
-		return "records"
+		return word(p.lang, "records")
 	}
-	label := kind.Label
-	if len(label) > 1 && label[1] >= 'a' && label[1] <= 'z' {
-		label = strings.ToLower(label[:1]) + label[1:]
-	}
-	return label
+	return word(p.lang, englishPlural(kind.Label))
 }
 
 // Worded reports whether a sentence (Sentence) already says what an action

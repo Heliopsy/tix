@@ -356,8 +356,26 @@
   .actfeed > li.actrow > .muted.when { grid-column: 2; grid-row: 2; justify-self: start; padding-top: 0; }
   .actfeed > li.actrow > .actrow-tools { grid-column: 2; grid-row: 2; justify-self: end; }
   /* A project page's header line has no room for one more link on a phone,
-     where the tasks would start below the fold's budget. */
+     where the tasks would start below the fold's budget, and the project's
+     actions already fill theirs, so it is an icon beside the name and the
+     star instead, which adds no line. */
   .projhead-activity { display: none; }
+  .projhead-acticon {
+    display: inline-flex;
+    align-self: center;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    flex: 0 0 auto;
+    color: var(--muted);
+    border-radius: var(--radius-sm);
+  }
+}
+
+/* Wider screens have the link in the line under the project's name. */
+@media (min-width: 600px) {
+  .projhead-acticon { display: none; }
 }
 
 /* A finger needs more than a 24px pill part. */

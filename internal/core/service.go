@@ -426,7 +426,9 @@ type HistoryService interface {
 	// AuditFacets lists what an audit filter can be built from: every subject
 	// kind with its label and the actions recorded against it, the access
 	// channels and surfaces with labels, and the API token names and actors
-	// that appear in the part of the log the caller can read.
+	// that appear in the part of the log the caller can read. Over HTTP the
+	// labels and nouns are in the language Accept-Language asks for, English
+	// when it names none tix ships (en, bg, de, fr); values never change.
 	AuditFacets(ctx context.Context) (*AuditFacets, error)
 	// Subscribe streams committed events matching the filter, from the given
 	// sequence number or from now. A sequence number already pruned is invalid.

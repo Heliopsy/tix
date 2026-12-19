@@ -192,6 +192,7 @@ func (l *Local) AuditFacets(ctx context.Context) (*core.AuditFacets, error) {
 	sort.SliceStable(out.Actors, func(i, j int) bool {
 		return strings.ToLower(out.Actors[i].Name) < strings.ToLower(out.Actors[j].Name)
 	})
+	activity.LocalizeFacets(activity.LanguageOf(ctx), out)
 	return out, nil
 }
 

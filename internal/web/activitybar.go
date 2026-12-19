@@ -266,14 +266,14 @@ func (v activityVocab) name(p *activityPill) {
 		if strings.EqualFold(p.Value, "me") {
 			p.Say = "Me"
 			if v.me != nil {
-				av := newAvatar(v.me.ID, v.me.AvatarImage, v.me.Handle, "avatar")
+				av := besideName(newAvatar(v.me.ID, v.me.AvatarImage, v.me.Handle, "avatar"))
 				p.Avatar = &av
 			}
 			return
 		}
 		if a, ok := v.actor(p.Value); ok {
 			p.Value = a.Name
-			av := newAvatar(a.ID, avatarDigest(a.AvatarURL), a.Name, "avatar")
+			av := besideName(newAvatar(a.ID, avatarDigest(a.AvatarURL), a.Name, "avatar"))
 			p.Avatar = &av
 		}
 	case "project":
@@ -289,14 +289,14 @@ func (v activityVocab) name(p *activityPill) {
 		}
 	case "action":
 		if !strings.HasSuffix(p.Value, "*") {
-			p.Value = core.AuditActionLabel(strings.ToLower(p.Value))
+			p.Say = core.AuditActionLabel(strings.ToLower(p.Value))
 		}
 	case "via":
 		if l, ok := viaChoiceLabels[core.ViaKind(strings.ToLower(p.Value))]; ok {
 			p.Say, p.Icon = l, viaIcons[core.ViaKind(strings.ToLower(p.Value))]
 		}
 	case "source":
-		p.Value = core.Source(strings.ToLower(p.Value)).Label()
+		p.Say = core.Source(strings.ToLower(p.Value)).Label()
 	case "since", "until":
 		p.Say, p.SayArg, p.Value = v.timeWords(p.Value)
 	}
@@ -483,7 +483,7 @@ func (v activityVocab) peopleSection(q activityQuery) activityMenuSection {
 	me := option(q, "actor:me")
 	me.Say, me.Icon = "Me", "users"
 	if v.me != nil {
-		av := newAvatar(v.me.ID, v.me.AvatarImage, v.me.Handle, "avatar")
+		av := besideName(newAvatar(v.me.ID, v.me.AvatarImage, v.me.Handle, "avatar"))
 		me.Avatar, me.Icon = &av, ""
 		me.Note = "@" + v.me.Handle
 	}
@@ -502,7 +502,7 @@ func (v activityVocab) peopleSection(q activityQuery) activityMenuSection {
 					o = option(q, "actor:"+a.ID)
 				}
 			}
-			av := newAvatar(a.ID, avatarDigest(a.AvatarURL), a.Name, "avatar")
+			av := besideName(newAvatar(a.ID, avatarDigest(a.AvatarURL), a.Name, "avatar"))
 			o.Label, o.Avatar = a.Name, &av
 			if a.Handle != "" && a.Handle != a.Name {
 				o.Note = "@" + a.Handle
@@ -560,7 +560,7 @@ func (v activityVocab) actionSection(q activityQuery) activityMenuSection {
 			groups = append(groups, activityMenuGroup{ID: "action-" + kind, Label: label})
 		}
 		o := option(q, "action:"+a.Value)
-		o.Label, o.Note = a.Label, a.Value
+		o.Say, o.Note = a.Label, a.Value
 		groups[i].Options = append(groups[i].Options, o)
 	}
 	return activityMenuSection{ID: "action", Label: "Action", Icon: "pi-bolt", Groups: groups}

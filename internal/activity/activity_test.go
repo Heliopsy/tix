@@ -10,6 +10,7 @@ import (
 
 	"github.com/heliopsy/tix/internal/activity"
 	"github.com/heliopsy/tix/internal/core"
+	"github.com/heliopsy/tix/internal/i18n"
 )
 
 // directory answers the reads a page makes from fixed records, and refuses
@@ -196,7 +197,7 @@ func TestSentenceWordsEachShape(t *testing.T) {
 		{[]core.AuditEntry{{Action: "member.remove"}}, "raj removed X from the tenant"},
 		{[]core.AuditEntry{{Action: "task.update"}}, "raj updated X"},
 	} {
-		if got := activity.Sentence("raj", "X", false, tc.hops, nil, upper); got != tc.want {
+		if got := activity.Sentence(i18n.English, "raj", "X", false, tc.hops, nil, upper); got != tc.want {
 			t.Errorf("Sentence = %q, want %q", got, tc.want)
 		}
 	}

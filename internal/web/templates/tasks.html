@@ -23,7 +23,7 @@
          290px down a desktop. The (i) that explained the page went too:
          the (?) help beside the header says the same. */}}
     {{with $v.Scope}}
-    <div class="headtip"><h1>{{with projIcon .Project false}}{{if .Any}}{{template "proj-icon" .}} {{end}}{{end}}{{.Project.Name}}</h1>{{template "project-star" (projectStar .Project $.Here $.CSRF)}}</div>
+    <div class="headtip"><h1>{{with projIcon .Project false}}{{if .Any}}{{template "proj-icon" .}} {{end}}{{end}}{{.Project.Name}}</h1>{{template "project-star" (projectStar .Project $.Here $.CSRF)}}<a class="projhead-acticon" href="{{$v.ProjectActivityHref}}" title="{{t "Activity"}}" aria-label="{{t "Activity"}}">{{template "icon" "activity"}}</a></div>
     <div class="meta projhead-meta pagehead-sub">
       <a class="projhead-flow" href="/workflows/{{.Workflow.Key}}" title="{{t "Workflow editor"}}">{{t "Workflow %s" .Workflow.Name}}</a>
       <div id="tasks-summary">{{template "tasks-summary" $}}</div>

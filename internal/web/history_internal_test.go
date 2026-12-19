@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/heliopsy/tix/internal/core"
+	"github.com/heliopsy/tix/internal/i18n"
 )
 
 // snap builds an audit snapshot the way the service writes one: a JSON
@@ -114,7 +115,7 @@ func TestGroupHistoryLeavesNonTransitionActionsUngrouped(t *testing.T) {
 
 func TestSentenceForTransition(t *testing.T) {
 	g := historyGroup{Hops: []historyRow{transitionRow(t, 1, "alice", "doing", "done", nil)}}
-	got := sentenceFor("alice", g)
+	got := sentenceFor(i18n.English, "alice", g)
 	want := "alice moved this from doing to done"
 	if got != want {
 		t.Errorf("sentence = %q, want %q", got, want)
@@ -126,7 +127,7 @@ func TestSentenceForChainedTransitionNamesTheStepCount(t *testing.T) {
 		transitionRow(t, 1, "alice", "todo", "doing", nil),
 		transitionRow(t, 2, "alice", "doing", "done", nil),
 	}}
-	got := sentenceFor("alice", g)
+	got := sentenceFor(i18n.English, "alice", g)
 	want := "alice moved this from todo to done (2 steps)"
 	if got != want {
 		t.Errorf("sentence = %q, want %q", got, want)
@@ -138,7 +139,7 @@ func TestSentenceForUpdateDropsNoisyFieldsAndNamesTheRest(t *testing.T) {
 		Entry:   core.AuditEntry{Action: "task.update"},
 		Changed: []string{"priority", "title", "updated_at", "version"},
 	}}}
-	got := sentenceFor("alice", g)
+	got := sentenceFor(i18n.English, "alice", g)
 	want := "alice updated the priority, the title"
 	if got != want {
 		t.Errorf("sentence = %q, want %q", got, want)
@@ -153,7 +154,7 @@ func TestSentenceForUpdateWithOnlyNoisyFieldsFallsBackToAGenericSentence(t *test
 		Entry:   core.AuditEntry{Action: "task.update"},
 		Changed: []string{"updated_at", "version"},
 	}}}
-	got := sentenceFor("alice", g)
+	got := sentenceFor(i18n.English, "alice", g)
 	if got != "alice updated this" {
 		t.Errorf("sentence = %q, want a generic fallback", got)
 	}
@@ -161,7 +162,7 @@ func TestSentenceForUpdateWithOnlyNoisyFieldsFallsBackToAGenericSentence(t *test
 
 func TestSentenceForEmptyActorNamesTheSystem(t *testing.T) {
 	g := historyGroup{Hops: []historyRow{{Entry: core.AuditEntry{Action: "task.lease_expire"}}}}
-	got := sentenceFor("", g)
+	got := sentenceFor(i18n.English, "", g)
 	if got != "The claim on this expired" {
 		t.Errorf("sentence = %q, want the system-attributed wording", got)
 	}
@@ -177,7 +178,7 @@ func TestSentenceForCreateDeleteRestore(t *testing.T) {
 	}
 	for action, want := range cases {
 		g := historyGroup{Hops: []historyRow{{Entry: core.AuditEntry{Action: action}}}}
-		if got := sentenceFor("alice", g); got != want {
+		if got := sentenceFor(i18n.English, "alice", g); got != want {
 			t.Errorf("%s: sentence = %q, want %q", action, got, want)
 		}
 	}

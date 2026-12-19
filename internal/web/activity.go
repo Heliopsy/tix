@@ -11,6 +11,7 @@ import (
 
 	"github.com/heliopsy/tix/internal/activity"
 	"github.com/heliopsy/tix/internal/core"
+	"github.com/heliopsy/tix/internal/i18n"
 	"github.com/heliopsy/tix/internal/query"
 )
 
@@ -344,7 +345,8 @@ func (h *handler) buildActivityViewFor(r *http.Request, query activityQuery, cur
 	}
 	groups := groupHistory(rows)
 
-	page := activity.NewPage(r.Context(), h.svc, projects, entries)
+	lang := langOf(r)
+	page := activity.NewPage(activity.WithLanguage(r.Context(), lang), h.svc, projects, entries)
 	names := actorNamesFrom(page, h.actorHandles(r))
 	data := activityView{
 		Groups: make([]activityGroup, len(groups)), Cursor: cursor,
@@ -358,7 +360,7 @@ func (h *handler) buildActivityViewFor(r *http.Request, query activityQuery, cur
 		data.Groups[len(groups)-1-i] = h.activityRow(query, page, accents, g)
 	}
 	markDays(data.Groups, time.Now(), h.readerZone(r))
-	data.Groups = foldRuns(page, names, data.Groups)
+	data.Groups = foldRuns(lang, page, names, data.Groups)
 	return data, nil
 }
 
@@ -367,7 +369,7 @@ func (h *handler) activityRow(query activityQuery, page *activity.Page, accents 
 	entry := g.Latest().Entry
 	subject := page.Subject(entry)
 	row := activityGroup{Group: g, Subject: subject.Label, SubjectHref: subject.Link,
-		Avatar: newAvatar(entry.ActorID, "", page.ActorLabel(entry.ActorID), "avatar")}
+		Avatar: besideName(newAvatar(entry.ActorID, "", page.ActorLabel(entry.ActorID), "avatar"))}
 	if entry.ActorID != "" {
 		handle := ""
 		if a := page.Actor(entry.ActorID); a != nil {
@@ -428,7 +430,7 @@ func markDays(groups []activityGroup, now time.Time, loc *time.Location) {
 // foldRuns folds back-to-back rows one actor made into one row that counts
 // them (activity.Page.SameRun), within a day, so a burst of work reads as one
 // line with its entries a toggle away. rows are newest first.
-func foldRuns(page *activity.Page, names actorNames, rows []activityGroup) []activityGroup {
+func foldRuns(lang string, page *activity.Page, names actorNames, rows []activityGroup) []activityGroup {
 	var out []activityGroup
 	for _, row := range rows {
 		if n := len(out); n > 0 && !row.NewDay {
@@ -449,7 +451,7 @@ func foldRuns(page *activity.Page, names actorNames, rows []activityGroup) []act
 	}
 	for i := range out {
 		if len(out[i].Run) > 0 {
-			summarizeRun(page, names, &out[i])
+			summarizeRun(lang, page, names, &out[i])
 		}
 	}
 	return out
@@ -457,14 +459,14 @@ func foldRuns(page *activity.Page, names actorNames, rows []activityGroup) []act
 
 // summarizeRun words a folded row and keeps only the facts every row it
 // counts shares.
-func summarizeRun(page *activity.Page, names actorNames, head *activityGroup) {
+func summarizeRun(lang string, page *activity.Page, names actorNames, head *activityGroup) {
 	esc := template.HTMLEscapeString
 	entries := make([]core.AuditEntry, len(head.Run))
 	for i, g := range head.Run {
 		entries[len(head.Run)-1-i] = g.Group.Latest().Entry
 	}
 	first := entries[0]
-	actor := "The system"
+	actor := esc(i18n.C(lang, activity.Context, "The system"))
 	if first.ActorID != "" {
 		actor = esc(names.Label(first.ActorID))
 		if head.ActorHref != "" {

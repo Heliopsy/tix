@@ -146,6 +146,12 @@ func translators(lang string) template.FuncMap {
 		// because they are what a parser reads.
 		"examples": func(v tipView, ex []string) tipView { v.Examples = ex; return v },
 		"phrase":   func(text string) string { return phraseText(lang, text) },
+		// sentence and sentenceSubject word a history row in the page's
+		// language (history.go).
+		"sentence": func(actor string, g historyGroup) string { return sentenceFor(lang, actor, g) },
+		"sentenceSubject": func(actor, actorHref, subject, subjectHref string, g historyGroup) template.HTML {
+			return sentenceForSubject(lang, actor, actorHref, subject, subjectHref, g)
+		},
 	}
 }
 
