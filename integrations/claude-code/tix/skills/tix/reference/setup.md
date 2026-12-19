@@ -442,8 +442,10 @@ Each entry's `via` says how the change arrived: `web`, `api`, `cli-local`,
 name, never its secret. Filter on it with `--via` and `--token`, or `via:` and
 `token:` in `--filter`. `--filter` also takes `project:`, `task:`, `since:7d`,
 `until:`, `action:task.*` prefixes and `-` on any of them; the server answers
-it whole. `--display` adds a readable `display.summary` to each entry, and
-`tix audit facets` lists the kinds, channels, tokens and actors to filter by.
+it whole. `--display` adds a readable `display.summary` to each entry,
+`--fold` also marks runs of one actor's back-to-back work under `display.run`
+with a count and one sentence for the run, and `tix audit facets` lists the
+kinds, channels, tokens and actors to filter by.
 
 Audit actions are imperative and name who did what (`task.reclaim`,
 `token.revoke_other`); the event stream's types are past tense

@@ -5,7 +5,9 @@ package activity_test
 import (
 	"context"
 	"html/template"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/heliopsy/tix/internal/activity"
 	"github.com/heliopsy/tix/internal/core"
@@ -96,5 +98,67 @@ func TestWordedLeavesOnlyTheActionsASentenceCannotSay(t *testing.T) {
 		if got := activity.Worded(action); got != want {
 			t.Errorf("Worded(%q) = %v, want %v", action, got, want)
 		}
+	}
+}
+
+func at(e core.AuditEntry, seq int64, when string) core.AuditEntry {
+	e.Seq = seq
+	e.OccurredAt, _ = time.Parse(time.RFC3339, when)
+	e.Display = &core.AuditDisplay{Summary: "one entry"}
+	return e
+}
+
+// Runs break where SameRun does and at midnight in the reader's zone, and
+// Fold marks every entry of a run of two or more with the same counted run,
+// worded oldest first, and leaves a lone entry alone.
+func TestFoldMarksEachRunWithinADay(t *testing.T) {
+	t.Parallel()
+	sofia, err := time.LoadLocation("Europe/Sofia")
+	if err != nil {
+		t.Skip("no zone database")
+	}
+	entries := []core.AuditEntry{
+		at(entry("a1", "token.create", "api_token", "x"), 6, "2026-03-02T09:00:00Z"),
+		at(entry("a1", "token.create", "api_token", "y"), 5, "2026-03-02T08:00:00Z"),
+		at(entry("a1", "token.create", "api_token", "z"), 4, "2026-03-01T23:00:00Z"),
+		at(entry("a1", "token.create", "api_token", "w"), 3, "2026-03-01T21:00:00Z"),
+		at(entry("a1", "task.update", "task", "t1"), 2, "2026-03-01T20:00:00Z"),
+		at(comment("a2", "comment.create", "c1"), 1, "2026-03-01T19:00:00Z"),
+	}
+	page := activity.NewPage(context.Background(), newDirectory(true), projects, entries)
+	for _, tc := range []struct {
+		zone  *time.Location
+		sizes []int
+	}{
+		{time.UTC, []int{2, 2, 1, 1}},
+		{sofia, []int{3, 1, 1, 1}},
+	} {
+		var sizes []int
+		for _, run := range page.Runs(entries, tc.zone) {
+			sizes = append(sizes, len(run))
+		}
+		if !slices.Equal(sizes, tc.sizes) {
+			t.Errorf("in %s the runs hold %v, want %v", tc.zone, sizes, tc.sizes)
+		}
+	}
+
+	folded := slices.Clone(entries)
+	page.Fold(folded, sofia)
+	want := core.AuditRun{Count: 3, FirstSeq: 4, LastSeq: 6, Summary: "raj created 3 API tokens"}
+	for i, e := range folded[:3] {
+		if e.Display.Run == nil || *e.Display.Run != want {
+			t.Errorf("entry %d carries run %+v, want %+v", i, e.Display.Run, want)
+		}
+		if e.Display.Summary != "one entry" {
+			t.Errorf("entry %d lost its own sentence: %q", i, e.Display.Summary)
+		}
+	}
+	for i, e := range folded[3:] {
+		if e.Display.Run != nil {
+			t.Errorf("lone entry %d carries a run: %+v", i+3, e.Display.Run)
+		}
+	}
+	if entries[0].Display.Run != nil {
+		t.Error("Fold wrote through to the caller's displays")
 	}
 }

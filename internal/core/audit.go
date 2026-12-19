@@ -350,4 +350,22 @@ type AuditDisplay struct {
 	Project *AuditProject `json:"project,omitempty" yaml:"project,omitempty"`
 	// Actor is who made the change, absent for a system change.
 	Actor *AuditActor `json:"actor,omitempty" yaml:"actor,omitempty"`
+	// Run is the stretch of back-to-back work the entry belongs to, filled
+	// in when a listing asks to fold and the run holds more than one entry.
+	Run *AuditRun `json:"run,omitempty" yaml:"run,omitempty"`
+}
+
+// AuditRun is a run of entries one actor made back to back on one day, which
+// a feed draws as one counted row. Every entry of a run carries the same run,
+// and a run's entries are adjacent in the page.
+type AuditRun struct {
+	// Count is how many entries the run holds.
+	Count int `json:"count" yaml:"count"`
+	// FirstSeq and LastSeq are the sequence numbers of the run's oldest and
+	// newest entries. FirstSeq names the run: it stays put as the run grows.
+	FirstSeq int64 `json:"first_seq" yaml:"first_seq"`
+	LastSeq  int64 `json:"last_seq" yaml:"last_seq"`
+	// Summary words the whole run as one sentence, such as "nadia updated
+	// INFRA-5 6 times and commented twice".
+	Summary string `json:"summary" yaml:"summary"`
 }

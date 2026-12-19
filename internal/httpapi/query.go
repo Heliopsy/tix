@@ -192,6 +192,14 @@ type AuditQuery struct {
 	// Its words are in the language the request's Accept-Language asks for,
 	// English when it names none tix ships (en, bg, de, fr).
 	Display bool `query:"display"`
+	// Fold is true to mark runs of back-to-back work, as the web Activity
+	// screen folds them into one counted row: every entry of a run of two or
+	// more carries display.run with the run's count, its first and last
+	// sequence numbers and one sentence for the whole run. It implies
+	// display. A run never crosses a day in the caller's timezone, and a
+	// folded page reads up to 100 entries past the limit rather than end
+	// inside a run, so the cursor resumes after the run.
+	Fold bool `query:"fold"`
 }
 
 // TaskAuditQuery is the filter a task's own audit trail reads.

@@ -41,6 +41,7 @@ func auditFilterFrom(r *http.Request) (core.AuditFilter, error) {
 		Actions:      q["action"],
 		Text:         q.Get("text"),
 		Display:      boolParam(r, "display"),
+		Fold:         boolParam(r, "fold"),
 		Page:         page,
 	}
 	for _, s := range q["source"] {

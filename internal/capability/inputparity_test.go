@@ -184,7 +184,7 @@ var inputReaches = []inputReach{
 		"subject_type": "--subject-type", "subject_id": "--subject-id", "actor_ids": "--actor",
 		"actions": "--action", "sources": "--filter", "vias": "--via", "tokens": "--token", "since": "--since", "until": "--until",
 		"text": "--filter", "page": "--cursor", "subject_types": "--subject-type", "project_ids": "--project",
-		"task_ids": "--task", "filter": "--filter", "exclude": "--filter", "display": "--display",
+		"task_ids": "--task", "filter": "--filter", "exclude": "--filter", "display": "--display", "fold": "--fold",
 	}},
 	{"tix events", core.EventPollInput{}, map[string]string{
 		"since_seq": "--since", "types": "--type", "project_ids": "--project", "limit": "--limit", "wait": "--wait",

@@ -476,6 +476,10 @@ type AuditFilter struct {
 	Exclude AuditExclusion `json:"exclude,omitzero" yaml:"exclude,omitempty"`
 	// Display asks the service to fill in each entry's Display.
 	Display bool `json:"display,omitempty" yaml:"display,omitempty"`
+	// Fold asks the service to mark runs of back-to-back work on each
+	// entry's Display.Run, and implies Display. A folded page reads up to
+	// 100 entries past its limit rather than end inside a run.
+	Fold bool `json:"fold,omitempty" yaml:"fold,omitempty"`
 	// And is a further filter an entry must also match. The service parses
 	// Expr into it, so the expression's terms never widen the fields above.
 	And *AuditFilter `json:"-" yaml:"-"`

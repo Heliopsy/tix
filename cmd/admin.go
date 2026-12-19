@@ -224,7 +224,7 @@ func auditLsCmd(g *globals) *cobra.Command {
 	var subjectID, since, until, cursor, expr string
 	var subjectTypes, actors, actions, vias, tokens, projects, tasks []string
 	var limit int
-	var display bool
+	var display, fold bool
 	cmd := &cobra.Command{
 		Use:     "ls",
 		Aliases: []string{"list"},
@@ -270,7 +270,7 @@ func auditLsCmd(g *globals) *cobra.Command {
 			filter := core.AuditFilter{
 				Expr: expr, SubjectTypes: subjectTypes, SubjectID: subjectID,
 				ActorIDs: actors, Actions: actions, Vias: channels, Tokens: tokens,
-				ProjectIDs: projects, TaskIDs: tasks, Since: from, Until: to, Display: display,
+				ProjectIDs: projects, TaskIDs: tasks, Since: from, Until: to, Display: display, Fold: fold,
 				Page: core.Page{Limit: size, Cursor: cursor},
 			}
 			conn, ctx, err := g.dial(cmd)
@@ -293,6 +293,7 @@ func auditLsCmd(g *globals) *cobra.Command {
 	f.StringVar(&until, "until", "", "only entries at or before this time")
 	f.StringVar(&expr, "filter", "", "activity filter expression, such as \"kind:task source:web\"")
 	f.BoolVar(&display, "display", false, "add how each entry reads: summary, subject, project and actor")
+	f.BoolVar(&fold, "fold", false, "mark runs of back-to-back work under display.run, as Activity folds them; implies --display")
 	f.StringVar(&cursor, "cursor", "", "continue from a previous page")
 	f.IntVar(&limit, "limit", config.DefaultPageSize, "maximum records to return")
 	_ = cmd.RegisterFlagCompletionFunc("subject-type", fixedCompletion(core.AuditKindTypes()))
