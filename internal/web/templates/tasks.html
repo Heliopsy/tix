@@ -23,7 +23,7 @@
          290px down a desktop. The (i) that explained the page went too:
          the (?) help beside the header says the same. */}}
     {{with $v.Scope}}
-    <div class="headtip"><h1>{{with projIcon .Project false}}{{if .Any}}{{template "proj-icon" .}} {{end}}{{end}}{{.Project.Name}}</h1>{{template "project-star" (projectStar .Project $.Here $.CSRF)}}</div>
+    <div class="headtip"><h1>{{with projIcon .Project false}}{{if .Any}}{{template "proj-icon" .}} {{end}}{{end}}{{.Project.Name}}</h1>{{template "project-star" (projectStar .Project $.Here $.CSRF)}}<a class="projhead-acticon" href="{{$v.ProjectActivityHref}}" title="{{t "Activity"}}" aria-label="{{t "Activity"}}">{{template "icon" "activity"}}</a></div>
     <div class="meta projhead-meta pagehead-sub">
       <a class="projhead-flow" href="/workflows/{{.Workflow.Key}}" title="{{t "Workflow editor"}}">{{t "Workflow %s" .Workflow.Name}}</a>
       <div id="tasks-summary">{{template "tasks-summary" $}}</div>
@@ -41,9 +41,6 @@
     {{if .Import}}<a class="btn secondary projact" href="/projects/{{.Project.Key}}/import" title="{{t "Import"}}">{{template "icon" "upload"}}<span class="btn-label">{{t "Import"}}</span></a>{{end}}
     {{if .Export}}{{template "dlg-open" (opener "export" (t "Export") "download" "secondary projact" $.Here)}}{{end}}
     <a class="btn secondary projact" href="/projects/{{.Project.Key}}/settings" title="{{t "Settings"}}">{{template "icon" "settings"}}<span class="btn-label">{{t "Settings"}}</span></a>
-    {{/* On a phone the header line drops its Activity link, so the project's
-         activity is one more icon here; wider screens keep the link. */}}
-    <a class="btn secondary projact projact-activity" href="{{$v.ProjectActivityHref}}" title="{{t "Activity"}}">{{template "icon" "activity"}}<span class="btn-label">{{t "Activity"}}</span></a>
     {{end}}
     {{/* My work is always the list grouped by deadline, so the view switch
          would offer a choice it ignores. Its own switch takes in the tasks

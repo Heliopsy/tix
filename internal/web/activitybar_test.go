@@ -276,22 +276,25 @@ func TestTheTaskProjectAndActorScreensLeadToTheirActivity(t *testing.T) {
 	if !strings.Contains(tools, `<a class="projhead-fields projhead-activity" href="`+feedHref("project:infra")+`">`) {
 		t.Errorf("the project page does not lead to its activity:\n%s", tools)
 	}
-	actions := between(t, b.page("/projects/infra"), `<div class="pagehead-tools">`, "</div>")
-	if !strings.Contains(actions, `<a class="btn secondary projact projact-activity" href="`+feedHref("project:infra")+`"`) {
-		t.Errorf("the project's actions do not lead to its activity on a phone:\n%s", actions)
+	heading := between(t, b.page("/projects/infra"), `<div class="headtip"><h1>`, "</div>")
+	if !strings.Contains(heading, `<a class="projhead-acticon" href="`+feedHref("project:infra")+`" title="Activity" aria-label="Activity">`) {
+		t.Errorf("the project's heading does not lead to its activity on a phone:\n%s", heading)
 	}
 	sheet := body(t, b.get("/assets/app.css"))
-	var phone, wide bool
+	var phoneLink, phoneIcon, wideIcon bool
 	for _, r := range cssRules(sheet) {
 		switch {
 		case r.selector == ".projhead-activity" && strings.Contains(r.media, "max-width: 599px"):
-			phone = strings.Contains(r.body, "display: none")
-		case r.selector == ".projact-activity" && strings.Contains(r.media, "min-width: 600px"):
-			wide = strings.Contains(r.body, "display: none")
+			phoneLink = strings.Contains(r.body, "display: none")
+		case r.selector == ".projhead-acticon" && strings.Contains(r.media, "max-width: 599px"):
+			phoneIcon = strings.Contains(r.body, "display: inline-flex")
+		case r.selector == ".projhead-acticon" && strings.Contains(r.media, "min-width: 600px"):
+			wideIcon = strings.Contains(r.body, "display: none")
 		}
 	}
-	if !phone || !wide {
-		t.Errorf("a phone hides the header link (%v) and a wider screen the action icon (%v); want both", phone, wide)
+	if !phoneLink || !phoneIcon || !wideIcon {
+		t.Errorf("a phone hides the line's link (%v) and shows the icon (%v), a wider screen hides the icon (%v); want all three",
+			phoneLink, phoneIcon, wideIcon)
 	}
 	recent := between(t, b.page("/actors/alice"), `<div class="sechead"><h2 id="actor-recent">`, "</div>")
 	if !strings.Contains(recent, `href="`+feedHref("actor:@alice")+`"`) {

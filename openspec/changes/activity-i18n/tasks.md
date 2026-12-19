@@ -14,7 +14,7 @@
 
 ## Web
 
-- [x] Project Activity icon among the project's actions on a phone
+- [x] Project Activity icon beside the project's name on a phone
 - [x] Decorative pictures beside names on the activity screen
 
 ## Tests

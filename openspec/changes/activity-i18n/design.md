@@ -27,6 +27,8 @@ count, which is not worth it for the few verbs affected.
 
 ## Phone header
 
-The project header line already hides its Activity link under 600px. Rather than squeezing it back in,
-the project's action buttons (icon-only on a phone) gain an Activity icon shown only under 600px, so the
-header keeps one row and a wider screen shows the link once.
+The project header line already hides its Activity link under 600px. The first try put an Activity icon
+among the project's action buttons, but on a phone that row is full and the extra button wrapped it,
+pushing the first task past the 310px layout budget the UI regression run holds. The icon now sits in the
+heading line beside the name and the star, where it adds no line, and only under 600px, so a wider screen
+shows the link once.

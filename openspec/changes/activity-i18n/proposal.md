@@ -22,8 +22,8 @@ named the person in its alt text right beside their written name, so a screen re
 - `GET /api/v1/audit?display=true` and `GET /api/v1/audit/facets` answer their readable words in the
   language `Accept-Language` asks for, English when it names none tix ships. Values (`type`, `value`,
   `verb`, action names) never change. There was no precedent for a localised API answer, so this is it.
-- A project page on a phone carries Activity as an icon among the project's actions; wider screens keep
-  the link under the project's name.
+- A project page on a phone carries Activity as an icon beside the project's name and star; wider
+  screens keep the link under the name.
 - A picture drawn beside the name it shows has an empty alt and is hidden from assistive technology.
 
 ## Capabilities
