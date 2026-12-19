@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Package i18n holds the browser interface's message catalogs and picks the
-// language a request is answered in.
+// Package i18n holds the message catalogs of the browser interface and of
+// the readable words the API puts in audit answers, and picks the language a
+// request is answered in.
 //
 // A key is the English text itself, gettext style, so English needs no
 // catalog and a template still reads as the page it draws. Every other

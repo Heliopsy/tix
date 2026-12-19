@@ -320,8 +320,6 @@ func funcs(style output.TimeStyle) template.FuncMap {
 		"datePattern":      func() string { return datePattern(style) },
 		"quickDueExamples": func() []string { return quickDueExamples(style) },
 		"repeatExamples":   func() []string { return core.RecurrenceExamples },
-		"sentence":         sentenceFor,
-		"sentenceSubject":  sentenceForSubject,
 		"percent":          barPercent,
 		"age":              humanDuration,
 		"claim":            claimState,

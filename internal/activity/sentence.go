@@ -5,7 +5,6 @@ package activity
 import (
 	"encoding/json"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/heliopsy/tix/internal/core"
@@ -34,10 +33,10 @@ var fieldLabels = map[string]string{
 	"blocked":           "the blocked state",
 }
 
-// FieldLabel names one changed field for a sentence.
-func FieldLabel(key string) string {
+// FieldLabel names one changed field for a sentence in lang.
+func FieldLabel(lang, key string) string {
 	if label, ok := fieldLabels[key]; ok {
-		return label
+		return word(lang, label)
 	}
 	return strings.ReplaceAll(key, "_", " ")
 }
@@ -136,68 +135,68 @@ func StringField(raw []byte, key string) (string, bool) {
 	return s, ok
 }
 
-// Sentence words one change: hops are the entries of one action, oldest
-// first, and changed the fields the last one changed. actor and subject are
-// already rendered, as plain words or as markup with links; esc renders
-// every other dynamic piece the same way. subjectIsThis is true on a page
-// that is already about the subject, where an update does not name it again.
-func Sentence(actor, subject string, subjectIsThis bool, hops []core.AuditEntry, changed []string, esc func(string) string) string {
+// Sentence words one change in lang: hops are the entries of one action,
+// oldest first, and changed the fields the last one changed. actor and
+// subject are already rendered, as plain words or as markup with links; esc
+// renders every other dynamic piece the same way. subjectIsThis is true on a
+// page that is already about the subject, where an update does not name it
+// again.
+func Sentence(lang, actor, subject string, subjectIsThis bool, hops []core.AuditEntry, changed []string, esc func(string) string) string {
 	first, last := hops[0], hops[len(hops)-1]
-	switch {
-	case first.Action == "task.transition":
+	if first.Action == "task.transition" {
 		from, _ := StringField(first.Before, "status")
 		to, _ := StringField(last.After, "status")
-		sentence := actor + " moved " + subject + " from " + esc(from) + " to " + esc(to)
 		if len(hops) > 1 {
-			sentence += " (" + strconv.Itoa(len(hops)) + " steps)"
+			return say(lang, "%s moved %s from %s to %s (%d steps)", actor, subject, esc(from), esc(to), len(hops))
 		}
-		return sentence
-	case last.Action == "task.create":
-		return actor + " created " + subject
-	case last.Action == "task.delete":
-		return actor + " deleted " + subject
-	case last.Action == "task.restore":
-		return actor + " restored " + subject
-	case last.Action == "task.claim":
-		return actor + " claimed " + subject
-	case last.Action == "task.release":
-		return actor + " released the claim on " + subject
-	case last.Action == "task.lease_renew":
-		return actor + " renewed the claim on " + subject
-	case last.Action == "task.reclaim":
-		return actor + " reclaimed the lease on " + subject
-	case last.Action == "task.lease_expire":
-		return "The claim on " + subject + " expired"
-	case last.Action == "user.login":
-		return actor + " signed in"
-	case last.Action == "user.logout":
-		return actor + " signed out"
-	case last.Action == "member.add":
-		return actor + " added " + subject + " to the tenant"
-	case last.Action == "member.remove":
-		return actor + " removed " + subject + " from the tenant"
-	case last.Action == "task.update":
+		return say(lang, "%s moved %s from %s to %s", actor, subject, esc(from), esc(to))
+	}
+	if shape, ok := sentenceOf[last.Action]; ok {
+		if last.Action == "task.lease_expire" {
+			return say(lang, shape, subject)
+		}
+		if last.Action == "user.login" || last.Action == "user.logout" {
+			return say(lang, shape, actor)
+		}
+		return say(lang, shape, actor, subject)
+	}
+	if last.Action == "task.update" {
 		fields := MeaningfulFields(changed)
 		if len(fields) == 0 {
-			return actor + " updated " + subject
+			return say(lang, "%s updated %s", actor, subject)
 		}
 		labels := make([]string, 0, len(fields))
 		for _, f := range fields {
-			labels = append(labels, esc(FieldLabel(f)))
+			labels = append(labels, esc(FieldLabel(lang, f)))
 		}
-		sentence := actor + " updated " + strings.Join(labels, ", ")
-		if !subjectIsThis {
-			sentence += " on " + subject
+		if subjectIsThis {
+			return say(lang, "%s updated %s", actor, strings.Join(labels, ", "))
 		}
-		return sentence
-	default:
-		switch Verb(last.Action) {
-		case "create":
-			return actor + " created " + subject
-		case "delete":
-			return actor + " deleted " + subject
-		default:
-			return actor + " changed " + subject
-		}
+		return say(lang, "%s updated %s on %s", actor, strings.Join(labels, ", "), subject)
 	}
+	switch Verb(last.Action) {
+	case "create":
+		return say(lang, "%s created %s", actor, subject)
+	case "delete":
+		return say(lang, "%s deleted %s", actor, subject)
+	default:
+		return say(lang, "%s changed %s", actor, subject)
+	}
+}
+
+// sentenceOf are the actions a sentence has its own words for, beside a
+// move and an update, which say more than who and what.
+var sentenceOf = map[string]string{
+	"task.create":       "%s created %s",
+	"task.delete":       "%s deleted %s",
+	"task.restore":      "%s restored %s",
+	"task.claim":        "%s claimed %s",
+	"task.release":      "%s released the claim on %s",
+	"task.lease_renew":  "%s renewed the claim on %s",
+	"task.reclaim":      "%s reclaimed the lease on %s",
+	"task.lease_expire": "The claim on %s expired",
+	"user.login":        "%s signed in",
+	"user.logout":       "%s signed out",
+	"member.add":        "%s added %s to the tenant",
+	"member.remove":     "%s removed %s from the tenant",
 }

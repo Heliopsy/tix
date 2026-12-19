@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/heliopsy/tix/internal/core"
+	"github.com/heliopsy/tix/internal/i18n"
 	"github.com/heliopsy/tix/internal/output"
 	"github.com/heliopsy/tix/internal/wire"
 )
@@ -61,13 +62,15 @@ type Page struct {
 	tenant    string
 	tasks     map[string]*core.Task
 	actors    map[string]*core.Actor
+	lang      string
 }
 
 // NewPage looks up what entries name. projects are the projects the reader
 // can see; extraActors are further actors the caller will ask Actor about.
+// The page words its rows in the language ctx carries (WithLanguage).
 func NewPage(ctx context.Context, r Reader, projects []core.Project, entries []core.AuditEntry, extraActors ...string) *Page {
 	p := &Page{
-		ctx: ctx, reader: r,
+		ctx: ctx, reader: r, lang: LanguageOf(ctx),
 		projects: make(map[string]core.Project, len(projects)),
 		tasks:    map[string]*core.Task{},
 		actors:   map[string]*core.Actor{},
@@ -210,26 +213,26 @@ func (p *Page) Subject(e core.AuditEntry) Subject {
 		if task := p.attachmentTask(e); task != nil && task.Ref != "" {
 			ref := output.ShowRef(task.Ref)
 			anchor := "#" + e.SubjectType + "-" + e.SubjectID
-			return Subject{Label: Noun(e.SubjectType) + " on " + ref, Ref: ref,
+			return Subject{Label: say(p.lang, attachmentShapes[e.SubjectType], ref), Ref: ref,
 				Link: RouteTasks + "/" + task.Ref + anchor, ProjectID: task.ProjectID}
 		}
 	case "project":
 		if project, ok := p.projects[e.SubjectID]; ok && project.Name != "" {
-			return Subject{Label: "the project " + project.Name, Link: RouteProjects + "/" + project.Key,
+			return Subject{Label: say(p.lang, "the project %s", project.Name), Link: RouteProjects + "/" + project.Key,
 				ProjectID: e.SubjectID}
 		}
 	case "workflow":
 		if wf, ok := p.workflows[e.SubjectID]; ok && wf.Name != "" {
-			return Subject{Label: "the workflow " + wf.Name, Link: RouteWorkflows + "/" + wf.Key}
+			return Subject{Label: say(p.lang, "the workflow %s", wf.Name), Link: RouteWorkflows + "/" + wf.Key}
 		}
 	case "tenant":
 		if p.tenant != "" {
-			return Subject{Label: "the tenant " + p.tenant, Link: RouteTenant}
+			return Subject{Label: say(p.lang, "the tenant %s", p.tenant), Link: RouteTenant}
 		}
 	case "user":
 		if u, ok := p.users[e.SubjectID]; ok {
 			if name := userLabel(u); name != "" {
-				return Subject{Label: "the user " + name, Link: RouteUsers + "#user-" + u.ID}
+				return Subject{Label: say(p.lang, "the user %s", name), Link: RouteUsers + "#user-" + u.ID}
 			}
 		}
 	case "session", "membership":
@@ -237,8 +240,11 @@ func (p *Page) Subject(e core.AuditEntry) Subject {
 			return Subject{Label: label, Link: RouteActivity + "?actor=" + url.QueryEscape(e.SubjectID)}
 		}
 	}
-	return Subject{Label: Noun(e.SubjectType)}
+	return Subject{Label: Noun(p.lang, e.SubjectType)}
 }
+
+// attachmentShapes name a record that hangs off a task.
+var attachmentShapes = map[string]string{"comment": "a comment on %s", "artifact": "an artifact on %s"}
 
 // attachmentTask is the task a comment or artifact entry hangs off, read
 // from the column the store keeps or, for an entry read some other way, from
@@ -274,13 +280,13 @@ func (p *Page) entryTask(e core.AuditEntry) *core.Task {
 	return nil
 }
 
-// Noun names one record of a kind for a sentence, or "a record" for a kind
-// the service does not record.
-func Noun(subjectType string) string {
+// Noun names one record of a kind for a sentence in lang, or "a record" for
+// a kind the service does not record.
+func Noun(lang, subjectType string) string {
 	if kind, ok := core.AuditKindOf(subjectType); ok {
-		return kind.Noun
+		return word(lang, kind.Noun)
 	}
-	return "a record"
+	return word(lang, "a record")
 }
 
 // userLabel is what a user record is called: the name they gave, or their
@@ -305,7 +311,7 @@ func (p *Page) Display(e core.AuditEntry) core.AuditDisplay {
 		Actor:        p.AuditActor(e.ActorID),
 	}
 	if kind, ok := core.AuditKindOf(e.SubjectType); ok {
-		out.KindLabel = kind.Label
+		out.KindLabel = i18n.T(p.lang, kind.Label)
 	}
 	projectID := e.ProjectID
 	if projectID == "" {
@@ -319,9 +325,9 @@ func (p *Page) Display(e core.AuditEntry) core.AuditDisplay {
 	}
 	actor := p.ActorLabel(e.ActorID)
 	if actor == "" {
-		actor = "The system"
+		actor = word(p.lang, "The system")
 	}
-	out.Summary = Sentence(actor, subject.Label, false, []core.AuditEntry{e}, ChangedFields(e), plain)
+	out.Summary = Sentence(p.lang, actor, subject.Label, false, []core.AuditEntry{e}, ChangedFields(e), plain)
 	return out
 }
 

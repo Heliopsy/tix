@@ -262,7 +262,7 @@
      label when it has none, at the size and shape its class gives either.
      The picture names the actor in its alt text; the monogram is hidden from
      assistive technology because the name is written beside it. */}}
-{{define "avatar"}}{{if .Digest}}<img class="{{.Class}} avatar-pic" src="{{.Src}}" alt="{{.Label}}" width="128" height="128" loading="lazy" decoding="async">{{else}}<span class="{{.Class}}" aria-hidden="true">{{monogram .Label}}</span>{{end}}{{end}}
+{{define "avatar"}}{{if .Digest}}<img class="{{.Class}} avatar-pic" src="{{.Src}}" alt="{{.Alt}}"{{if .Decorative}} aria-hidden="true"{{end}} width="128" height="128" loading="lazy" decoding="async">{{else}}<span class="{{.Class}}" aria-hidden="true">{{monogram .Label}}</span>{{end}}{{end}}
 
 {{/* avatar-form is the Picture controls of one actor, on Settings and on the
      actor screen: the picture, the upload with any refusal beside it, and
@@ -740,7 +740,7 @@
      cannot say it, the project, the kind of record and the channel, each a
      link narrowing the feed to it. Takes activityGroup. */}}
 {{define "activity-meta"}}<span class="actrow-meta">
-  {{with .Badge}}<span class="badge actrow-action">{{.}}</span>{{end}}
+  {{with .Badge}}<span class="badge actrow-action">{{t .}}</span>{{end}}
   {{if .ProjectHref}}<a class="actrow-proj" href="{{.ProjectHref}}" data-af-term="{{.ProjectTerm}}" title="{{t "Only %s" .Accent.Name}}">{{template "proj-icon" (projIcon .Accent true)}}<span class="afdot{{with projClass .Accent.Color}} {{.}}{{end}}"{{with projStyle .Accent.Color}} style="{{.}}"{{end}} aria-hidden="true"></span><span>{{.Accent.Name}}</span></a>{{end}}
   {{if .KindHref}}<a class="actrow-kind" href="{{.KindHref}}" data-af-term="{{.KindTerm}}" title="{{t "Only %s" (t .KindLabel)}}">{{t .KindLabel}}</a>{{end}}
   <a class="via-link" href="{{.ViaHref}}" data-af-term="{{.ViaTerm}}">{{template "via" .Group.Channel}}</a>

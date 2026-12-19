@@ -41,6 +41,9 @@
     {{if .Import}}<a class="btn secondary projact" href="/projects/{{.Project.Key}}/import" title="{{t "Import"}}">{{template "icon" "upload"}}<span class="btn-label">{{t "Import"}}</span></a>{{end}}
     {{if .Export}}{{template "dlg-open" (opener "export" (t "Export") "download" "secondary projact" $.Here)}}{{end}}
     <a class="btn secondary projact" href="/projects/{{.Project.Key}}/settings" title="{{t "Settings"}}">{{template "icon" "settings"}}<span class="btn-label">{{t "Settings"}}</span></a>
+    {{/* On a phone the header line drops its Activity link, so the project's
+         activity is one more icon here; wider screens keep the link. */}}
+    <a class="btn secondary projact projact-activity" href="{{$v.ProjectActivityHref}}" title="{{t "Activity"}}">{{template "icon" "activity"}}<span class="btn-label">{{t "Activity"}}</span></a>
     {{end}}
     {{/* My work is always the list grouped by deadline, so the view switch
          would offer a choice it ignores. Its own switch takes in the tasks

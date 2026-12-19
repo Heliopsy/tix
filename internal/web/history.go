@@ -8,6 +8,7 @@ import (
 
 	"github.com/heliopsy/tix/internal/activity"
 	"github.com/heliopsy/tix/internal/core"
+	"github.com/heliopsy/tix/internal/i18n"
 )
 
 // meaningfulFields drops the noisy bookkeeping fields from a changed-field
@@ -116,8 +117,8 @@ func stringField(raw []byte, key string) (string, bool) { return activity.String
 // who, and what changed, in words rather than field names. The subject is
 // always "this", since the whole page it appears on is already about one
 // task and naming it again would be noise.
-func sentenceFor(actorLabel string, g historyGroup) string {
-	return string(sentenceForSubject(actorLabel, "", "this", "", g))
+func sentenceFor(lang, actorLabel string, g historyGroup) string {
+	return string(sentenceForSubject(lang, actorLabel, "", "this", "", g))
 }
 
 // sentenceForSubject is sentenceFor generalised with an explicit name for
@@ -141,14 +142,17 @@ func sentenceFor(actorLabel string, g historyGroup) string {
 // labels -- is escaped by hand, since returning template.HTML bypasses the
 // automatic escaping html/template would otherwise apply to the whole
 // string.
-func sentenceForSubject(actorLabel, actorHref, subjectText, subjectHref string, g historyGroup) template.HTML {
+func sentenceForSubject(lang, actorLabel, actorHref, subjectText, subjectHref string, g historyGroup) template.HTML {
 	esc := template.HTMLEscapeString
 	subject := esc(subjectText)
+	if subjectText == "this" {
+		subject = esc(i18n.C(lang, activity.Context, subjectText))
+	}
 	if subjectHref != "" {
 		subject = `<a href="` + esc(subjectHref) + `" title="` + subject + `">` + subject + `</a>`
 	}
 	if actorLabel == "" {
-		actorLabel = "The system"
+		actorLabel = i18n.C(lang, activity.Context, "The system")
 		actorHref = ""
 	}
 	actor := esc(actorLabel)
@@ -159,7 +163,7 @@ func sentenceForSubject(actorLabel, actorHref, subjectText, subjectHref string, 
 	for i, h := range g.Hops {
 		hops[i] = h.Entry
 	}
-	sentence := activity.Sentence(actor, subject, subjectText == "this", hops, g.Latest().Changed, esc)
+	sentence := activity.Sentence(lang, actor, subject, subjectText == "this", hops, g.Latest().Changed, esc)
 	return template.HTML(sentence) // #nosec G203 -- every dynamic piece is escaped by hand above or by activity.Sentence
 }
 

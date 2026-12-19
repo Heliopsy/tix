@@ -3,9 +3,12 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
 
+	"github.com/heliopsy/tix/internal/activity"
 	"github.com/heliopsy/tix/internal/core"
+	"github.com/heliopsy/tix/internal/i18n"
 	"github.com/heliopsy/tix/internal/wire"
 )
 
@@ -63,7 +66,7 @@ func (rt *Router) handleListAudit(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, err)
 		return
 	}
-	entries, next, err := rt.cfg.Service.ListAudit(r.Context(), f)
+	entries, next, err := rt.cfg.Service.ListAudit(readerLanguage(r), f)
 	if err != nil {
 		WriteError(w, err)
 		return
@@ -73,12 +76,19 @@ func (rt *Router) handleListAudit(w http.ResponseWriter, r *http.Request) {
 
 // handleAuditFacets returns what an audit filter can be built from.
 func (rt *Router) handleAuditFacets(w http.ResponseWriter, r *http.Request) {
-	facets, err := rt.cfg.Service.AuditFacets(r.Context())
+	facets, err := rt.cfg.Service.AuditFacets(readerLanguage(r))
 	if err != nil {
 		WriteError(w, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, facets)
+}
+
+// readerLanguage is the request's context carrying the language its
+// Accept-Language asks for, English when it names none tix ships, which the
+// readable words of an audit answer are put in.
+func readerLanguage(r *http.Request) context.Context {
+	return activity.WithLanguage(r.Context(), i18n.Negotiate(r.Header.Get("Accept-Language")))
 }
 
 // handleGetRetention returns the tenant's retention policy.

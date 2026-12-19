@@ -276,6 +276,23 @@ func TestTheTaskProjectAndActorScreensLeadToTheirActivity(t *testing.T) {
 	if !strings.Contains(tools, `<a class="projhead-fields projhead-activity" href="`+feedHref("project:infra")+`">`) {
 		t.Errorf("the project page does not lead to its activity:\n%s", tools)
 	}
+	actions := between(t, b.page("/projects/infra"), `<div class="pagehead-tools">`, "</div>")
+	if !strings.Contains(actions, `<a class="btn secondary projact projact-activity" href="`+feedHref("project:infra")+`"`) {
+		t.Errorf("the project's actions do not lead to its activity on a phone:\n%s", actions)
+	}
+	sheet := body(t, b.get("/assets/app.css"))
+	var phone, wide bool
+	for _, r := range cssRules(sheet) {
+		switch {
+		case r.selector == ".projhead-activity" && strings.Contains(r.media, "max-width: 599px"):
+			phone = strings.Contains(r.body, "display: none")
+		case r.selector == ".projact-activity" && strings.Contains(r.media, "min-width: 600px"):
+			wide = strings.Contains(r.body, "display: none")
+		}
+	}
+	if !phone || !wide {
+		t.Errorf("a phone hides the header link (%v) and a wider screen the action icon (%v); want both", phone, wide)
+	}
 	recent := between(t, b.page("/actors/alice"), `<div class="sechead"><h2 id="actor-recent">`, "</div>")
 	if !strings.Contains(recent, `href="`+feedHref("actor:@alice")+`"`) {
 		t.Errorf("the actor screen does not lead to their activity:\n%s", recent)

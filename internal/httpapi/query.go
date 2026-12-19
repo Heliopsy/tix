@@ -189,6 +189,8 @@ type AuditQuery struct {
 	// Display is true to have each entry carry display: a one-sentence
 	// summary, the record's label, task reference and web link, its project
 	// and its actor with their picture, as the web Activity screen shows it.
+	// Its words are in the language the request's Accept-Language asks for,
+	// English when it names none tix ships (en, bg, de, fr).
 	Display bool `query:"display"`
 }
 

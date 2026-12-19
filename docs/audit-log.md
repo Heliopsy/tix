@@ -112,6 +112,9 @@ caller can see, and the actors who made those entries, with name, handle, kind a
 actor lists hold at most 500 values each. Actions are named in the present tense (`task.update`); the
 past-tense names such as `actor.updated` are event types on the live stream, not audit actions.
 
+Labels and nouns are in the language the request's `Accept-Language` asks for (`en`, `bg`, `de` or
+`fr`), English when it names none of them; `type`, `value` and the action names never change.
+
 The facets carry no counts: counting every kind, actor and action under a filter means reading the whole
 filtered log on each request, which a keyset-paged listing never does.
 
@@ -129,7 +132,9 @@ filtered log on each request, which a keyset-paged listing never does.
 ### A readable row
 
 With `display=true` (`tix audit ls --display`) each entry carries the sentence the Activity screen shows
-and the parts it is made of, so another client needs no table of verbs or field names of its own:
+and the parts it is made of, so another client needs no table of verbs or field names of its own.
+The summary, the kind label and the subject label follow `Accept-Language` like the facets do, and
+`verb` stays the English token a client branches on:
 
 ```json
 "display": {

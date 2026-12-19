@@ -1196,7 +1196,9 @@ paths:
             type: string
         - description: 'Display is true to have each entry carry display: a one-sentence
             summary, the record''s label, task reference and web link, its project
-            and its actor with their picture, as the web Activity screen shows it.'
+            and its actor with their picture, as the web Activity screen shows it.
+            Its words are in the language the request''s Accept-Language asks for,
+            English when it names none tix ships (en, bg, de, fr).'
           in: query
           name: display
           schema:
@@ -1263,7 +1265,7 @@ paths:
   /api/v1/audit/facets:
     get:
       description: |-
-        AuditFacets lists what an audit filter can be built from: every subject kind with its label and the actions recorded against it, the access channels and surfaces with labels, and the API token names and actors that appear in the part of the log the caller can read.
+        AuditFacets lists what an audit filter can be built from: every subject kind with its label and the actions recorded against it, the access channels and surfaces with labels, and the API token names and actors that appear in the part of the log the caller can read. Over HTTP the labels and nouns are in the language Accept-Language asks for, English when it names none tix ships (en, bg, de, fr); values never change.
 
         Command line: `tix audit facets`.
       operationId: audit.facets

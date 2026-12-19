@@ -52,11 +52,29 @@ type avatarView struct {
 	Digest string
 	Label  string
 	Class  string
+	// Decorative is true where the name is written beside the picture, so
+	// the picture carries no text of its own and a screen reader reads the
+	// name once.
+	Decorative bool
 }
 
 // newAvatar is the template constructor of avatarView.
 func newAvatar(id, digest, label, class string) avatarView {
 	return avatarView{ID: id, Digest: digest, Label: label, Class: class}
+}
+
+// besideName is the avatar drawn next to the name it pictures.
+func besideName(a avatarView) avatarView {
+	a.Decorative = true
+	return a
+}
+
+// Alt is the picture's text alternative: the name, or nothing beside it.
+func (a avatarView) Alt() string {
+	if a.Decorative {
+		return ""
+	}
+	return a.Label
 }
 
 // Src is the picture's address, cacheable for good because it names the
