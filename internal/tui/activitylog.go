@@ -288,7 +288,8 @@ func (m Model) appendActivity(page []core.AuditEntry, next string) Model {
 		m.actLog.entries, m.actLog.older = page, next
 		return m.reselectActivity(true)
 	}
-	m.actLog.entries = append(held, fresh...)
+	held = append(held, fresh...)
+	m.actLog.entries = held
 	return m.reselectActivity(following)
 }
 
