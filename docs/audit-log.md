@@ -174,6 +174,7 @@ entry of a run of two or more carries the same `run`, and the entries of a run a
 `first_seq` and `last_seq` are the run's oldest and newest entries; `first_seq` names the run and stays put
 while the run grows at the newest end. `run.summary` words the whole run, `summary` the one entry, so a
 client draws the run's sentence on the folded row and each entry's own under it. A lone entry has no `run`.
+`run.summary` follows `Accept-Language` the same way `summary` does.
 
 The page stays a page of entries, so a client that ignores `run` sees exactly what `display=true` gives.
 The day is the caller's, in the timezone their dates are shown in (`tix user time`). A folded

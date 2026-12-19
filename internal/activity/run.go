@@ -71,7 +71,7 @@ func (p *Page) Fold(entries []core.AuditEntry, loc *time.Location) {
 		slices.SortFunc(oldest, func(a, b core.AuditEntry) int { return cmp.Compare(a.Seq, b.Seq) })
 		actor := p.ActorLabel(oldest[0].ActorID)
 		if actor == "" {
-			actor = "The system"
+			actor = word(p.lang, "The system")
 		}
 		label := func(s Subject) string { return s.Label }
 		r := core.AuditRun{Count: len(run), FirstSeq: oldest[0].Seq, LastSeq: oldest[len(oldest)-1].Seq,

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/heliopsy/tix/internal/core"
+	"github.com/heliopsy/tix/internal/httpapi"
 	"github.com/heliopsy/tix/internal/wire"
 )
 
@@ -72,6 +73,32 @@ func TestAuditWordsFollowAcceptLanguage(t *testing.T) {
 		}
 		if tui != tc.source {
 			t.Errorf("%q: the terminal interface reads %q, want %q", tc.lang, tui, tc.source)
+		}
+	}
+}
+
+// A folded run is worded in the reader's language too.
+func TestAFoldedRunFollowsAcceptLanguage(t *testing.T) {
+	f := newFixture(t)
+	task := f.createTask("worked through in Bulgarian")
+	for _, body := range []string{"one", "two"} {
+		resp := f.call(http.MethodPost, "/api/v1/tasks/"+task.Ref+"/comments", httpapi.CommentRequest{Body: body})
+		mustStatus(t, resp, http.StatusCreated)
+		_ = resp.Body.Close()
+	}
+	for _, lang := range []string{"", "bg"} {
+		var page struct {
+			Items []core.AuditEntry `json:"items"`
+		}
+		resp := f.localized(wire.RouteAudit+"?fold=true&task="+task.Ref, lang)
+		mustStatus(t, resp, http.StatusOK)
+		decodeBody(t, resp, &page)
+		if len(page.Items) == 0 || page.Items[0].Display == nil || page.Items[0].Display.Run == nil {
+			t.Fatalf("%q: the listing carries no run: %+v", lang, page.Items)
+		}
+		summary := page.Items[0].Display.Run.Summary
+		if english := strings.Contains(summary, " created "); english != (lang == "") {
+			t.Errorf("%q: the run reads %q", lang, summary)
 		}
 	}
 }
