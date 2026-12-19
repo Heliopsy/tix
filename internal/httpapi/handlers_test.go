@@ -157,6 +157,36 @@ func TestTaskTreeAndAuditFilters(t *testing.T) {
 		}
 	}
 
+	page.Items = nil
+	for _, body := range []string{"one", "two"} {
+		resp := f.call(http.MethodPost, "/api/v1/tasks/"+task.Ref+"/comments", httpapi.CommentRequest{Body: body})
+		mustStatus(t, resp, http.StatusCreated)
+		_ = resp.Body.Close()
+	}
+	folded := f.call(http.MethodGet, wire.RouteAudit+"?fold=true&task="+task.Ref, nil)
+	mustStatus(t, folded, http.StatusOK)
+	if err := json.NewDecoder(folded.Body).Decode(&page); err != nil {
+		t.Fatalf("decoding the folded audit page: %v", err)
+	}
+	_ = folded.Body.Close()
+	runs := map[int64]int{}
+	for _, e := range page.Items {
+		if e.Display == nil {
+			t.Fatalf("fold=true left entry %d without a display", e.Seq)
+		}
+		if r := e.Display.Run; r != nil {
+			runs[r.FirstSeq]++
+		}
+	}
+	if len(runs) == 0 {
+		t.Errorf("fold=true marked no run over the task's own work: %+v", page.Items)
+	}
+	for _, e := range page.Items {
+		if r := e.Display.Run; r != nil && (runs[r.FirstSeq] != r.Count || r.Summary == "") {
+			t.Errorf("run %+v is carried by %d entries", r, runs[r.FirstSeq])
+		}
+	}
+
 	badAudit := f.call(http.MethodGet, wire.RouteAudit+"?since=never", nil)
 	mustStatus(t, badAudit, http.StatusBadRequest)
 	_ = badAudit.Body.Close()

@@ -1203,6 +1203,17 @@ paths:
           name: display
           schema:
             type: boolean
+        - description: 'Fold is true to mark runs of back-to-back work, as the web
+            Activity screen folds them into one counted row: every entry of a run
+            of two or more carries display.run with the run''s count, its first and
+            last sequence numbers and one sentence for the whole run. It implies display.
+            A run never crosses a day in the caller''s timezone, and a folded page
+            reads up to 100 entries past the limit rather than end inside a run, so
+            the cursor resumes after the run.'
+          in: query
+          name: fold
+          schema:
+            type: boolean
       responses:
         "200":
           content:
@@ -16018,6 +16029,11 @@ components:
           $ref: '#/components/schemas/AuditProject'
           description: Project is the project the record belongs to, when the reader
             can see it.
+        run:
+          $ref: '#/components/schemas/AuditRun'
+          description: Run is the stretch of back-to-back work the entry belongs to,
+            filled in when a listing asks to fold and the run holds more than one
+            entry.
         subject_label:
           description: SubjectLabel names the record, such as INFRA-5 or "a comment
             on INFRA-5".
@@ -16180,6 +16196,28 @@ components:
         key:
           type: string
         name:
+          type: string
+      type: object
+    AuditRun:
+      description: AuditRun is a run of entries one actor made back to back on one
+        day, which a feed draws as one counted row. Every entry of a run carries the
+        same run, and a run's entries are adjacent in the page.
+      properties:
+        count:
+          description: Count is how many entries the run holds.
+          type: integer
+        first_seq:
+          description: 'FirstSeq and LastSeq are the sequence numbers of the run''s
+            oldest and newest entries. FirstSeq names the run: it stays put as the
+            run grows.'
+          format: int64
+          type: integer
+        last_seq:
+          format: int64
+          type: integer
+        summary:
+          description: Summary words the whole run as one sentence, such as "nadia
+            updated INFRA-5 6 times and commented twice".
           type: string
       type: object
     AuditTask:

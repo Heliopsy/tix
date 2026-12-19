@@ -3,8 +3,11 @@
 package activity
 
 import (
+	"cmp"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/heliopsy/tix/internal/core"
 	"github.com/heliopsy/tix/internal/i18n"
@@ -30,6 +33,57 @@ func (p *Page) SameRun(a, b core.AuditEntry) bool {
 		return ta != nil && tb != nil && ta.ID == tb.ID
 	}
 	return a.Action == b.Action && a.SubjectType == b.SubjectType
+}
+
+// Runs splits entries, in the order a listing holds them, into runs: the
+// stretches SameRun joins back to back without crossing a calendar day in
+// loc. Each run is a subslice of entries, in the same order.
+func (p *Page) Runs(entries []core.AuditEntry, loc *time.Location) [][]core.AuditEntry {
+	var out [][]core.AuditEntry
+	start := 0
+	for i := 1; i <= len(entries); i++ {
+		if i < len(entries) && sameDay(entries[i-1].OccurredAt, entries[i].OccurredAt, loc) &&
+			p.SameRun(entries[i-1], entries[i]) {
+			continue
+		}
+		out = append(out, entries[start:i])
+		start = i
+	}
+	return out
+}
+
+// sameDay reports whether two instants fall on one calendar day in loc.
+func sameDay(a, b time.Time, loc *time.Location) bool {
+	ya, ma, da := a.In(loc).Date()
+	yb, mb, db := b.In(loc).Date()
+	return ya == yb && ma == mb && da == db
+}
+
+// Fold sets Display.Run on every entry of each run of two or more (Runs),
+// worded the way the web Activity screen words a folded row. Entries without
+// a Display are left alone.
+func (p *Page) Fold(entries []core.AuditEntry, loc *time.Location) {
+	for _, run := range p.Runs(entries, loc) {
+		if len(run) < 2 {
+			continue
+		}
+		oldest := slices.Clone(run)
+		slices.SortFunc(oldest, func(a, b core.AuditEntry) int { return cmp.Compare(a.Seq, b.Seq) })
+		actor := p.ActorLabel(oldest[0].ActorID)
+		if actor == "" {
+			actor = "The system"
+		}
+		label := func(s Subject) string { return s.Label }
+		r := core.AuditRun{Count: len(run), FirstSeq: oldest[0].Seq, LastSeq: oldest[len(oldest)-1].Seq,
+			Summary: p.RunSentence(actor, label, oldest, plain)}
+		for i := range run {
+			if run[i].Display != nil {
+				d := *run[i].Display
+				d.Run = &r
+				run[i].Display = &d
+			}
+		}
+	}
 }
 
 // runPhrase is how a run's sentence words one action: with the record named,

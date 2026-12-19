@@ -90,6 +90,7 @@ these parameters; the repeatable ones are alternatives:
 | `since`, `until` | RFC 3339 times bounding `occurred_at` |
 | `text` | free text over the action, kind, source and snapshots, and the names of actors |
 | `display` | `true` adds a `display` object to every entry, below |
+| `fold` | `true` marks runs of back-to-back work on each entry's `display.run`, and implies `display`; [below](#runs-of-work) |
 
 Exclusions are written in `filter`, as `-kind:comment` or `-project:infra`. A kind, channel or surface
 nothing records is a 400, and a project, task or handle that names nothing visible is a 404, so a typo
@@ -155,3 +156,28 @@ screen or the caller cannot see it. `task` is the task the entry is about or tha
 hangs off. `actor` is absent for work the system did on its own. Tasks and projects are named under the
 `audit:read` scope alone, within the projects the caller can see, so a token that may read the log but not
 list tasks or people still gets readable rows.
+
+### Runs of work
+
+With `fold=true` (`tix audit ls --fold`) the listing marks the runs the web Activity screen and the
+terminal fold into one counted row: entries one actor made back to back on one day, about the same task
+(its comments and artifacts included) or, with no task, the same action on the same kind of record. Every
+entry of a run of two or more carries the same `run`, and the entries of a run are adjacent in the page:
+
+```json
+"display": {
+  "summary": "ada commented on INFRA-5",
+  "run": {"count": 4, "first_seq": 812, "last_seq": 815, "summary": "ada updated INFRA-5 3 times and commented"}
+}
+```
+
+`first_seq` and `last_seq` are the run's oldest and newest entries; `first_seq` names the run and stays put
+while the run grows at the newest end. `run.summary` words the whole run, `summary` the one entry, so a
+client draws the run's sentence on the folded row and each entry's own under it. A lone entry has no `run`.
+
+The page stays a page of entries, so a client that ignores `run` sees exactly what `display=true` gives.
+The day is the caller's, in the timezone their dates are shown in (`tix user time`). A folded
+page does not end inside a run: it reads up to 100 entries past `limit` to finish the run its last entry is
+in, and the cursor resumes after that, so the next page never begins in the middle of a run. A run longer
+than that is cut there and goes on as a run of its own on the next page. Reading the newest page again
+can grow its newest run, which keeps its `first_seq`.

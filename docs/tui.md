@@ -179,7 +179,7 @@ an action unbound.
 | `←`/`h`, `→`/`l` | previous, next column | board; steps a value on settings, switches the tab on integrations, moves the cursor inside a text field |
 | `tab`, `shift+tab` | next, previous field | wherever a form is open |
 | `g`/`home`, `G`/`end` | first, last | lists |
-| `enter` | open, or apply an input; inserts a newline inside a multi-line field; pings an endpoint, redelivers, runs a source or prunes on integrations | everywhere |
+| `enter` | open, or apply an input; inserts a newline inside a multi-line field; pings an endpoint, redelivers, runs a source or prunes on integrations; on activity, shows or folds the entries of a run | everywhere |
 | `ctrl+s` | apply an input, including from a multi-line field | wherever one is open |
 | `esc`/`backspace` | back one level | everywhere |
 | `/` | filter; shows only your starred projects, and again every project, on projects | board, activity, projects; cycles the window on statistics; asks for an email whose account log to read on global admin; on people, toggles the list to those without a second factor |
@@ -697,6 +697,12 @@ Each row reads like a row of the web Activity screen: when (the clock today, the
 that), who, the sentence the server words for the entry, the project in its colour and the channel it
 arrived through. The selected row's detail is drawn below the rows: the action and its sequence number,
 the full time, the task and its title, the project, who did it and how.
+
+Back-to-back work folds the way it does on the web: entries one actor made in a row on one day, about the
+same task or, with no task, the same action on the same kind of record, are one row with the server's
+sentence for the whole run ("created INFRA-5 and updated it 3 times") and how many entries it holds.
+`enter` on that row shows each entry under it, and again folds them. The run is the server's
+(`GET /api/v1/audit?fold=true`), so the terminal, the web and the API never disagree about where one ends.
 
 The first read is the newest page of a hundred entries. Moving to the top row reads the page before it,
 with a `loading older entries` line while it is read, until the start of the log, which is marked. New

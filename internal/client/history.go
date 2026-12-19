@@ -25,6 +25,9 @@ func (c *Client) ListAudit(ctx context.Context, f core.AuditFilter) ([]core.Audi
 	if f.Display {
 		q.Set("display", "true")
 	}
+	if f.Fold {
+		q.Set("fold", "true")
+	}
 	if f.SubjectID != "" {
 		q.Set("subject_id", f.SubjectID)
 	}

@@ -16,6 +16,7 @@ import (
 
 // activityPage is how many stored entries one read of the activity view asks
 // for, the newest page when it opens and each older page as it scrolls up.
+// Asked to fold, the server may return a few more to finish a run.
 const activityPage = 100
 
 // activityLog is the stored log the activity view draws for a reader who may
@@ -40,6 +41,8 @@ type activityLog struct {
 	// held counts the events that may have added entries while paused.
 	held int
 	err  string
+	// open holds the runs the reader unfolded, by their first sequence.
+	open map[int64]bool
 	// facets is the vocabulary the filter bar completes from, read once.
 	facets      *core.AuditFacets
 	askedFacets bool
@@ -84,7 +87,7 @@ func (m Model) activityScope() string {
 // for the server to parse and resolve, newest first, with the display words.
 func (m Model) activityQuery(cursor string) core.AuditFilter {
 	return core.AuditFilter{
-		Expr: m.activityFilterText, Display: true,
+		Expr: m.activityFilterText, Display: true, Fold: true,
 		Page: core.Page{Limit: activityPage, Cursor: cursor, Sort: "seq", Direction: core.Descending},
 	}
 }
@@ -258,25 +261,34 @@ func (m Model) onActivityPage(msg activityPageMsg) (Model, tea.Cmd) {
 
 // appendActivity adds the entries of a newest page that are newer than every
 // entry held. A page with nothing in common with what is held means more was
-// written than one page carries, so the page replaces what is held.
+// written than one page carries, so the page replaces what is held. An entry
+// already held takes the page's display, since a run it is in may have grown.
 func (m Model) appendActivity(page []core.AuditEntry, next string) Model {
-	held := m.actLog.entries
-	following := m.activitySel >= len(held)-1
+	held := slices.Clone(m.actLog.entries)
+	following := m.activitySel >= m.activityLen()-1
 	var newest int64
 	if len(held) > 0 {
 		newest = held[len(held)-1].Seq
 	}
+	bySeq := make(map[int64]*core.AuditDisplay, len(page))
 	var fresh []core.AuditEntry
 	for _, e := range page {
 		if e.Seq > newest {
 			fresh = append(fresh, e)
+		} else {
+			bySeq[e.Seq] = e.Display
+		}
+	}
+	for i := range held {
+		if d, ok := bySeq[held[i].Seq]; ok {
+			held[i].Display = d
 		}
 	}
 	if len(held) > 0 && len(fresh) == len(page) && next != "" {
 		m.actLog.entries, m.actLog.older = page, next
 		return m.reselectActivity(true)
 	}
-	m.actLog.entries = append(m.actLog.entries, fresh...)
+	m.actLog.entries = append(held, fresh...)
 	return m.reselectActivity(following)
 }
 
@@ -293,19 +305,23 @@ func (m Model) prependActivity(page []core.AuditEntry, next string) Model {
 			earlier = append(earlier, e)
 		}
 	}
+	before := m.activityLen()
 	m.actLog.entries = append(earlier, m.actLog.entries...)
 	m.actLog.older = next
-	m.activitySel += len(earlier)
-	m.activityOff += len(earlier)
+	added := m.activityLen() - before
+	m.activitySel += added
+	m.activityOff += added
 	return m.reselectActivity(false)
 }
 
-// selectedActivityEntry is the stored entry the selection is on.
+// selectedActivityEntry is the stored entry the selection is on, the newest
+// of a folded run.
 func (m Model) selectedActivityEntry() (core.AuditEntry, bool) {
-	if m.activitySel < 0 || m.activitySel >= len(m.actLog.entries) {
+	row, ok := m.selectedActivityRow()
+	if !ok {
 		return core.AuditEntry{}, false
 	}
-	return m.actLog.entries[m.activitySel], true
+	return m.actLog.entries[row.hi], true
 }
 
 // AuditEntryJSON is one audit entry as pretty-printed JSON, the shape the API

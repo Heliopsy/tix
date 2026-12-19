@@ -4,11 +4,13 @@ package service
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/heliopsy/tix/internal/activity"
 	"github.com/heliopsy/tix/internal/authz"
@@ -42,8 +44,10 @@ func (l *Local) ListAudit(ctx context.Context, f core.AuditFilter) ([]core.Audit
 	}
 	f.Page = page
 	f.HiddenProjectIDs = hiddenAuditProjects(actor)
+	f.Display = f.Display || f.Fold
 
-	var entries []core.AuditEntry
+	var entries, ahead []core.AuditEntry
+	loc := time.Local
 	if err := l.read(ctx, actor, func(tx store.Tx) error {
 		if err := resolveAuditFilter(ctx, tx, actor.ID, &f); err != nil {
 			return err
@@ -53,37 +57,86 @@ func (l *Local) ListAudit(ctx context.Context, f core.AuditFilter) ([]core.Audit
 			return err
 		}
 		entries = found
-		return nil
+		if !f.Fold {
+			return nil
+		}
+		if loc, err = l.readerZone(ctx, tx, actor); err != nil {
+			return err
+		}
+		if len(entries) < page.Limit {
+			return nil
+		}
+		next := f
+		next.Page = core.Page{Cursor: auditCursor(entries[len(entries)-1], page), Sort: page.Sort,
+			Direction: page.Direction, Limit: foldReach}
+		ahead, err = tx.ListAudit(ctx, next)
+		return err
 	}); err != nil {
 		return nil, "", err
 	}
+	more := len(entries) >= page.Limit
 	if f.Display {
-		if err := l.displayAudit(ctx, actor, entries); err != nil {
+		var err error
+		if entries, more, err = l.displayAudit(ctx, actor, entries, ahead, more, f.Fold, loc); err != nil {
 			return nil, "", err
 		}
 	}
-	if len(entries) < page.Limit {
+	if !more {
 		return entries, "", nil
 	}
 	return entries, auditCursor(entries[len(entries)-1], page), nil
+}
+
+// foldReach is how far past its limit a folded page reads to finish the run
+// it would otherwise end inside. A longer run is cut there and goes on as a
+// run of its own on the next page.
+const foldReach = 100
+
+// readerZone is where the caller's day ends, the zone they read dates in.
+func (l *Local) readerZone(ctx context.Context, tx store.Tx, actor *core.Actor) (*time.Location, error) {
+	settings, err := l.timeSettings(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
+	if settings.Effective.Timezone == "" {
+		return time.Local, nil
+	}
+	if loc, err := time.LoadLocation(settings.Effective.Timezone); err == nil {
+		return loc, nil
+	}
+	return time.Local, nil
 }
 
 // displayAudit fills in how each entry reads, with the lookups the web
 // Activity screen makes. Tasks and projects are read under the audit scope the
 // listing was authorized by, within the projects the caller can see: the
 // entries' snapshots already hold what a row names, so a token that may read
-// the log but not the task list still gets readable rows.
-func (l *Local) displayAudit(ctx context.Context, actor *core.Actor, entries []core.AuditEntry) error {
+// the log but not the task list still gets readable rows. Folding, it marks
+// each run and takes from ahead, the entries after a full page, those that
+// finish the page's last run, reporting whether the log goes on after them.
+func (l *Local) displayAudit(ctx context.Context, actor *core.Actor, entries, ahead []core.AuditEntry,
+	more, fold bool, loc *time.Location) ([]core.AuditEntry, bool, error) {
 	projects, err := l.auditProjects(ctx, actor)
 	if err != nil {
-		return err
+		return nil, false, err
 	}
-	page := activity.NewPage(ctx, auditReader{l, actor}, projects, entries)
+	page := activity.NewPage(ctx, auditReader{l, actor}, projects, append(slices.Clip(entries), ahead...))
+	if fold && len(entries) > 0 && len(ahead) > 0 {
+		runs := page.Runs(append(entries[len(entries)-1:len(entries):len(entries)], ahead...), loc)
+		taken := len(runs[0]) - 1
+		entries = append(entries, ahead[:taken]...)
+		more = taken < len(ahead) || len(ahead) == foldReach
+	} else if fold && more && len(ahead) == 0 {
+		more = false
+	}
 	for i := range entries {
 		d := page.Display(entries[i])
 		entries[i].Display = &d
 	}
-	return nil
+	if fold {
+		page.Fold(entries, loc)
+	}
+	return entries, more, nil
 }
 
 // auditProjects lists every project the caller can see, archived ones too.

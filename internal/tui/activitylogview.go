@@ -39,12 +39,13 @@ func (m Model) activityLogLines(layout Layout) []string {
 		return append(lines, m.emptyLines(empty)...)
 	}
 	chrome := activityChrome(layout.BodyHeight)
-	total := len(m.actLog.entries)
+	all := m.activityLogRows()
+	total := len(all)
 	rows := VisibleRows(max(1, layout.BodyHeight-chrome), total)
 	offset := ScrollWindow(m.activityOff, m.activitySel, rows, total)
 	lines = append(lines, m.activityTopLine(offset))
 	for i := offset; i < total && i < offset+rows; i++ {
-		lines = append(lines, m.fit(m.activityEntryLine(m.actLog.entries[i], i == m.activitySel)))
+		lines = append(lines, m.fit(m.activityRowLine(all[i], i == m.activitySel)))
 	}
 	if hint := ScrollHint(offset, rows, total); hint != "" {
 		lines = append(lines, m.theme.Dim.Render("  "+hint))
@@ -134,18 +135,42 @@ func (m Model) activityLogEmpty() EmptyState {
 	return EmptyState{Title: "Nothing is recorded yet.", Hint: "New changes appear here as they are made."}
 }
 
+// activityRowLine draws one row of the stored log: an entry, a folded run
+// worded as one sentence with how many entries it holds and whether they are
+// shown, or an entry of an open run, indented under it.
+func (m Model) activityRowLine(row activityRow, selected bool) string {
+	e := m.actLog.entries[row.hi]
+	actor, summary := activityWho(e)
+	count := ""
+	switch {
+	case row.run != nil:
+		marker := "▸ "
+		if m.actLog.open[row.run.FirstSeq] {
+			marker = "▾ "
+		}
+		_, summary = activityWhoSaid(e.Display.Actor, row.run.Summary)
+		summary, count = marker+summary, runEntries(row.run.Count)
+	case row.member:
+		summary = "  · " + summary
+	}
+	return m.activityEntryLine(e, actor, summary, count, selected)
+}
+
 // activityEntryLine draws one stored entry the way the web Activity screen
 // reads it: when, who, the sentence, the project in its colour and the
-// channel, the last two kept at the right edge.
-func (m Model) activityEntryLine(e core.AuditEntry, selected bool) string {
+// channel, the last two kept at the right edge after count, what a folded
+// row holds, when there is one.
+func (m Model) activityEntryLine(e core.AuditEntry, actor, summary, count string, selected bool) string {
 	when := pad(m.activityWhen(e.OccurredAt), activityTimeWidth)
-	actor, summary := activityWho(e)
 	head := SelectionMarker(selected) + when + pad(Truncate(actor, activityActorWidth-1), activityActorWidth)
 	project, projectText := m.activityProjectTag(e)
 	channel := activityChannel(e.Via)
 	tail := channel
 	if projectText != "" {
 		tail = projectText + "  " + channel
+	}
+	if count != "" {
+		tail = count + "  " + tail
 	}
 	room := max(0, m.width-lipgloss.Width(head)-lipgloss.Width(tail)-2)
 	summary = Truncate(summary, room)
@@ -156,6 +181,9 @@ func (m Model) activityEntryLine(e core.AuditEntry, selected bool) string {
 	styledTail := m.theme.Dim.Render(channel)
 	if projectText != "" {
 		styledTail = project + "  " + styledTail
+	}
+	if count != "" {
+		styledTail = m.theme.Ref.Render(count) + "  " + styledTail
 	}
 	return m.theme.Dim.Render(SelectionMarker(false)+when) + m.theme.Header.Render(pad(Truncate(actor, activityActorWidth-1), activityActorWidth)) +
 		summary + gap + styledTail
@@ -187,13 +215,19 @@ func activityWho(e core.AuditEntry) (string, string) {
 		}
 		return shortID(e.ActorID), core.AuditActionLabel(e.Action) + " " + subject
 	}
-	if d.Actor == nil {
-		return "system", d.Summary
+	return activityWhoSaid(d.Actor, d.Summary)
+}
+
+// activityWhoSaid splits a sentence the server worded into who did it and
+// what they did.
+func activityWhoSaid(actor *core.AuditActor, sentence string) (string, string) {
+	if actor == nil {
+		return "system", sentence
 	}
-	if rest, ok := strings.CutPrefix(d.Summary, d.Actor.Name+" "); ok {
-		return d.Actor.Name, rest
+	if rest, ok := strings.CutPrefix(sentence, actor.Name+" "); ok {
+		return actor.Name, rest
 	}
-	return d.Actor.Name, d.Summary
+	return actor.Name, sentence
 }
 
 // activityProjectTag is the project an entry belongs to, styled in the

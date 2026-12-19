@@ -272,3 +272,58 @@ func TestFacetsListEveryActionWithALabel(t *testing.T) {
 		}
 	}
 }
+
+// A folded listing marks a run of one actor's work on a task on every entry
+// of it, and reads past its limit rather than end inside the run, so the
+// cursor resumes after the run and the next page holds none of it.
+func TestAFoldedAuditPageFinishesTheRunItIsIn(t *testing.T) {
+	f := newAccessFixture(t)
+	for i := range 4 {
+		if _, err := f.l.AddComment(f.admin, core.TaskRef{ID: f.infraT.ID}, "step "+string(rune('a'+i))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := f.l.AddComment(f.admin, core.TaskRef{ID: f.secretT.ID}, "elsewhere"); err != nil {
+		t.Fatal(err)
+	}
+	page := core.Page{Limit: 2, Sort: "seq", Direction: core.Descending}
+	plain, _, err := f.l.ListAudit(f.admin, core.AuditFilter{Expr: "kind:comment", Display: true, Page: page})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plain) != 2 || plain[1].Display.Run != nil {
+		t.Fatalf("an unfolded listing returned %d entries, the second with run %+v", len(plain), plain[1].Display.Run)
+	}
+
+	entries, next, err := f.l.ListAudit(f.admin, core.AuditFilter{Expr: "kind:comment", Fold: true, Page: page})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 5 {
+		t.Fatalf("the folded page holds %d entries, want the lone comment and the whole run of 4", len(entries))
+	}
+	if entries[0].Display == nil || entries[0].Display.Run != nil {
+		t.Errorf("the lone comment carries %+v, want a display and no run", entries[0].Display)
+	}
+	admin, _ := core.ActorFrom(f.admin)
+	want := core.AuditRun{Count: 4, FirstSeq: entries[4].Seq, LastSeq: entries[1].Seq,
+		Summary: admin.Handle + " commented on " + strings.ToUpper(f.infraT.Ref) + " 4 times"}
+	for i, e := range entries[1:] {
+		if e.Display == nil || e.Display.Run == nil || *e.Display.Run != want {
+			t.Errorf("run entry %d carries %+v, want %+v", i, e.Display, want)
+		}
+	}
+	if next == "" {
+		return
+	}
+	rest, _, err := f.l.ListAudit(f.admin, core.AuditFilter{Expr: "kind:comment", Fold: true,
+		Page: core.Page{Limit: 2, Sort: "seq", Direction: core.Descending, Cursor: next}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range rest {
+		if e.Seq >= want.FirstSeq {
+			t.Errorf("the next page repeats entry %d of the run", e.Seq)
+		}
+	}
+}

@@ -109,7 +109,7 @@ func (m Model) shownActivity() []core.Event {
 // entries it has read, or the events of the tail the filter keeps.
 func (m Model) activityLen() int {
 	if m.readsActivityLog() {
-		return len(m.actLog.entries)
+		return len(m.activityLogRows())
 	}
 	return len(m.shownActivity())
 }
@@ -175,6 +175,8 @@ func (m Model) handleActivityKey(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 		return m.togglePause()
 	case key.Matches(msg, m.keys.CopyEntry):
 		return m.copyActivityEntry()
+	case key.Matches(msg, m.keys.Enter) && m.readsActivityLog():
+		return m.toggleActivityRun(), nil
 	case key.Matches(msg, m.keys.Up):
 		m.activitySel = clamp(m.activitySel-1, 0, shown-1)
 	case key.Matches(msg, m.keys.Down):
