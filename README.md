@@ -38,14 +38,13 @@
 </table>
 <!-- markdownlint-enable MD013 -->
 
-Task management for humans and AI agents, in one binary. People get boards, workflows and comments.
-Agents get an atomic queue pop, a lease that returns work when a worker dies, machine-readable output
-everywhere, and a durable event stream. Both work the same tasks in the same store.
+Task management for everyone, from your own to-do list to a whole company's projects, in one binary.
+People get boards, workflows, deadlines, comments and an inbox, in the browser, in the terminal and on the
+phone. AI agents can work the same tasks in the same store: they get an atomic queue pop, a lease that returns
+work when a worker dies, machine-readable output everywhere, and a durable event stream.
 
-> **Status: early.** Every capability described below is built and tested, and the behaviour contract
-> in [`openspec/specs/`](openspec/specs/) is validated against it. It has not been
-> run by anyone but its author, so expect the rough edges of a first release. The
-> [v1 task list](openspec/changes/archive/2026-10-10-tix-v1/tasks.md) says what is done and what is not.
+Every capability described below is built and tested, and the behaviour contract in
+[`openspec/specs/`](openspec/specs/) is validated against it.
 
 **New to tix, or helping someone who is?** Start with the getting-started skill,
 [skills/tix-getting-started/SKILL.md](skills/tix-getting-started/SKILL.md). It asks how the person wants to use
