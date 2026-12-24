@@ -171,8 +171,18 @@ a.cform-cancel:hover, a.cform-alt:hover { background: var(--bg); border-color: v
 }
 .formsheet { width: min(56rem, calc(100vw - 24px)); }
 /* Qualified past the rule that zeroes the top margin of whatever follows the
-   page header, which this sheet does in the markup. */
-div.formsheet:popover-open:not(.is-inplace) { inset: 0; height: fit-content; margin: min(12vh, 96px) auto auto; }
+   page header, which this sheet does in the markup. The sheet is fixed, so
+   the page cannot be scrolled to its foot: its height is held to what is left
+   of the screen under that top margin, with a gap below to match the sides,
+   and the form scrolls inside it. It was held to the whole screen less 24px,
+   which put up to 72px of it, the create button included, under the bottom
+   edge, where a form a little taller than the room had no scroll to reach. */
+div.formsheet:popover-open:not(.is-inplace) {
+  inset: 0;
+  height: fit-content;
+  max-height: calc(100dvh - min(12vh, 96px) - 12px);
+  margin: min(12vh, 96px) auto auto;
+}
 .newproject-open .nav-icon { color: currentcolor; }
 .formsheet::backdrop { background: var(--scrim); }
 @supports (position-area: bottom) {
