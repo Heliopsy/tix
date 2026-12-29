@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.79.0](https://github.com/Heliopsy/tix/compare/v0.78.0...v0.79.0) (2026-12-23)
+
+
+### Features
+
+* **activity:** fold runs of work in the audit API and the terminal ([#459](https://github.com/Heliopsy/tix/issues/459)) ([4520f38](https://github.com/Heliopsy/tix/commit/4520f3825103e7a55f1771fab62736950a0cce3d))
+* **activity:** word the feed, badges and facets in the reader's language ([#460](https://github.com/Heliopsy/tix/issues/460)) ([e86967f](https://github.com/Heliopsy/tix/commit/e86967f9aa530e773af43a63972a496382b462a8))
+
+
+### Dependencies
+
+* **deps:** bump the go-modules group across 1 directory with 9 updates ([#445](https://github.com/Heliopsy/tix/issues/445)) ([7a4f340](https://github.com/Heliopsy/tix/commit/7a4f3409d28cab73569ce22a445b19acc5dbfa3a))
+
 ## [0.78.0](https://github.com/Heliopsy/tix/compare/v0.77.0...v0.78.0) (2026-12-18)
 
 
