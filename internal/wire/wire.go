@@ -113,6 +113,10 @@ const (
 	RouteTenant  = APIPrefix + "/tenants/{ref}"
 	// The icon image of a tenant, which any member of it reads.
 	RouteTenantIcon = APIPrefix + "/tenants/{ref}/icon"
+	// RouteTenantFeatures lists a tenant's feature flags; RouteTenantFeature
+	// sets or clears one of them.
+	RouteTenantFeatures = APIPrefix + "/tenants/{ref}/features"
+	RouteTenantFeature  = APIPrefix + "/tenants/{ref}/features/{name}"
 	// The users of a named tenant, which only a global admin reaches.
 	RouteTenantUsers = APIPrefix + "/tenants/{ref}/users"
 	RouteTenantUser  = APIPrefix + "/tenants/{ref}/users/{id}"

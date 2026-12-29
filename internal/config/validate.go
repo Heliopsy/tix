@@ -117,6 +117,9 @@ func Validate(cfg *Config, sources map[string]Layer) error {
 	if err := validatePasswordHashing(cfg.Auth, sources); err != nil {
 		return err
 	}
+	if err := validateFeatures(cfg.Features, core.Features, sources); err != nil {
+		return err
+	}
 	if err := validateSignup(cfg.Auth.Signup, sources); err != nil {
 		return err
 	}
@@ -485,6 +488,30 @@ func validateAppRedirects(redirects []string, sources map[string]Layer) error {
 		return invalidKey("auth.sso_app_redirects", sources).WithDetail("value", raw).
 			WithDetail("reason", "each entry must be an absolute address with a scheme, such as "+
 				"red.tix.mobile:/sso, without a fragment")
+	}
+	return nil
+}
+
+// validateFeatures refuses a flag name the code does not declare, which is
+// almost always a typo, and a flag named both on and off.
+func validateFeatures(f Features, declared core.FeatureRegistry, sources map[string]Layer) error {
+	on, off := f.Lists()
+	for _, list := range []struct {
+		key   string
+		names []core.Feature
+	}{{"features.on", on}, {"features.off", off}} {
+		for _, n := range list.names {
+			if _, ok := declared.Lookup(n); !ok {
+				return invalidKey(list.key, sources).WithDetail("value", string(n)).
+					WithDetail("reason", "not a feature flag this version of tix declares")
+			}
+		}
+	}
+	for _, n := range off {
+		if slices.Contains(on, n) {
+			return invalidKey("features.off", sources).WithDetail("value", string(n)).
+				WithDetail("reason", "the flag is also named in features.on")
+		}
 	}
 	return nil
 }

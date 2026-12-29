@@ -719,6 +719,12 @@ func (s displayService) ListTenantDomains(a0 context.Context, a1 string) ([]core
 	return output.ForDisplayText(r0), r1
 }
 
+// ListTenantFeatures returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) ListTenantFeatures(a0 context.Context, a1 string) ([]core.TenantFeature, error) {
+	r0, r1 := s.Service.ListTenantFeatures(a0, a1)
+	return output.ForDisplayText(r0), r1
+}
+
 // ListTenantUsers returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) ListTenantUsers(a0 context.Context, a1 string, a2 core.UserFilter) ([]core.TenantUser, string, error) {
 	r0, r1, r2 := s.Service.ListTenantUsers(a0, a1, a2)
@@ -1157,6 +1163,12 @@ func (s displayService) SetProjectRestricted(a0 context.Context, a1 string, a2 c
 	return output.ForDisplayText(r0), r1
 }
 
+// SetTenantFeature returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) SetTenantFeature(a0 context.Context, a1 string, a2 core.Feature, a3 core.SetTenantFeatureInput) (*core.TenantFeature, error) {
+	r0, r1 := s.Service.SetTenantFeature(a0, a1, a2, a3)
+	return output.ForDisplayText(r0), r1
+}
+
 // SetTimePrefs returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) SetTimePrefs(a0 context.Context, a1 core.TimePrefsInput) (*core.TimeSettings, error) {
 	r0, r1 := s.Service.SetTimePrefs(a0, a1)
@@ -1269,6 +1281,12 @@ func (s displayService) UnmapSCIMGroup(a0 context.Context, a1 string) error {
 func (s displayService) UnreadInboxItem(a0 context.Context, a1 string) (*core.InboxItem, error) {
 	r0, r1 := s.Service.UnreadInboxItem(a0, a1)
 	return output.ForDisplayText(r0), r1
+}
+
+// UnsetTenantFeature returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) UnsetTenantFeature(a0 context.Context, a1 string, a2 core.Feature) error {
+	r0 := s.Service.UnsetTenantFeature(a0, a1, a2)
+	return r0
 }
 
 // UnsnoozeTask returns the wrapped service's answer with its text made safe to draw.

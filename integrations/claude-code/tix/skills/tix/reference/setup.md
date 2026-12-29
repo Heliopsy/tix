@@ -369,6 +369,12 @@ never carried by `*`, comes alone, and works nowhere but `/scim/v2`, so never
 ask for it for an agent. `tix audit ls --via scim` lists what the provider
 changed; the project's `docs/scim.md` owns the details.
 
+Some features are switched on per tenant by a feature flag. `tix whoami -o
+json` lists the flags on for your tenant under `features`; a tenant admin
+lists and changes them with `tix tenant feature ls ~` and `tix tenant feature
+set ~ NAME on|off`. Do not turn a flag on for a tenant unless the person you
+work for asked; `docs/feature-flags.md` owns the details.
+
 ## Workflows and custom fields
 
 A workflow is the state machine a project's tasks move through. Read one

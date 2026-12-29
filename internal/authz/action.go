@@ -96,6 +96,9 @@ const (
 	ActionTenantAdmin  Action = "tenant.admin"
 	ActionSyncAdmin    Action = "sync.admin"
 	ActionSSOAdmin     Action = "sso.admin"
+	// ActionFeatureAdmin lists and changes the tenant's feature flags. Flags
+	// decide what the whole tenant can do, so it is tenant administration.
+	ActionFeatureAdmin Action = "feature.admin"
 	// ActionGlobalAdmin administers the installation across tenants: creating
 	// tenants and granting global admin. It is decided by Policy.CanGlobal,
 	// never by Can, because a scope alone does not carry it.
@@ -174,6 +177,7 @@ var actionScopes = map[Action]core.Scope{
 	ActionTenantAdmin:  core.ScopeTenantAdmin,
 	ActionSyncAdmin:    core.ScopeSyncAdmin,
 	ActionSSOAdmin:     core.ScopeSSOAdmin,
+	ActionFeatureAdmin: core.ScopeTenantAdmin,
 	ActionGlobalAdmin:  core.ScopeGlobalAdmin,
 	ActionAccountRead:  core.ScopeAccountRead,
 
@@ -263,6 +267,7 @@ var allActions = []Action{
 	ActionUserAdmin, ActionTOTPAdmin, ActionTokenAdmin, ActionAgentCreate, ActionWebhookAdmin, ActionTenantAdmin,
 	ActionSyncAdmin,
 	ActionSSOAdmin,
+	ActionFeatureAdmin,
 	ActionGlobalAdmin, ActionAccountRead, ActionSCIMProvision, ActionDAVSync,
 	ActionExport, ActionImport, ActionRetentionWrite,
 	ActionServerRead, ActionTaskExport, ActionTaskImport,

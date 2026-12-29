@@ -17,6 +17,9 @@ func (rt *Router) registerTenantRoutes() {
 	rt.mux.HandleFunc("PATCH "+wire.RouteTenant, rt.handleUpdateTenant)
 	rt.mux.HandleFunc("DELETE "+wire.RouteTenant, rt.handleDeleteTenant)
 	rt.mux.HandleFunc("GET "+wire.RouteTenantIcon, rt.handleGetTenantIcon)
+	rt.mux.HandleFunc("GET "+wire.RouteTenantFeatures, rt.handleListTenantFeatures)
+	rt.mux.HandleFunc("PUT "+wire.RouteTenantFeature, rt.handleSetTenantFeature)
+	rt.mux.HandleFunc("DELETE "+wire.RouteTenantFeature, rt.handleUnsetTenantFeature)
 
 	rt.mux.HandleFunc("GET "+wire.RouteMembers, rt.handleListMembers)
 	rt.mux.HandleFunc("POST "+wire.RouteMembers, rt.handleAddMember)
@@ -225,6 +228,39 @@ func (rt *Router) handleListTenantDomains(w http.ResponseWriter, r *http.Request
 // handleRemoveDomain unmaps a hostname.
 func (rt *Router) handleRemoveDomain(w http.ResponseWriter, r *http.Request) {
 	if err := rt.cfg.Service.RemoveDomain(r.Context(), r.PathValue("hostname")); err != nil {
+		WriteError(w, err)
+		return
+	}
+	writeNoContent(w)
+}
+
+// handleListTenantFeatures lists every declared feature flag for a tenant.
+func (rt *Router) handleListTenantFeatures(w http.ResponseWriter, r *http.Request) {
+	features, err := rt.cfg.Service.ListTenantFeatures(r.Context(), tenantRef(r))
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	writeList(w, r, features, "")
+}
+
+// handleSetTenantFeature turns one feature flag on or off for a tenant.
+func (rt *Router) handleSetTenantFeature(w http.ResponseWriter, r *http.Request) {
+	var in core.SetTenantFeatureInput
+	if !readJSON(w, r, &in) {
+		return
+	}
+	f, err := rt.cfg.Service.SetTenantFeature(r.Context(), tenantRef(r), core.Feature(r.PathValue("name")), in)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, f)
+}
+
+// handleUnsetTenantFeature clears a tenant's override of one feature flag.
+func (rt *Router) handleUnsetTenantFeature(w http.ResponseWriter, r *http.Request) {
+	if err := rt.cfg.Service.UnsetTenantFeature(r.Context(), tenantRef(r), core.Feature(r.PathValue("name"))); err != nil {
 		WriteError(w, err)
 		return
 	}

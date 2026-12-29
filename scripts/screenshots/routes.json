@@ -136,6 +136,7 @@
     { "pattern": "/admin/global/accounts/{email}", "params": { "email": "account" } },
     { "pattern": "/admin/tokens" },
     { "pattern": "/admin/scim" },
+    { "pattern": "/admin/features" },
     {
       "pattern": "/connect",
       "states": [

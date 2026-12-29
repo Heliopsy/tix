@@ -104,6 +104,7 @@ func (h *handler) routes() []route {
 	out = append(out, h.importRoutes()...)
 	out = append(out, h.syncRoutes()...)
 	out = append(out, h.scimRoutes()...)
+	out = append(out, h.featureRoutes()...)
 	out = append(out, h.bundleRoutes()...)
 	out = append(out, h.paletteRoutes()...)
 	out = append(out, h.connectRoutes()...)
@@ -356,6 +357,12 @@ const (
 	RouteSCIMToken   = "/admin/scim/token" // #nosec G101 -- a url path, not a credential
 	RouteSCIMGroups  = "/admin/scim/groups"
 	RouteSCIMUnmap   = "/admin/scim/groups/remove"
+
+	// RouteFeatures is the tenant's feature flags screen; the routes under
+	// it set a flag on or off and clear the tenant's setting.
+	RouteFeatures     = "/admin/features"
+	RouteFeatureSet   = "/admin/features/set"
+	RouteFeatureUnset = "/admin/features/unset"
 )
 
 // Route patterns for component sharing.

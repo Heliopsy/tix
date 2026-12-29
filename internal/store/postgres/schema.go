@@ -128,6 +128,7 @@ var boolColumns = map[string]bool{
 	"sso_providers.trust_mfa":        true,
 	"sso_handoffs.second_factor":     true,
 	"pairings.require_claim":         true,
+	"tenant_features.enabled":        true,
 }
 
 // jsonColumns are stored as TEXT in the portable schema and JSONB here.

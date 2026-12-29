@@ -391,6 +391,20 @@ func (f *fakeService) GetTenantIcon(context.Context, string) (*core.TenantIconIm
 	return nil, core.Internal("the terminal interface read an icon image")
 }
 
+// ListTenantFeatures, SetTenantFeature and UnsetTenantFeature refuse: the
+// terminal leaves feature flags to tix tenant feature.
+func (f *fakeService) ListTenantFeatures(context.Context, string) ([]core.TenantFeature, error) {
+	return nil, core.Internal("the terminal interface listed feature flags")
+}
+
+func (f *fakeService) SetTenantFeature(context.Context, string, core.Feature, core.SetTenantFeatureInput) (*core.TenantFeature, error) {
+	return nil, core.Internal("the terminal interface set a feature flag")
+}
+
+func (f *fakeService) UnsetTenantFeature(context.Context, string, core.Feature) error {
+	return core.Internal("the terminal interface cleared a feature flag")
+}
+
 func (f *fakeService) SetActorAvatar(context.Context, string, core.AvatarFile) (*core.Actor, error) {
 	return nil, core.Internal("the terminal interface set a picture")
 }

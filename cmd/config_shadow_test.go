@@ -105,6 +105,8 @@ var unshadowedKeys = map[string]string{
 	"caldav.enabled":                 "connect.Dial and serving.Build, into service.WithCalDAV and server.Options.CalDAV; tix serve has no flag for it",
 	"caldav.completed_window":        "connect.Dial, into service.WithCalDAV; there is no flag",
 	"caldav.max_objects":             "connect.Dial, into service.WithCalDAV; there is no flag",
+	"features.on":                    "connect.dialLocal, via Features.Lists into service.WithFeatureDefaults; there is no flag",
+	"features.off":                   "connect.dialLocal, via Features.Lists into service.WithFeatureDefaults; there is no flag",
 	"log.level":                      "globals.logger; the --log-* flags gate on Changed",
 	"log.format":                     "globals.logger; the --log-* flags gate on Changed",
 	"log.output":                     "globals.logger; the --log-* flags gate on Changed",

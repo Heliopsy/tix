@@ -1,0 +1,39 @@
+{{define "content"}}
+<div class="pagehead">
+  <div class="pagehead-title"><div class="headtip"><h1>{{t "Feature flags"}}</h1>{{template "tip" (tip "Feature flags" "A feature flag turns a newer part of tix on or off for this tenant. The server sets a default for every tenant; a setting here overrides it until it is cleared." "docs/feature-flags.md")}}</div></div>
+  {{template "help" $}}
+</div>
+
+<section id="features" aria-labelledby="features-h">
+  <h2 id="features-h">{{t "Flags"}}</h2>
+  <table class="rows">
+    <thead><tr><th>{{t "Flag"}}</th><th>{{t "Stage"}}</th><th>{{t "Server default"}}</th><th>{{t "This tenant"}}</th><th></th></tr></thead>
+    <tbody>
+    {{range .Data.Features}}
+      <tr id="feature-{{.Name}}">
+        <td><code>{{.Name}}</code><div class="meta">{{.Description}}</div></td>
+        <td>{{if eq .Stage "experimental"}}{{t "experimental"}}{{else if eq .Stage "beta"}}{{t "beta"}}{{else}}{{t "stable"}}{{end}}</td>
+        <td>{{if .InstanceDefault}}{{t "on"}}{{else}}{{t "off"}}{{end}}</td>
+        <td>{{if .Enabled}}{{t "on"}}{{else}}{{t "off"}}{{end}} <span class="meta">{{if .Override}}{{t "set for this tenant"}}{{else}}{{t "server default"}}{{end}}</span></td>
+        <td>
+          <form method="post" action="/admin/features/set">
+            {{template "csrf" $.CSRF}}
+            <input type="hidden" name="name" value="{{.Name}}">
+            {{if .Enabled}}<input type="hidden" name="enabled" value="off"><button class="secondary" type="submit">{{t "Turn off"}}</button>{{else}}<input type="hidden" name="enabled" value="on"><button type="submit">{{t "Turn on"}}</button>{{end}}
+          </form>
+          {{if .Override}}
+          <form method="post" action="/admin/features/unset">
+            {{template "csrf" $.CSRF}}
+            <input type="hidden" name="name" value="{{.Name}}">
+            <button class="secondary" type="submit">{{t "Use the server default"}}</button>
+          </form>
+          {{end}}
+        </td>
+      </tr>
+    {{else}}
+      <tr><td colspan="5">{{t "This version of tix declares no feature flags yet."}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+{{end}}

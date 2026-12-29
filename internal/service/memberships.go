@@ -275,6 +275,11 @@ func (l *Local) describeAccount(ctx context.Context, out *core.Actor) error {
 			theme := l.ResolveTheme(t)
 			out.Theme = &theme
 		}
+		features, err := l.featuresOn(ctx, tx)
+		if err != nil {
+			return err
+		}
+		out.Features = features
 		if err := ownAvatar(ctx, tx, out); err != nil {
 			return err
 		}

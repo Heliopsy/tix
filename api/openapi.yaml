@@ -13016,6 +13016,220 @@ paths:
         - tenant
       x-tix-openspec:
         - http-api
+  /api/v1/tenants/{ref}/features:
+    get:
+      description: |-
+        ListTenantFeatures lists every declared feature flag as it stands for a tenant: its declared default, the instance default, the tenant's override when it has one, and whether it is on. An empty reference means the caller's tenant; a global admin may name any tenant. Needs tenant:admin.
+
+        Command line: `tix tenant feature ls`.
+      operationId: tenant.feature.list
+      parameters:
+        - description: Tenant key or ID. Only the caller's own tenant is found, unless
+            the caller is a global admin, who finds any; a tenant's icon is found
+            by any member of it.
+          in: path
+          name: ref
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  items:
+                    items:
+                      $ref: '#/components/schemas/TenantFeature'
+                    type:
+                      - array
+                      - "null"
+                  next_cursor:
+                    type: string
+                  page:
+                    type: integer
+                  tally:
+                    $ref: '#/components/schemas/TaskTally'
+                  total:
+                    type:
+                      - "null"
+                      - integer
+                  total_capped:
+                    type: boolean
+                type: object
+            application/x-ndjson:
+              schema:
+                $ref: '#/components/schemas/TenantFeature'
+              x-tix-stream: one item per line, no envelope and no cursor
+          description: OK
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - tenant:admin
+        - session:
+            - tenant:admin
+      summary: 'ListTenantFeatures lists every declared feature flag as it stands
+        for a tenant: its declared default, the instance default, the tenant''s override
+        when it has one, and whether it is on'
+      tags:
+        - tenant
+  /api/v1/tenants/{ref}/features/{name}:
+    delete:
+      description: |-
+        UnsetTenantFeature clears a tenant's override of a feature flag, so the tenant follows the instance default again. Clearing a flag with no override succeeds. Needs tenant:admin; a global admin may name any tenant.
+
+        Command line: `tix tenant feature unset`.
+      operationId: tenant.feature.unset
+      parameters:
+        - description: Tenant key or ID. Only the caller's own tenant is found, unless
+            the caller is a global admin, who finds any; a tenant's icon is found
+            by any member of it.
+          in: path
+          name: ref
+          required: true
+          schema:
+            type: string
+        - description: Tag name.
+          in: path
+          name: name
+          required: true
+          schema:
+            type: string
+        - description: 'Client-chosen key, such as a UUID, that makes retrying this
+            write safe: a repeat of the same request replays the first answer. See
+            Retrying safely in docs/api.md.'
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 200
+            minLength: 1
+            pattern: ^[ -~]+$
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - tenant:admin
+        - session:
+            - tenant:admin
+      summary: UnsetTenantFeature clears a tenant's override of a feature flag, so
+        the tenant follows the instance default again
+      tags:
+        - tenant
+    put:
+      description: |-
+        SetTenantFeature turns a declared feature flag on or off for a tenant, overriding the instance default, and returns the flag as it now stands. An undeclared name is invalid. Needs tenant:admin; a global admin may name any tenant.
+
+        Command line: `tix tenant feature set`.
+      operationId: tenant.feature.set
+      parameters:
+        - description: Tenant key or ID. Only the caller's own tenant is found, unless
+            the caller is a global admin, who finds any; a tenant's icon is found
+            by any member of it.
+          in: path
+          name: ref
+          required: true
+          schema:
+            type: string
+        - description: Tag name.
+          in: path
+          name: name
+          required: true
+          schema:
+            type: string
+        - description: 'Client-chosen key, such as a UUID, that makes retrying this
+            write safe: a repeat of the same request replays the first answer. See
+            Retrying safely in docs/api.md.'
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 200
+            minLength: 1
+            pattern: ^[ -~]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetTenantFeatureInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantFeature'
+          description: 'TenantFeature is one declared flag as it stands for a tenant:
+            what the code and the server say, what the tenant chose, and the result.'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - tenant:admin
+        - session:
+            - tenant:admin
+      summary: SetTenantFeature turns a declared feature flag on or off for a tenant,
+        overriding the instance default, and returns the flag as it now stands
+      tags:
+        - tenant
   /api/v1/tenants/{ref}/icon:
     get:
       description: |-
@@ -15709,6 +15923,14 @@ components:
         email:
           description: Email is that account's sign-in address, on the answer to WhoAmI.
           type: string
+        features:
+          description: Features are the feature flags on for the actor's tenant, sorted,
+            on the answer to WhoAmI, so a client can hide what is off.
+          items:
+            description: Feature names one feature flag. Only names a FeatureRegistry
+              declares exist; the service refuses any other.
+            type: string
+          type: array
         global_admin:
           description: GlobalAdmin reports, on the answer to WhoAmI, that the actor
             may act as a global admin right now. It is a report for interfaces deciding
@@ -20416,6 +20638,14 @@ components:
             Empty leaves the agent to the tenant's admins.
           type: string
       type: object
+    SetTenantFeatureInput:
+      description: SetTenantFeatureInput turns a flag on or off for a tenant.
+      properties:
+        enabled:
+          description: Enabled turns the flag on for the tenant when true and off
+            when false.
+          type: boolean
+      type: object
     SignInOptions:
       description: SignInOptions is what a sign-in screen offers on this tenant.
       properties:
@@ -21988,6 +22218,52 @@ components:
           description: Password is at least 12 characters. Empty generates a random
             one, which the response carries once in initial_credentials and nothing
             stores.
+          type: string
+      type: object
+    TenantFeature:
+      description: 'TenantFeature is one declared flag as it stands for a tenant:
+        what the code and the server say, what the tenant chose, and the result.'
+      properties:
+        default:
+          description: Default is whether the flag is on where neither the server
+            nor the tenant says otherwise.
+          type: boolean
+        description:
+          description: Description says what turning the flag on changes.
+          type: string
+        enabled:
+          description: Enabled is whether the flag is on for the tenant.
+          type: boolean
+        instance_default:
+          description: 'InstanceDefault is the value a tenant without an override
+            gets: the server''s configuration when it names the flag, the declared
+            default otherwise.'
+          type: boolean
+        name:
+          description: Feature names one feature flag. Only names a FeatureRegistry
+            declares exist; the service refuses any other.
+          type: string
+        override:
+          description: Override is the tenant's own choice, absent when it has made
+            none.
+          type:
+            - "null"
+            - boolean
+        source:
+          description: FeatureSource says which layer decided a flag's value for a
+            tenant.
+          type: string
+        stage:
+          description: FeatureStage says how settled a flagged feature is.
+          type: string
+        updated_at:
+          description: UpdatedAt is when the override was set.
+          format: date-time
+          type:
+            - "null"
+            - string
+        updated_by:
+          description: UpdatedBy is the actor who set the override.
           type: string
       type: object
     TenantUser:

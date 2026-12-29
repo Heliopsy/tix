@@ -79,6 +79,8 @@ Every key has a generated `TIX_*` variable: uppercase the path, replace `.` and 
 | `caldav.enabled` | `TIX_CALDAV_ENABLED` | `true` |
 | `caldav.completed_window` | `TIX_CALDAV_COMPLETED_WINDOW` | `14d` (`0` to `365d`) |
 | `caldav.max_objects` | `TIX_CALDAV_MAX_OBJECTS` | `2000` (`1` to `10000`) |
+| `features.on` | `TIX_FEATURES_ON` | (unset) |
+| `features.off` | `TIX_FEATURES_OFF` | (unset) |
 | `session.ttl` | `TIX_SESSION_TTL` | `12h` |
 | `session.idle_timeout` | `TIX_SESSION_IDLE_TIMEOUT` | `0` (off) |
 | `session.remember_ttl` | `TIX_SESSION_REMEMBER_TTL` | `30d` (`0` stops offering it) |
@@ -471,6 +473,14 @@ too, naming `tix tenant sso add`: single sign-on is configured per tenant, not f
 `hooks.mode` and `webhooks.drain_mode` are unrelated, despite the similar names. `hooks.mode` is the git hook
 setting. `webhooks.drain_mode` decides which process delivers queued webhook events: `inline` drains them in the
 command that produced them, `server` leaves them for `tix serve`, and `off` queues them and delivers nothing.
+
+### Feature flags
+
+`features.on` and `features.off` set the instance default of feature flags, comma separated in the
+environment (`TIX_FEATURES_ON=access-levels`). A tenant with no setting of its own gets the instance
+default; a tenant admin can still turn a flag on or off for their tenant. A name this version of tix does
+not declare, or one named in both lists, is refused at start-up naming the key. Leaving a flag out of both
+keeps its declared default. See [Feature flags](feature-flags.md).
 
 ### SCIM provisioning
 

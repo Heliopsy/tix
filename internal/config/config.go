@@ -42,6 +42,7 @@ type Config struct {
 	Lease          Lease              `yaml:"lease"`
 	Artifacts      Artifacts          `yaml:"artifacts"`
 	CalDAV         CalDAV             `yaml:"caldav"`
+	Features       Features           `yaml:"features"`
 	Session        Session            `yaml:"session"`
 	Retention      Retention          `yaml:"retention"`
 	Log            Log                `yaml:"log"`
@@ -373,6 +374,29 @@ type Artifacts struct {
 	// AllowedTypes are the media types and patterns such as image/* a blob may
 	// carry. Whatever is accepted, a blob is only ever served as a download.
 	AllowedTypes []string `yaml:"allowed_types"`
+}
+
+// Features sets the instance default of feature flags the code declares,
+// which a tenant's own setting then overrides.
+type Features struct {
+	// On names the flags every tenant without a setting of its own gets on.
+	On []string `yaml:"on"`
+	// Off names the flags every tenant without a setting of its own gets off.
+	Off []string `yaml:"off"`
+}
+
+// Lists returns the named flags, trimmed, empty names dropped.
+func (f Features) Lists() (on, off []core.Feature) {
+	pick := func(names []string) []core.Feature {
+		var out []core.Feature
+		for _, n := range names {
+			if n = strings.TrimSpace(n); n != "" {
+				out = append(out, core.Feature(n))
+			}
+		}
+		return out
+	}
+	return pick(f.On), pick(f.Off)
 }
 
 // CalDAV configures the tasks tix serve answers over CalDAV under /dav/.

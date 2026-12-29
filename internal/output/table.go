@@ -208,6 +208,10 @@ func (t *tableFormatter) format(w io.Writer, data any, p Painter) error {
 		return renderSyncResult(w, p, &v)
 	case core.TimeSettings:
 		return renderTimeSettings(w, p, v)
+	case []core.TenantFeature:
+		return renderRows(w, p, featureHeader, v, featureRow)
+	case *core.TenantFeature:
+		return renderRows(w, p, featureHeader, []core.TenantFeature{*v}, featureRow)
 	}
 	return renderReflected(w, p, data)
 }
@@ -244,6 +248,7 @@ var (
 	savedFilterHeader     = table.Row{"NAME", "FILTER", "VIEW", "SORT", "SHARED", "MINE", "ID"}
 	syncHeader            = table.Row{"ID", "SYSTEM", "NAME", "SETTINGS", "MAPPING", "CREDENTIALS", "READY ON SERVER", "CURSOR", "LAST RUN", "LAST STATUS"}
 	templateHeader        = table.Row{"NAME", "PROJECT", "TITLE", "TASKS", "DUE IN", "USES"}
+	featureHeader         = table.Row{"NAME", "STAGE", "ON", "FROM", "SERVER DEFAULT", "DESCRIPTION"}
 
 	connectionHeader = table.Row{"ID", "SURFACE", "ACTOR", "FROM", "SINCE", "KEY"}
 )
@@ -1121,4 +1126,15 @@ func ViaLabel(v core.Via) string {
 		label += " from " + string(v.Origin)
 	}
 	return label
+}
+
+func featureRow(f core.TenantFeature) table.Row {
+	return table.Row{string(f.Name), string(f.Stage), onOff(f.Enabled), string(f.Source), onOff(f.InstanceDefault), f.Description}
+}
+
+func onOff(b bool) string {
+	if b {
+		return "on"
+	}
+	return "off"
 }

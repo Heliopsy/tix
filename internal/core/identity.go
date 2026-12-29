@@ -259,6 +259,9 @@ type Actor struct {
 	// Memberships are every tenant the account is a member of, on the answer
 	// to WhoAmI for a session or a token carrying account:read.
 	Memberships []AccountMembership `json:"memberships,omitempty" yaml:"memberships,omitempty"`
+	// Features are the feature flags on for the actor's tenant, sorted, on
+	// the answer to WhoAmI, so a client can hide what is off.
+	Features []Feature `json:"features,omitempty" yaml:"features,omitempty"`
 	// SecondFactorDue is when the tenant's second factor policy starts
 	// refusing this person, on the answer to WhoAmI, set while they hold no
 	// factor under it.

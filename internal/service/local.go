@@ -73,6 +73,12 @@ type Local struct {
 	// auth.signup turns it on.
 	signup core.SignUpPolicy
 
+	// features are the flags the code declares, core.Features unless a test
+	// names its own, and featureDefaults the server's features.on and
+	// features.off laid over their declared defaults.
+	features        core.FeatureRegistry
+	featureDefaults map[core.Feature]bool
+
 	// leaseDefaults are the configured lease bounds for this deployment, laid
 	// under whatever the tenant has chosen for itself. A tenant narrows them;
 	// see lease.Policy.Narrow for which way each bound moves.
@@ -213,6 +219,26 @@ func WithSignUp(p core.SignUpPolicy) Option {
 	}
 }
 
+// WithFeatureRegistry replaces the declared feature flags, for tests that
+// need flags the product does not declare.
+func WithFeatureRegistry(r core.FeatureRegistry) Option {
+	return func(l *Local) { l.features = r }
+}
+
+// WithFeatureDefaults sets the instance default of the flags it names,
+// features.on and features.off.
+func WithFeatureDefaults(on, off []core.Feature) Option {
+	return func(l *Local) {
+		l.featureDefaults = map[core.Feature]bool{}
+		for _, f := range on {
+			l.featureDefaults[f] = true
+		}
+		for _, f := range off {
+			l.featureDefaults[f] = false
+		}
+	}
+}
+
 // WithLeaseDefaults sets the deployment-wide lease bounds that a tenant's own
 // settings are layered over.
 func WithLeaseDefaults(p lease.Policy) Option {
@@ -332,6 +358,7 @@ func New(st store.Store, opts ...Option) *Local {
 		sessionDefaults:   defaultSessionPolicy(),
 		appRedirects:      slices.Clone(core.DefaultSSOAppRedirects),
 		dav:               defaultDAVSettings(),
+		features:          core.Features,
 	}
 	for _, opt := range opts {
 		opt(l)

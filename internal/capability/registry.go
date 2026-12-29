@@ -77,6 +77,10 @@ const davInTUI = "an app password is pasted into a phone or mail client, which t
 // which lists the tenant's providers on its tenant screen.
 const ssoInTUI = "a provider is a dozen protocol settings and a client secret pasted from the identity provider's console; the tenant screen lists providers and tix tenant sso, on the same terminal, configures them"
 
+// featuresInTUI is why feature flags are changed outside the terminal
+// interface, which reads whoami's features to hide what is off.
+const featuresInTUI = "a flag is changed rarely, by an admin, and tix tenant feature on the same terminal lists and changes them; the terminal interface reads whoami's features to hide what is off"
+
 // Templates the browser screens render, named once so a binding cannot invent
 // a file the embedded assets do not hold.
 const (
@@ -100,6 +104,7 @@ const (
 	tplWebhooks  = "webhooks.html"
 	tplSync      = "sync.html"
 	tplSCIM      = "scim.html"
+	tplFeatures  = "features.html"
 	tplConns     = "connections.html"
 	tplStatus    = "status.html"
 	tplSettings  = "settings.html"
@@ -183,6 +188,36 @@ var registry = []Operation{
 		Web:  webAsset(web.RouteTenantIcon),
 		Exempt: []Exemption{
 			off(SurfaceTUI, "a terminal draws no image; the tenant view lists each tenant behind a text stand-in for its icon"),
+		},
+	},
+	{
+		Name: "tenant.feature.list", Method: "ListTenantFeatures",
+		Scope: core.ScopeTenantAdmin,
+		CLI:   "tix tenant feature ls",
+		HTTP:  apiGet(wire.RouteTenantFeatures),
+		Web:   webGet(web.RouteFeatures, tplFeatures),
+		Exempt: []Exemption{
+			off(SurfaceTUI, featuresInTUI),
+		},
+	},
+	{
+		Name: "tenant.feature.set", Method: "SetTenantFeature",
+		Scope: core.ScopeTenantAdmin,
+		CLI:   "tix tenant feature set",
+		HTTP:  apiPut(wire.RouteTenantFeature),
+		Web:   webPost(web.RouteFeatureSet),
+		Exempt: []Exemption{
+			off(SurfaceTUI, featuresInTUI),
+		},
+	},
+	{
+		Name: "tenant.feature.unset", Method: "UnsetTenantFeature",
+		Scope: core.ScopeTenantAdmin,
+		CLI:   "tix tenant feature unset",
+		HTTP:  apiDelete(wire.RouteTenantFeature),
+		Web:   webPost(web.RouteFeatureUnset),
+		Exempt: []Exemption{
+			off(SurfaceTUI, featuresInTUI),
 		},
 	},
 	{

@@ -56,6 +56,10 @@ type matrixHarness struct {
 // newMatrixHarness boots a fresh tenant, database and server. Each scenario
 // invocation gets its own, so advancing the fake clock or exhausting a scope
 // in one scenario can never bleed into another.
+// matrixFeatures stands in for the product's flags, which ship empty.
+var matrixFeatures = core.MustFeatureRegistry(core.FeatureFlag{
+	Name: "matrix-thing", Description: "A flag only the matrix declares.", Stage: core.FeatureExperimental})
+
 func newMatrixHarness(t *testing.T) *matrixHarness {
 	t.Helper()
 	ctx := context.Background()
@@ -93,7 +97,10 @@ func newMatrixHarness(t *testing.T) *matrixHarness {
 		service.WithEgress(loopbackEgress),
 		// Sign-up offered on the bootstrap tenant, so its scenario compares
 		// the accounts both transports create rather than two refusals.
-		service.WithSignUp(core.SignUpPolicy{Mode: core.SignUpOpen, Tenant: service.DefaultTenantKey, Role: core.RoleViewer}))
+		service.WithSignUp(core.SignUpPolicy{Mode: core.SignUpOpen, Tenant: service.DefaultTenantKey, Role: core.RoleViewer}),
+		// One flag of the tests' own, off by default, so the feature flag
+		// scenario compares a real round trip rather than an empty list.
+		service.WithFeatureRegistry(matrixFeatures))
 
 	tenant, err := svc.EnsureDefaults(ctx)
 	if err != nil {

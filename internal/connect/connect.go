@@ -440,6 +440,7 @@ func dialLocal(ctx context.Context, cfg *config.Resolved, target Target, ov Over
 		service.WithSAMLMetadataRefresh(cfg.Config.Auth.SAMLMetadataRefresh.D()),
 		service.WithSSOAppRedirects(cfg.Config.Auth.SSOAppRedirects),
 		service.WithSignUp(cfg.Config.Auth.Signup.Policy()),
+		service.WithFeatureDefaults(cfg.Config.Features.Lists()),
 		service.WithPrivateWebhookTargets(cfg.Config.Webhooks.AllowPrivateTargets),
 		service.WithEgress(egressPolicy),
 		service.WithPublicURL(cfg.Config.Server.PublicURL),

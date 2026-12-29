@@ -237,7 +237,7 @@ func TestAgentTokenLeastPrivilege(t *testing.T) {
 
 	denied := []Action{
 		ActionProjectWrite, ActionTaskDelete, ActionUserAdmin, ActionTokenAdmin,
-		ActionAuditRead, ActionTenantAdmin, ActionRetentionWrite, ActionImport,
+		ActionAuditRead, ActionTenantAdmin, ActionRetentionWrite, ActionImport, ActionFeatureAdmin,
 	}
 	for _, action := range denied {
 		err := p.Can(agent, action, resource())
@@ -345,7 +345,7 @@ func TestProjectPinnedTokenCannotReachTenantWideActions(t *testing.T) {
 	tenantWide := []Action{
 		ActionExport, ActionImport, ActionAuditRead,
 		ActionTokenAdmin, ActionUserAdmin, ActionWebhookAdmin, ActionTenantAdmin,
-		ActionSyncAdmin, ActionRetentionWrite, ActionWorkflowWrite,
+		ActionSyncAdmin, ActionRetentionWrite, ActionWorkflowWrite, ActionFeatureAdmin,
 	}
 	for _, action := range tenantWide {
 		actor := scopeActor(core.ScopeAll)

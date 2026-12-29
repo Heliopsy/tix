@@ -87,6 +87,22 @@ type TenantService interface {
 	// another tenant's icon only when it carries account:read. A tenant
 	// without an image, or one the caller does not belong to, is not found.
 	GetTenantIcon(ctx context.Context, ref string) (*TenantIconImage, error)
+	// ListTenantFeatures lists every declared feature flag as it stands for a
+	// tenant: its declared default, the instance default, the tenant's
+	// override when it has one, and whether it is on. An empty reference
+	// means the caller's tenant; a global admin may name any tenant. Needs
+	// tenant:admin.
+	ListTenantFeatures(ctx context.Context, ref string) ([]TenantFeature, error)
+	// SetTenantFeature turns a declared feature flag on or off for a tenant,
+	// overriding the instance default, and returns the flag as it now stands.
+	// An undeclared name is invalid. Needs tenant:admin; a global admin may
+	// name any tenant.
+	SetTenantFeature(ctx context.Context, ref string, name Feature, in SetTenantFeatureInput) (*TenantFeature, error)
+	// UnsetTenantFeature clears a tenant's override of a feature flag, so the
+	// tenant follows the instance default again. Clearing a flag with no
+	// override succeeds. Needs tenant:admin; a global admin may name any
+	// tenant.
+	UnsetTenantFeature(ctx context.Context, ref string, name Feature) error
 
 	// ListTenantUsers lists the users of any tenant, with each one's role
 	// there, keyset paginated. People removed from the tenant are left out

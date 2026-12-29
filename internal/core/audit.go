@@ -100,6 +100,7 @@ var auditKinds = []AuditKind{
 	{"sync_source", "Sync sources", "a sync source", []string{"sync.source.put", "sync.source.delete", "sync.run"}},
 	{"webhook", "Webhooks", "a webhook", []string{"webhook.put", "webhook.ping", "webhook.delete", "bundle.import"}},
 	{"webhook_delivery", "Webhook deliveries", "a webhook delivery", []string{"webhook.redeliver"}},
+	{"feature_flag", "Feature flags", "a feature flag", []string{"feature_flag.set", "feature_flag.unset"}},
 	{"tenant", "Tenant", "the tenant", []string{
 		"tenant.create", "tenant.update", "tenant.delete", "import", "retention.update", "retention.prune",
 		"housekeeping.update",

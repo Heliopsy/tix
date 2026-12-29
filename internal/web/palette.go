@@ -228,6 +228,7 @@ var paletteScreens = []paletteScreen{
 	{RouteTransfer, "Import and export", "Manage", true, false},
 	{RouteSync, "Sync", "Manage", true, false},
 	{RouteSCIM, "SCIM provisioning", "Manage", true, false},
+	{RouteFeatures, "Feature flags", "Manage", true, false},
 	{RouteSettings, "Settings", "", false, false},
 	{RouteSettings + "#appearance", "Appearance", "Settings", false, false},
 	{RouteSettings + "#listings", "Listings", "Settings", false, false},

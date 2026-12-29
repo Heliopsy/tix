@@ -604,6 +604,39 @@ var serviceScenarios = []svcScenario{
 		},
 	},
 	{
+		name:   "feature flag round-trip",
+		covers: []string{"ListTenantFeatures", "SetTenantFeature", "UnsetTenantFeature"},
+		run: func(t *testing.T, tg target, h *matrixHarness) (sig, error) {
+			before, err := tg.svc.ListTenantFeatures(tg.ctx, "")
+			if err != nil {
+				return nil, err
+			}
+			set, err := tg.svc.SetTenantFeature(tg.ctx, "", "matrix-thing", core.SetTenantFeatureInput{Enabled: true})
+			if err != nil {
+				return nil, err
+			}
+			who, err := tg.svc.WhoAmI(tg.ctx)
+			mustf(t, tg, err, "reading whoami with the flag on")
+			_, unknown := tg.svc.SetTenantFeature(tg.ctx, "", "no-such-flag", core.SetTenantFeatureInput{Enabled: true})
+			mustf(t, tg, tg.svc.UnsetTenantFeature(tg.ctx, "", "matrix-thing"), "clearing the flag")
+			after, err := tg.svc.ListTenantFeatures(tg.ctx, "")
+			if err != nil {
+				return nil, err
+			}
+			return sig{
+				"listed":      len(before),
+				"before":      before[0].Enabled,
+				"set":         set.Enabled,
+				"set_source":  string(set.Source),
+				"whoami":      fmt.Sprint(who.Features),
+				"unknown":     core.KindOf(unknown),
+				"after":       after[0].Enabled,
+				"after_from":  string(after[0].Source),
+				"after_unset": after[0].Override == nil,
+			}, nil
+		},
+	},
+	{
 		name:   "tenant icon round-trip",
 		covers: []string{"UpdateTenant", "GetTenantIcon"},
 		run: func(t *testing.T, tg target, h *matrixHarness) (sig, error) {

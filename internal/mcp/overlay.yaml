@@ -100,6 +100,9 @@ operations:
   view.reset:
     destructive: false
     reason: resets a personal column arrangement to its default and loses no task data
+  tenant.feature.unset:
+    destructive: false
+    reason: clearing a tenant's flag setting is undone by setting it again and loses no data
 
   # A POST that only reads: the export's choices travel as a body.
   task.export:

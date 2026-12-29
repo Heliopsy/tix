@@ -814,6 +814,15 @@ type EventTx interface {
 	// sorted and at most limit of them.
 	ListAuditValues(ctx context.Context, column string, hiddenProjectIDs []string, limit int) ([]string, error)
 
+	// ListFeatureOverrides returns the tenant's feature flag overrides, by
+	// name, including any for a flag the code no longer declares.
+	ListFeatureOverrides(ctx context.Context) ([]core.FeatureOverride, error)
+	// PutFeatureOverride creates or replaces the tenant's override of a flag.
+	PutFeatureOverride(ctx context.Context, o *core.FeatureOverride) error
+	// DeleteFeatureOverride removes the tenant's override of a flag,
+	// reporting whether there was one.
+	DeleteFeatureOverride(ctx context.Context, name core.Feature) (bool, error)
+
 	GetRetention(ctx context.Context) (*core.RetentionPolicy, error)
 	PutRetention(ctx context.Context, p *core.RetentionPolicy) error
 	PruneEvents(ctx context.Context, before time.Time, floorSeq int64, limit int) (int64, error)

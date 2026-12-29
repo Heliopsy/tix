@@ -77,6 +77,9 @@ var subjectScope = map[string]core.Scope{
 	"tenant":     core.ScopeTenantAdmin,
 	"domain":     core.ScopeTenantAdmin,
 	"connection": core.ScopeTenantAdmin,
+	// A feature flag change is tenant administration, read over REST with
+	// the same scope.
+	"feature_flag": core.ScopeTenantAdmin,
 
 	// webhook.put carries the endpoint URL, so an ungated subscriber learns
 	// the internal hostnames this tenant delivers to.
