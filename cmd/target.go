@@ -101,6 +101,9 @@ type identity struct {
 	// Visibility is the visibility mode the credential is held to, while the
 	// tenant has agent visibility on.
 	Visibility string `json:"effective_visibility,omitempty" yaml:"effective_visibility,omitempty"`
+	// Ceilings are the highest task access levels the credential reads,
+	// while the tenant has task access levels on.
+	Ceilings *core.LevelCeilingReport `json:"ceilings,omitempty" yaml:"ceilings,omitempty"`
 }
 
 // newWhoAmICmd builds the command that says where commands go and as whom.
@@ -161,11 +164,11 @@ func (g *globals) identity(ctx context.Context, conn *connect.Conn) identity {
 		out.Token, out.TokenSource = true, source
 	}
 	who := conn.Actor
-	if who == nil || who.Theme == nil || len(who.Memberships) == 0 {
+	if who == nil || who.Theme == nil || len(who.Memberships) == 0 || who.Ceilings == nil {
 		who, _ = conn.Service.WhoAmI(ctx)
 	}
 	if who != nil {
-		out.Theme, out.Visibility = who.Theme, who.EffectiveVisibility
+		out.Theme, out.Visibility, out.Ceilings = who.Theme, who.EffectiveVisibility, who.Ceilings
 	}
 	if who != nil && len(who.Memberships) > 1 {
 		out.Memberships = membershipRows(who, g.tenantCredentials(conn, who.TenantKey))
@@ -232,6 +235,15 @@ func writeIdentity(w io.Writer, r identity) error {
 	}
 	if r.Visibility != "" {
 		if _, err := fmt.Fprintf(tw, "visibility\t%s\n", r.Visibility); err != nil {
+			return err
+		}
+	}
+	if r.Ceilings != nil {
+		line := string(r.Ceilings.Default)
+		if n := len(r.Ceilings.Projects); n > 0 {
+			line += fmt.Sprintf(" (%d project(s) differ; -o json lists them)", n)
+		}
+		if _, err := fmt.Fprintf(tw, "ceiling\t%s\n", line); err != nil {
 			return err
 		}
 	}
