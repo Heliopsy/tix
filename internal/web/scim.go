@@ -98,7 +98,8 @@ func (h *handler) rotateSCIMToken(w http.ResponseWriter, r *http.Request) error 
 
 // mapSCIMGroup maps a group to a role.
 func (h *handler) mapSCIMGroup(w http.ResponseWriter, r *http.Request) error {
-	in := core.SCIMGroupRoleInput{Group: field(r, "group"), Role: core.Role(field(r, "role"))}
+	in := core.SCIMGroupRoleInput{Group: field(r, "group"), Role: core.Role(field(r, "role")),
+		Ceiling: core.AccessLevel(field(r, "ceiling"))}
 	if _, err := h.svc.MapSCIMGroup(r.Context(), in); err != nil {
 		return h.refuseIn(w, r, "scim-map", RouteSCIM, err, h.showSCIM)
 	}

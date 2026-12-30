@@ -89,6 +89,26 @@
   </form>
 </section>
 
+{{/* The level a new task gets, drawn only while the tenant has access levels
+     on, which is when the project carries one. */}}
+{{if and $.Ceilings .Data.Project.DefaultLevel}}
+<section class="projset" id="levels" aria-labelledby="projset-levels">
+  <div class="headtip"><h2 id="projset-levels">{{t "Access level"}}</h2>{{template "tip" (tip "Access level" "A new task in this project gets this level unless whoever creates it picks another, lowered to what they can read. A reader whose ceiling is below a task's level does not find the task at all." "docs/access-levels.md")}}</div>
+  <form method="post" class="cform" data-form action="/projects/{{.Data.Project.Key}}/level">
+    {{template "csrf" .CSRF}}
+    <div class="cfield">
+      <div class="cfield-label"><label for="default-level">{{t "Level of new tasks"}}</label></div>
+      <select id="default-level" name="default_level">
+        {{range levels $.Ceilings .Data.Project.ID}}<option value="{{.}}"{{if eq . $.Data.Project.DefaultLevel}} selected{{end}}>{{t (print .)}}</option>{{end}}
+      </select>
+    </div>
+    <div class="cform-foot">
+      <div class="cform-actions"><button type="submit">{{t "Save level"}}</button></div>
+    </div>
+  </form>
+</section>
+{{end}}
+
 {{/* Who may use the project beyond what their tenant role says. Drawn only
      to a reader who may manage the project; anybody else's screen goes
      without it. Adding opens a dialog from the button beside the heading,
@@ -107,15 +127,15 @@
     </div>
   </form>
   <table class="rows accessrows">
-    <thead><tr><th>{{t "Person or group"}}</th><th>{{t "Role"}}</th><th><span class="sr-only">{{t "Actions"}}</span></th></tr></thead>
+    <thead><tr><th>{{t "Person or group"}}</th><th>{{t "Role"}}</th>{{if $.Ceilings}}<th>{{t "Ceiling"}}</th>{{end}}<th><span class="sr-only">{{t "Actions"}}</span></th></tr></thead>
     <tbody>
     {{range $i, $g := .Grants}}
       <tr>
-        <td>{{$g.Subject}}</td><td>{{$g.Role}}</td>
+        <td>{{$g.Subject}}</td><td>{{$g.Role}}</td>{{if $.Ceilings}}<td>{{if $g.Ceiling}}{{t (print $g.Ceiling)}}{{else}}<span class="muted">{{t "their own"}}</span>{{end}}</td>{{end}}
         <td class="accessrows-act">{{template "dlg-open" ((opener ($.Data.Access.UngrantDialog $i) (t "Remove") "trash" "danger" $.Here).Named (t "Remove the grant of %s" $g.Subject))}}</td>
       </tr>
     {{else}}
-      <tr><td colspan="3"><div class="empty-action"><span>{{t "Nobody holds a grant on this project. Everybody's tenant role applies."}}</span>{{template "dlg-open" (opener "grant-new" (t "Add access") "plus" "" $.Here)}}</div></td></tr>
+      <tr><td colspan="{{if $.Ceilings}}4{{else}}3{{end}}"><div class="empty-action"><span>{{t "Nobody holds a grant on this project. Everybody's tenant role applies."}}</span>{{template "dlg-open" (opener "grant-new" (t "Add access") "plus" "" $.Here)}}</div></td></tr>
     {{end}}
     </tbody>
   </table>
@@ -139,6 +159,17 @@
     </select>
     {{with $d.Errors.On "role"}}{{template "field-error" .}}{{end}}
   </div>
+  {{if $.Ceilings}}
+  <div class="cfield">
+    <div class="cfield-label"><label for="grant-ceiling">{{t "Ceiling"}}</label>{{template "tip" (tip "Ceiling" "The highest access level the grant reaches in this project. Their own keeps the ceiling the person or group has anyway, and granting again keeps the ceiling a grant holds." "docs/access-levels.md")}}</div>
+    <select id="grant-ceiling" name="ceiling"{{$d.Errors.Attrs "ceiling"}}>
+      <option value="">{{t "unchanged"}}</option>
+      <option value="none"{{if $d.Chose "ceiling" "none"}} selected{{end}}>{{t "their own"}}</option>
+      {{range levels $.Ceilings $p.ID}}<option value="{{.}}"{{if $d.Chose "ceiling" (print .)}} selected{{end}}>{{t (print .)}}</option>{{end}}
+    </select>
+    {{with $d.Errors.On "ceiling"}}{{template "field-error" .}}{{end}}
+  </div>
+  {{end}}
   <div class="actiondlg-foot">{{template "dlg-cancel" $sh.Back}}<button type="submit">{{t "Save access"}}</button></div>
 </form>
 {{template "dlg-end"}}

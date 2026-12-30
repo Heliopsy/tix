@@ -123,7 +123,7 @@ func CardMetaSegments(t core.Task, now time.Time, mine string) []MetaSegment {
 	if t.Starred {
 		lead = StarMarker
 	}
-	out := []MetaSegment{{Text: lead + output.ShowRef(t.Ref) + CardSeparator + "P" + priorityDigit(t.Priority)}}
+	out := []MetaSegment{{Text: lead + output.ShowRef(t.Ref) + CardSeparator + "P" + priorityDigit(t.Priority) + levelMark(t.Level)}}
 	state := t.DueState(now)
 	if marker := DueMarker(state); marker != "" {
 		out = append(out, MetaSegment{Text: CardSeparator}, MetaSegment{Text: marker, Due: state})
@@ -132,6 +132,15 @@ func CardMetaSegments(t core.Task, now time.Time, mine string) []MetaSegment {
 		out = append(out, MetaSegment{Text: CardSeparator + flags})
 	}
 	return out
+}
+
+// levelMark notes a task above internal on its card, the levels a reader
+// should not mistake for ordinary work.
+func levelMark(level core.AccessLevel) string {
+	if level.Rank() < core.LevelConfidential.Rank() {
+		return ""
+	}
+	return CardSeparator + string(level)
 }
 
 // TruncateSegments fits a segmented line into width, marking the cut the way

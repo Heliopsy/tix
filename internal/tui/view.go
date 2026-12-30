@@ -615,7 +615,7 @@ func (m Model) detailLines(layout Layout) []string {
 
 	lines := []string{
 		m.theme.Ref.Render(output.ShowRef(t.Ref)) + "  " + m.theme.Title.Render(t.Title),
-		stateLine(m.theme, t.Status, category, t.Priority, claim, claimed),
+		stateLine(m.theme, t.Status, category, t.Priority, claim, claimed) + levelText(m.theme, t.Level),
 		m.theme.Dim.Render(peopleText(t, d.actors)),
 		m.theme.Dim.Render(timeText(t, m.timeStyle)) + m.dueText(t, now),
 	}
@@ -682,6 +682,15 @@ func stateLine(theme Theme, status string, category core.StateCategory, priority
 	return theme.Dim.Render("status: ") + theme.Category(category).Bold(theme.Color).Render(status) +
 		theme.Dim.Render("   priority: ") + theme.Priority(priority).Render("P"+priorityDigit(priority)) +
 		theme.Dim.Render("   claim: ") + claimStyle.Render(claim)
+}
+
+// levelText names a task's access level after its state line. A task
+// carries none while the tenant has levels off, and nothing is drawn.
+func levelText(theme Theme, level core.AccessLevel) string {
+	if level == "" {
+		return ""
+	}
+	return theme.Dim.Render("   level: ") + theme.Title.Render(string(level))
 }
 
 // claimSummary states who holds a task and how fresh the lease is. It always

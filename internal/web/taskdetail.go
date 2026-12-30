@@ -177,6 +177,10 @@ type taskView struct {
 	// control is drawn only when a lease is live, so the field alone does not
 	// decide whether it appears.
 	CanReclaim bool
+	// CanLevel is the reader's authority to change the task's access level,
+	// a project manager's or a tenant admin's. The picker shows only while
+	// the tenant has levels on.
+	CanLevel bool
 
 	// BodyHTML is the description drawn from its Markdown, and CommentHTML
 	// each comment's body by comment id. See markdown.go.
@@ -394,6 +398,7 @@ func (h *handler) buildTaskView(r *http.Request) (taskView, error) {
 		CanModerate:   !actor.ScopedToProject() && actor.HasScope(core.ScopeTenantAdmin),
 		CanDelete:     actor.HasScope(core.ScopeTaskDelete),
 		CanReclaim:    actor.HasScope(core.ScopeTaskReclaim),
+		CanLevel:      actor.HasScope(core.ScopeProjectWrite),
 		CanAudit:      actor.HasScope(core.ScopeAuditRead),
 		Back:          backTo(r),
 		Renaming:      r.URL.Query().Get(RenameParam) != "",
@@ -515,6 +520,7 @@ func (data *taskView) followProjectRole(r *http.Request, project *core.Project) 
 	data.CanComment = has(core.ScopeCommentWrite)
 	data.CanDelete = has(core.ScopeTaskDelete)
 	data.CanReclaim = has(core.ScopeTaskReclaim)
+	data.CanLevel = has(core.ScopeProjectWrite)
 }
 
 // renderFieldValue renders a custom field value as text.

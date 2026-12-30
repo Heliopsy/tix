@@ -57,11 +57,11 @@
   <div class="sechead"><h2 id="scim-groups-h">{{t "Group mappings"}}</h2>{{template "dlg-open" (opener "scim-map" (t "Map a group") "plus" "" .Here)}}</div>
   <p class="meta">{{t "A person the provider pushed holds the highest role mapped to their groups. Leaving the last mapped group drops them to viewer."}}</p>
   <table class="rows">
-    <thead><tr><th>{{t "Group"}}</th><th>{{t "Role"}}</th><th></th></tr></thead>
+    <thead><tr><th>{{t "Group"}}</th><th>{{t "Role"}}</th>{{if $.Ceilings}}<th>{{t "Ceiling"}}</th>{{end}}<th></th></tr></thead>
     <tbody>
     {{range $s.GroupRoles}}
       <tr>
-        <td>{{.Group}}</td><td>{{.Role}}</td>
+        <td>{{.Group}}</td><td>{{.Role}}</td>{{if $.Ceilings}}<td>{{if .Ceiling}}{{t (print .Ceiling)}}{{else}}<span class="muted">{{t "the role's"}}</span>{{end}}</td>{{end}}
         <td>
           <form method="post" action="/admin/scim/groups/remove">
             {{template "csrf" $.CSRF}}
@@ -71,7 +71,7 @@
         </td>
       </tr>
     {{else}}
-      <tr><td colspan="3"><div class="empty-action"><span>{{t "No groups mapped."}}</span>{{template "dlg-open" (opener "scim-map" (t "Map a group") "plus" "" $.Here)}}</div></td></tr>
+      <tr><td colspan="{{if $.Ceilings}}4{{else}}3{{end}}"><div class="empty-action"><span>{{t "No groups mapped."}}</span>{{template "dlg-open" (opener "scim-map" (t "Map a group") "plus" "" $.Here)}}</div></td></tr>
     {{end}}
     </tbody>
   </table>
@@ -91,6 +91,15 @@
       </select>
       {{with $d.Errors.On "role"}}{{template "field-error" .}}{{end}}
     </div>
+    {{if $.Ceilings}}
+    <div><label for="scim-ceiling">{{t "Ceiling"}}</label>
+      <select id="scim-ceiling" name="ceiling"{{$d.Errors.Attrs "ceiling"}}>
+        <option value="">{{t "the role's"}}</option>
+        {{range levels $.Ceilings ""}}<option value="{{.}}"{{if $d.Chose "ceiling" (print .)}} selected{{end}}>{{t (print .)}}</option>{{end}}
+      </select>
+      {{with $d.Errors.On "ceiling"}}{{template "field-error" .}}{{end}}
+    </div>
+    {{end}}
   </div>
   <div class="actiondlg-foot">{{template "dlg-cancel" $mh.Back}}<button type="submit">{{t "Map a group"}}</button></div>
 </form>

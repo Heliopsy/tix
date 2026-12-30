@@ -55,7 +55,7 @@ PKCE is used either way. A GitHub provider always needs one. A SAML provider has
 | Scopes (OIDC) | `--scope`, repeatable | `openid`, `profile`, `email` |
 | Claims (OIDC) | `--email-claim`, `--name-claim`, `--username-claim`, `--groups-claim` | `email`, `name`, `preferred_username`, `groups` |
 | Allowed email domains | `--allowed-domain`, repeatable | any |
-| Groups to roles | `--role-map GROUP=ROLE`, repeatable | none |
+| Groups to roles | `--role-map GROUP=ROLE`, or `GROUP=ROLE:LEVEL` to map an access level ceiling too, repeatable | none |
 | Create unknown people | `--auto-create` | off |
 | Role of a created account | `--default-role` | `member` |
 | Trust the provider's second factor (OIDC) | `--trust-mfa`, with `--mfa-value` | off; `mfa` |
@@ -86,6 +86,14 @@ Under **Manage**, **Single sign-on** lists the tenant's providers with what each
 register (for a SAML provider, its ACS URL, SP entity id and metadata address), and holds the password sign-in
 setting. **Add a provider** opens the form; each provider has an
 **Edit** dialog, where a blank secret keeps the stored one, and a red **Delete** that asks first.
+
+### Ceilings from groups
+
+While the tenant has [access levels](access-levels.md) on, a role mapping entry can carry a ceiling after the
+role, `--role-map contractors=member:internal`, or `contractors=member:internal` on its own line in the
+browser's Groups to roles box. At every sign-in through the provider the person's member ceiling becomes the
+highest ceiling mapped to any of their groups; a person none of whose groups maps one keeps the ceiling they
+hold. A ceiling mapping is refused while the flag is off, and nobody maps a ceiling above their own.
 
 ## Setting up each provider
 

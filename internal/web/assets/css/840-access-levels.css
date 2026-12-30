@@ -1,0 +1,22 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* Task access levels (templates/task.html, tasks.html, partials.html
+   "levelbadge"): a badge on a task above public, outlined like a lease, solid
+   for restricted so the most sensitive work reads first; the level picker on
+   a task's screen; and the ceiling fields on the admin screens. */
+.levelbadge {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: none;
+}
+a.levelbadge:hover { color: var(--ink); border-color: var(--ink); }
+.levelbadge.lv-confidential { color: var(--ink); }
+.levelbadge.lv-restricted { color: var(--bg); background: var(--ink); border-color: var(--ink); }
+.levelform { display: inline-flex; align-items: center; gap: var(--space-2); }
+.tm-flags > .levelbadge { flex: 0 0 auto; }
+.ceilingform { display: inline-flex; align-items: center; gap: var(--space-2); }

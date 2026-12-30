@@ -168,6 +168,12 @@ For a person the provider created or updated:
 People the provider never touched are never changed by a mapping. Mapping a name again changes its role and
 re-applies it.
 
+While the tenant has [access levels](access-levels.md) on, a mapping can give the group's members a ceiling
+as well, `tix tenant scim map-group Contractors --role member --ceiling internal`, or the Ceiling choice in the
+browser's Map a group dialog. A provisioned person's member ceiling becomes the highest ceiling mapped to
+their groups whenever their groups or the mappings change; a person none of whose groups maps one keeps the
+ceiling they hold.
+
 ## Filtering and paging
 
 Filters take `eq` terms joined with `and`, the subset providers send to find a resource they are about to

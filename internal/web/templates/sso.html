@@ -96,7 +96,7 @@
   <label for="new-display_name">{{t "Button name"}}</label>
   <input id="new-display_name" name="display_name" value="{{$d.Value "display_name"}}"{{$d.Errors.Attrs "display_name"}}>
   {{with $d.Errors.On "display_name"}}{{template "field-error" .}}{{end}}
-  {{template "sso-fields" (ssoForm $d "new" .Data.Roles nil)}}
+  {{template "sso-fields" (ssoForm $d "new" .Data.Roles nil $.Ceilings)}}
   <div class="actiondlg-foot">{{template "dlg-cancel" $sh.Back}}<button type="submit">{{t "Add provider"}}</button></div>
 </form>
 {{template "dlg-end"}}
@@ -113,7 +113,7 @@
   <label for="{{.ID}}-display_name">{{t "Button name"}}</label>
   <input id="{{.ID}}-display_name" name="display_name" value="{{$d.Or "display_name" .DisplayName}}"{{$d.Errors.Attrs "display_name"}}>
   {{with $d.Errors.On "display_name"}}{{template "field-error" .}}{{end}}
-  {{template "sso-fields" (ssoForm $d .ID $.Data.Roles .)}}
+  {{template "sso-fields" (ssoForm $d .ID $.Data.Roles . $.Ceilings)}}
   <div class="actiondlg-foot">{{template "dlg-cancel" $sh.Back}}<button type="submit">{{t "Save provider"}}</button></div>
 </form>
 {{template "dlg-end"}}
@@ -202,6 +202,7 @@
   <div class="field-label">
     <label for="{{$id}}-role_mapping">{{t "Groups to roles"}}</label>
     {{template "field-info" "One group=role per line, for example tix-admins=admin. A person in a mapped group gets the highest role mapped, at every sign-in. For GitHub a group is an organisation."}}
+    {{if .LevelsOn}}{{template "field-info" "Add :level after the role, as in contractors=member:internal, to give the group an access level ceiling as well. A person gets the highest ceiling their groups map, at every sign-in."}}{{end}}
   </div>
   <textarea id="{{$id}}-role_mapping" name="role_mapping" rows="3"{{$d.Errors.Attrs "role_mapping"}}>{{$d.Or "role_mapping" .Mapping}}</textarea>
   {{with $d.Errors.On "role_mapping"}}{{template "field-error" .}}{{end}}

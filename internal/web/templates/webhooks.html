@@ -25,7 +25,21 @@
         {{if .EventTypes}}{{range .EventTypes}}<code class="evchip">{{.}}</code>{{end}}{{else}}<span class="muted">{{t "every event type"}}</span>{{end}}
       </span>
       {{end}}
+      {{if $.Ceilings}}
+      <span class="recrow-meta">
+        {{if .CreatedBy}}{{t "Owner"}}: {{$.Data.Names.Label .CreatedBy}}{{else}}<span class="levelbadge" title="{{t "Registered before endpoints had owners, so it is sent events about public tasks only until it is given one."}}">{{t "no owner, public tasks only"}}</span>{{end}}
+      </span>
+      {{end}}
     </span>
+    {{if $.Ceilings}}
+    <form method="post" action="/admin/webhooks/owner" class="recrow-act ceilingform">
+      {{template "csrf" $.CSRF}}
+      <input type="hidden" name="id" value="{{.ID}}">
+      <label class="sr-only" for="owner-{{.ID}}">{{t "Owner"}}</label>
+      <input id="owner-{{.ID}}" name="owner" size="10" placeholder="{{t "handle"}}" autocomplete="off" spellcheck="false" required>
+      <button class="secondary" type="submit" title="{{t "Send this endpoint the task events this member may see"}}">{{t "Set owner"}}</button>
+    </form>
+    {{end}}
     {{if $.Columns.Show "webhooks" "active"}}
     <span class="pill status {{if .Active}}done{{else}}cancelled{{end}}">{{if .Active}}{{t "active"}}{{else}}{{t "off"}}{{end}}</span>
     {{end}}
@@ -50,6 +64,7 @@
   </li>
 {{end}}
 </ul>
+{{if $.Ceilings}}<p class="meta">{{t "An endpoint is sent the task events its owner may see. One with no owner was registered before owners were recorded and is sent events about public tasks only, until it is given one."}}</p>{{end}}
 <p class="meta">{{t "A stored signing secret is never displayed. One tix generates is shown once, on this screen, immediately after you save; one you supply is not shown at all, because you already have it."}}</p>
 
 {{$d := .Dialog.For "webhook-new"}}

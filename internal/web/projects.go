@@ -26,6 +26,7 @@ func (h *handler) projectRoutes() []route {
 		get(RouteBoardLive, "tasks.html", h.showProjectTasksLive, "GetProject", "ListTasks"),
 		post(RouteProjectEdit, h.updateProject, "UpdateProject"),
 		post(RouteProjectLease, h.updateProjectLease, "UpdateProject"),
+		post(RouteProjectLevel, h.updateProjectLevel, "UpdateProject"),
 		post(RouteProjectGrant, h.putProjectGrant, "PutProjectGrant"),
 		post(RouteProjectUngrant, h.removeProjectGrant, "RemoveProjectGrant"),
 		post(RouteProjectRestrict, h.restrictProject, "SetProjectRestricted"),
@@ -374,6 +375,17 @@ func (h *handler) updateProjectLease(w http.ResponseWriter, r *http.Request) err
 		return err
 	}
 	redirect(w, r, settingsPath(updated.Key), "claim length saved")
+	return nil
+}
+
+// updateProjectLevel saves the access level the project gives new tasks.
+func (h *handler) updateProjectLevel(w http.ResponseWriter, r *http.Request) error {
+	level := core.AccessLevel(field(r, "default_level"))
+	updated, err := h.svc.UpdateProject(r.Context(), r.PathValue("key"), core.UpdateProjectInput{DefaultLevel: &level})
+	if err != nil {
+		return err
+	}
+	redirect(w, r, settingsPath(updated.Key)+"#levels", "default level saved")
 	return nil
 }
 

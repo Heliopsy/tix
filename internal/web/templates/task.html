@@ -485,6 +485,22 @@
       </span>
       {{else}}<span class="prio p-{{$p}}"><span class="caret" aria-hidden="true"></span>{{t $p}}</span>{{end}}</dd>
   </div>
+  {{if and $.Ceilings $t.Level}}
+  <div class="prop" data-prop="level">
+    <dt>{{t "Access level"}}</dt>
+    <dd>{{if .Data.CanLevel}}
+      <form method="post" action="/tasks/{{$t.Ref}}/level" class="levelform">
+        {{template "csrf" $.CSRF}}
+        <input type="hidden" name="next" value="/tasks/{{$t.Ref}}">
+        <label class="sr-only" for="{{$.IDPrefix}}level-{{$t.Ref}}">{{t "Access level"}}</label>
+        <select id="{{$.IDPrefix}}level-{{$t.Ref}}" name="level">
+          {{range levels $.Ceilings $t.ProjectID}}<option value="{{.}}"{{if eq . $t.Level}} selected{{end}}>{{t (print .)}}</option>{{end}}
+        </select>
+        <button type="submit" class="btn small">{{t "Set level"}}</button>
+      </form>
+      {{else}}<span class="levelbadge lv-{{$t.Level}}">{{t (print $t.Level)}}</span>{{end}}</dd>
+  </div>
+  {{end}}
   {{if snoozed $t}}
   <div class="prop" data-prop="snooze">
     <dt>{{t "Snoozed"}}</dt>

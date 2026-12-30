@@ -291,11 +291,16 @@ type ssoRow struct {
 	Certificates string
 }
 
-// mappingText renders a role mapping one group=role per line, sorted.
-func mappingText(m map[string]core.Role) string {
+// mappingText renders a role mapping one group=role per line, sorted, with
+// :level after the role of a group that also maps a ceiling.
+func mappingText(m map[string]core.Role, ceilings map[string]core.AccessLevel) string {
 	lines := make([]string, 0, len(m))
 	for group, role := range m {
-		lines = append(lines, group+"="+string(role))
+		line := group + "=" + string(role)
+		if level, ok := ceilings[group]; ok {
+			line += ":" + string(level)
+		}
+		lines = append(lines, line)
 	}
 	sort.Strings(lines)
 	return strings.Join(lines, "\n")
@@ -313,7 +318,7 @@ func (h *handler) showSSO(w http.ResponseWriter, r *http.Request) error {
 		v.PasswordLogin = options.PasswordLogin
 	}
 	for _, p := range providers {
-		row := ssoRow{SSOProvider: p, Mapping: mappingText(p.RoleMapping)}
+		row := ssoRow{SSOProvider: p, Mapping: mappingText(p.RoleMapping, p.CeilingMapping)}
 		if p.Kind == core.SSOKindSAML {
 			row.ACSURL, row.MetadataURL = baseURL(r)+core.SAMLACSPath(p.Key), baseURL(r)+core.SAMLMetadataPath(p.Key)
 			row.EntityID = orElse(p.SPEntityID, row.MetadataURL)
@@ -324,9 +329,10 @@ func (h *handler) showSSO(w http.ResponseWriter, r *http.Request) error {
 	return h.render(w, r, ssoTemplate, "Single sign-on", v)
 }
 
-// parseMapping reads the role mapping box: one group=role per line.
-func parseMapping(raw string) (map[string]core.Role, error) {
-	out := map[string]core.Role{}
+// parseMapping reads the role mapping box: one group=role or
+// group=role:level per line, into the role and the ceiling mappings.
+func parseMapping(raw string) (map[string]core.Role, map[string]core.AccessLevel, error) {
+	out, ceilings := map[string]core.Role{}, map[string]core.AccessLevel{}
 	for _, line := range strings.Split(strings.ReplaceAll(raw, "\r\n", "\n"), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {
@@ -334,16 +340,24 @@ func parseMapping(raw string) (map[string]core.Role, error) {
 		}
 		group, role, ok := strings.Cut(line, "=")
 		if !ok {
-			return nil, core.OnField(core.Invalid("role mapping line %q is not group=role", line), "role_mapping")
+			return nil, nil, core.OnField(core.Invalid("role mapping line %q is not group=role", line), "role_mapping")
 		}
-		out[strings.TrimSpace(group)] = core.Role(strings.TrimSpace(role))
+		group = strings.TrimSpace(group)
+		if r, level, leveled := strings.Cut(role, ":"); leveled {
+			l, err := core.ParseAccessLevel(level)
+			if err != nil {
+				return nil, nil, core.OnField(err, "role_mapping")
+			}
+			ceilings[group], role = l, r
+		}
+		out[group] = core.Role(strings.TrimSpace(role))
 	}
-	return out, nil
+	return out, ceilings, nil
 }
 
 // createSSO adds a provider from the new provider dialog.
 func (h *handler) createSSO(w http.ResponseWriter, r *http.Request) error {
-	mapping, err := parseMapping(r.PostFormValue("role_mapping"))
+	mapping, ceilings, err := parseMapping(r.PostFormValue("role_mapping"))
 	if err != nil {
 		return h.refuseIn(w, r, "sso-new", RouteSSO, err, h.showSSO)
 	}
@@ -351,7 +365,7 @@ func (h *handler) createSSO(w http.ResponseWriter, r *http.Request) error {
 		Key: field(r, "key"), Kind: core.SSOKind(field(r, "kind")), DisplayName: field(r, "display_name"),
 		Disabled: !checked(r, "enabled"), AutoCreate: checked(r, "auto_create"), TrustMFA: checked(r, "trust_mfa"),
 		DefaultRole: core.Role(field(r, "default_role")), AllowedDomains: fieldList(r, "allowed_domains"),
-		RoleMapping: mapping, Issuer: field(r, "issuer"), ClientID: field(r, "client_id"),
+		RoleMapping: mapping, CeilingMapping: ceilings, Issuer: field(r, "issuer"), ClientID: field(r, "client_id"),
 		ClientSecret: r.PostFormValue("client_secret"), Scopes: fieldList(r, "scopes"),
 		EmailClaim: field(r, "email_claim"), NameClaim: field(r, "name_claim"),
 		UsernameClaim: field(r, "username_claim"), GroupsClaim: field(r, "groups_claim"),
@@ -375,7 +389,7 @@ func (h *handler) createSSO(w http.ResponseWriter, r *http.Request) error {
 func (h *handler) updateSSO(w http.ResponseWriter, r *http.Request) error {
 	id := field(r, "id")
 	dialog := "sso-edit-" + id
-	mapping, err := parseMapping(r.PostFormValue("role_mapping"))
+	mapping, ceilings, err := parseMapping(r.PostFormValue("role_mapping"))
 	if err != nil {
 		return h.refuseIn(w, r, dialog, RouteSSO, err, h.showSSO)
 	}
@@ -388,6 +402,9 @@ func (h *handler) updateSSO(w http.ResponseWriter, r *http.Request) error {
 		TrustMFA: flag("trust_mfa"), DefaultRole: &role, AllowedDomains: list("allowed_domains"),
 		RoleMapping: &mapping, ClientID: str("client_id"), Scopes: list("scopes"),
 		MFAValues: list("mfa_values"), AllowedOrgs: list("allowed_orgs"),
+	}
+	if len(ceilings) > 0 || ceilingsOf(h.whoAmI(r)) != nil {
+		in.CeilingMapping = &ceilings
 	}
 	switch core.SSOKind(field(r, "kind")) {
 	case core.SSOKindOIDC:
@@ -476,12 +493,15 @@ type ssoFormView struct {
 	Provider     core.SSOProvider
 	Mapping      string
 	Certificates string
+	// LevelsOn draws the ceiling half of the mapping's help while the tenant
+	// has access levels on.
+	LevelsOn bool
 }
 
 // newSSOForm builds the shared settings of one dialog: a listed provider's,
 // or a new provider's defaults when row is not one.
-func newSSOForm(d dialogState, id string, roles []core.Role, row any) ssoFormView {
-	out := ssoFormView{Dialog: d, ID: id, Roles: roles,
+func newSSOForm(d dialogState, id string, roles []core.Role, row any, ceilings *core.LevelCeilingReport) ssoFormView {
+	out := ssoFormView{Dialog: d, ID: id, Roles: roles, LevelsOn: ceilings != nil,
 		Provider: core.SSOProvider{Enabled: true, DefaultRole: core.RoleMember}}
 	if r, ok := row.(ssoRow); ok {
 		out.Provider, out.Mapping, out.Certificates = r.SSOProvider, r.Mapping, r.Certificates

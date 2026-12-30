@@ -170,6 +170,7 @@ const (
 	choiceTransition
 	choicePriority
 	choiceShare
+	choiceLevel
 )
 
 // Prompt introduces a picker.
@@ -181,6 +182,8 @@ func (k choiceKind) Prompt() string {
 		return "set priority: "
 	case choiceShare:
 		return "share: "
+	case choiceLevel:
+		return "set access level: "
 	default:
 		return ""
 	}
@@ -196,6 +199,8 @@ func (k choiceKind) Field() string {
 		return "priority"
 	case choiceShare:
 		return "copy"
+	case choiceLevel:
+		return "level"
 	default:
 		return "value"
 	}
@@ -243,6 +248,16 @@ func PriorityChoices() []Choice {
 	out := make([]Choice, 0, 5)
 	for p := core.PriorityHighest; p <= core.PriorityLowest; p++ {
 		out = append(out, Choice{Label: PriorityLabel(p), Value: strconv.Itoa(int(p))})
+	}
+	return out
+}
+
+// LevelChoices offers every access level, least sensitive first. The service
+// refuses one above the reader's ceiling.
+func LevelChoices() []Choice {
+	out := make([]Choice, 0, len(core.AccessLevels))
+	for _, l := range core.AccessLevels {
+		out = append(out, Choice{Label: string(l), Value: string(l)})
 	}
 	return out
 }

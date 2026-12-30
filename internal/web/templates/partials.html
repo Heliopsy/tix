@@ -1531,3 +1531,7 @@
   {{end}}
 {{template "task-menu-end" $m}}
 {{end}}
+
+{{/* levelbadge marks a task above public with its access level. A task
+     carries no level while the tenant has levels off, so nothing is drawn. */}}
+{{define "levelbadge"}}{{if and . (ne (print .) "public")}}<a class="levelbadge lv-{{.}}" href="/tasks?q=level:{{.}}" title="{{t "Only %s tasks" (t (print .))}}">{{t (print .)}}</a>{{end}}{{end}}

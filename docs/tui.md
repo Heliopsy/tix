@@ -103,6 +103,10 @@ under `is:snoozed` or `snoozed:any`. `b` on a card asks when it should wake (`la
 off the board; `b` on a snoozed card unsnoozes it. The detail view says until when and who snoozed it. A
 snooze is for everybody, unlike a star, and a snoozed task is not handed to agents claiming work.
 
+While the tenant has [access levels](access-levels.md) on, the detail view names the task's level after
+its state, and a card notes `confidential` or `restricted` after its priority. `i` picks a new level, which
+needs a project manager or a tenant admin; one above your own ceiling is refused.
+
 `@me` is separate from `@` because "is that me" is the first question anybody asks of a claimed card on a
 shared board, and a single marker left it answerable only by opening the task.
 
@@ -210,6 +214,7 @@ an action unbound.
 | `*` | star the task, or unstar a starred one; starred cards lead their column; stars the selected project on projects | board, detail, projects |
 | `[` | tick a checklist item of the description by its number, or clear a ticked one | board, detail |
 | `b` | snooze the task until a time you type, or unsnooze a snoozed one | board, detail |
+| `i` | set the task's access level, from the four, while the tenant has access levels on | board, detail |
 | `Y` | copy the task to any project, this one included, with a form for the title and what travels | board, detail |
 | `d` | move the task to another project, picked from a list; it keeps everything and takes a new number there | board, detail |
 | `^` | share the task: copy its link, a Markdown link or its key and title to the terminal's clipboard; on activity, copy the selected entry as JSON | board, detail, activity |

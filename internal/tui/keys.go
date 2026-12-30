@@ -42,6 +42,7 @@ type KeyMap struct {
 	Star          key.Binding
 	Check         key.Binding
 	Snooze        key.Binding
+	Level         key.Binding
 	HideColumn    key.Binding
 	StarColumn    key.Binding
 	FoldColumn    key.Binding
@@ -149,6 +150,7 @@ func DefaultKeyMap() KeyMap {
 		// b, for back later: s and z were spoken for. On a snoozed card the
 		// same key unsnoozes, the way * takes a star off.
 		Snooze: key.NewBinding(key.WithKeys("b"), key.WithHelp("b", "snooze")),
+		Level:  key.NewBinding(key.WithKeys("i"), key.WithHelp("i", "set access level")),
 		// The column keys. z folds, as it folds a region in vim, and Z, its
 		// capital, puts the column away altogether. + stars it, beside * which
 		// stars a task; < and > move it the way the arrows point; = shows
@@ -331,6 +333,7 @@ const (
 	doStar
 	doCheck
 	doSnooze
+	doLevel
 	doCopy
 	doMove
 	doShare
@@ -636,6 +639,8 @@ func (k KeyMap) taskBindings() []Action {
 			gate: gatedAction{methods: []string{"RestoreTask"}}},
 		{id: doSnooze, binding: k.Snooze, needsTask: true,
 			gate: gatedAction{methods: []string{"SnoozeTask"}, needs: []string{"UnsnoozeTask"}}},
+		{id: doLevel, binding: k.Level, needsTask: true,
+			gate: gatedAction{methods: []string{"SetTaskLevel"}}},
 		{id: doStar, binding: k.Star, needsTask: true,
 			gate: gatedAction{methods: []string{"StarTask"}, needs: []string{"UnstarTask"}}},
 		{id: doCheck, binding: k.Check, needsTask: true,

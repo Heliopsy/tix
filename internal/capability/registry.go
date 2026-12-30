@@ -809,9 +809,7 @@ var registry = []Operation{
 		CLI:   "tix task level",
 		HTTP:  apiPut(wire.RouteTaskLevel),
 		Web:   webPost(web.RouteTaskLevel),
-		Exempt: []Exemption{
-			off(SurfaceTUI, "a level is changed by a project manager with tix task level on the same terminal"),
-		},
+		TUI:   "board",
 	},
 	{
 		Name: "task.unsnooze", Method: "UnsnoozeTask",

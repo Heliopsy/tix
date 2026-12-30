@@ -47,6 +47,13 @@ func accessPath(key string) string { return settingsPath(key) + "#access" }
 func (h *handler) putProjectGrant(w http.ResponseWriter, r *http.Request) error {
 	key := r.PathValue("key")
 	in := core.ProjectGrantInput{Subject: field(r, "subject"), Role: core.ProjectRole(field(r, "role"))}
+	if field(r, "ceiling") != "" {
+		level, err := core.ParseCeiling(field(r, "ceiling"))
+		if err != nil {
+			return h.refuseIn(w, r, grantDialog, settingsPath(key), err, h.showProjectSettings)
+		}
+		in.Ceiling = &level
+	}
 	if _, err := h.svc.PutProjectGrant(r.Context(), key, in); err != nil {
 		return h.refuseIn(w, r, grantDialog, settingsPath(key), err, h.showProjectSettings)
 	}

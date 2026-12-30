@@ -193,6 +193,9 @@ type view struct {
 	TaskPane bool
 	// TitleEdit is whether a click on a listed task's title edits it.
 	TitleEdit bool
+	// Ceilings are the reader's task access level ceilings, nil while the
+	// tenant has levels off, which is how every level control knows to hide.
+	Ceilings *core.LevelCeilingReport
 	// InDialog is whether this answer is the task screen drawn for the
 	// dialog rather than as a page. See taskopen.go.
 	InDialog bool
@@ -306,6 +309,8 @@ func funcs(style output.TimeStyle) template.FuncMap {
 		"counts":           formatCounts,
 		"envName":          envName,
 		"prio":             priorityName,
+		"levels":           levelChoices,
+		"roleNames":        roleNames,
 		"slug":             slug,
 		"kindLabel":        componentKindLabel,
 		"schemeLabel":      keySchemeLabel,
@@ -531,6 +536,7 @@ func (h *handler) newView(r *http.Request, name, title string, data any) view {
 		TaskDialog:      taskDialogMode(r) && !dialogScreens[name],
 		TaskPane:        taskPaneMode(r),
 		TitleEdit:       titleEditMode(r),
+		Ceilings:        ceilingsOf(me),
 		Theme:           themeOf(r),
 		Tint:            tintOf(r),
 		Tints:           tintChoices(tintOf(r)),
