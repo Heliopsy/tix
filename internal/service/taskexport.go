@@ -132,6 +132,7 @@ func newTaskExport(ctx context.Context, tx store.Tx, now time.Time, actor *core.
 	}
 	f.ProjectIDs = []string{project.ID}
 	f.Ceilings = actor.Levels
+	f.Sight = actor.Sight
 	if !actor.LevelsOn {
 		f.Levels, f.Exclude.Levels = nil, nil
 	}

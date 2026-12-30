@@ -271,6 +271,34 @@ func roleCeilingsOf(ctx context.Context, tx store.Tx) (map[core.Role]core.Access
 	}, nil
 }
 
+// scimCeilingSource is what a member ceiling SCIM group mappings wrote records
+// as its source.
+const scimCeilingSource = "scim"
+
+// ssoCeilingSource is what a member ceiling a provider's ceiling mapping wrote
+// records as its source.
+func ssoCeilingSource(p core.SSOProvider) string { return "sso:" + p.ID }
+
+// followMapping makes a member's own ceiling what a mapping now gives them.
+// A ceiling a tenant admin set by hand stays as set. Otherwise want replaces
+// it, and when want is empty a ceiling this same mapping wrote is cleared, so
+// leaving the last mapped group drops what the group gave; one another
+// mapping wrote is left to that mapping.
+func followMapping(ctx context.Context, tx store.Tx, actorID string, want core.AccessLevel, source string) error {
+	have, from, err := tx.MemberCeilingSource(ctx, actorID)
+	switch {
+	case err != nil:
+		return err
+	case have != "" && from == "":
+		return nil
+	case want == "" && (have == "" || from != source):
+		return nil
+	case want == have && from == source:
+		return nil
+	}
+	return tx.SetMappedCeiling(ctx, actorID, want, source)
+}
+
 // mappedCeiling is the highest ceiling a set of mappings gives, or "".
 func mappedCeiling(levels []core.AccessLevel) core.AccessLevel {
 	best := core.AccessLevel("")

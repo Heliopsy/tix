@@ -78,11 +78,11 @@ func TestAuditValuesTakesOnlyItsTwoColumns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := AuditValues(b, "before_state", nil, nil, 10); err == nil {
+	if _, err := AuditValues(b, "before_state", nil, nil, nil, nil, 10); err == nil {
 		t.Error("AuditValues accepted a column it does not list")
 	}
 	b, _ = New(SQLite, scope, "audit_entries")
-	v, err := AuditValues(b, "via_token", []string{"p1"}, nil, 10)
+	v, err := AuditValues(b, "via_token", []string{"p1"}, nil, nil, nil, 10)
 	if err != nil {
 		t.Fatal(err)
 	}

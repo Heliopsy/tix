@@ -155,7 +155,7 @@ func TestLevelCeilingsHoldRecordsAboutATask(t *testing.T) {
 		if err != nil || !slices.ContainsFunc(all, func(e core.AuditEntry) bool { return e.TaskID == f.high.ID }) {
 			t.Errorf("without ceilings the entry is missing (%v)", err)
 		}
-		actors, err := tx.ListAuditValues(ctx, "actor_id", nil, &core.LevelCeilings{Default: core.LevelPublic}, 10)
+		actors, err := tx.ListAuditValues(ctx, "actor_id", nil, &core.LevelCeilings{Default: core.LevelPublic}, nil, 10)
 		if err != nil || len(actors) != 0 {
 			t.Errorf("ListAuditValues names %v (%v) from entries above the ceiling", actors, err)
 		}
@@ -172,10 +172,10 @@ func TestLevelCeilingsHoldRecordsAboutATask(t *testing.T) {
 		if err != nil || len(items) != 0 {
 			t.Errorf("ListInbox = %v (%v) under the ceiling", items, err)
 		}
-		if n, err := tx.CountUnreadInbox(ctx, f.actor.ID, nil, c); err != nil || n != 0 {
+		if n, err := tx.CountUnreadInbox(ctx, f.actor.ID, nil, c, nil); err != nil || n != 0 {
 			t.Errorf("CountUnreadInbox = %d (%v) under the ceiling", n, err)
 		}
-		if n, err := tx.CountUnreadInbox(ctx, f.actor.ID, nil, nil); err != nil || n != 1 {
+		if n, err := tx.CountUnreadInbox(ctx, f.actor.ID, nil, nil, nil); err != nil || n != 1 {
 			t.Errorf("CountUnreadInbox = %d (%v) without ceilings, want 1", n, err)
 		}
 		return nil
@@ -184,7 +184,7 @@ func TestLevelCeilingsHoldRecordsAboutATask(t *testing.T) {
 	}
 	f.softDelete(t, f.high)
 	if err := f.store.View(ctx, f.scope, func(tx store.Tx) error {
-		if n, err := tx.CountTrashed(ctx, "", nil, c); err != nil || n != 0 {
+		if n, err := tx.CountTrashed(ctx, "", nil, c, nil); err != nil || n != 0 {
 			t.Errorf("CountTrashed = %d (%v) under the ceiling", n, err)
 		}
 		return nil

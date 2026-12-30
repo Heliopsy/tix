@@ -49,6 +49,7 @@ func ApplyAuditFilter(b *Builder, f core.AuditFilter, timeArg func(time.Time) an
 	}
 	b.WhereNotIn("project_id", f.HiddenProjectIDs)
 	b.WhereWithinCeilings("access_level", "project_id", f.Ceilings)
+	b.WhereInSight("task_id", f.Sight, timeArg, true)
 	if f.Since != nil {
 		b.Where("occurred_at >= ?", timeArg(*f.Since))
 	}
@@ -152,13 +153,16 @@ func sourceStrings(sources []core.Source) []string {
 
 // AuditValues narrows b, an audit_entries builder, to the distinct non-empty
 // values of column, which is actor_id or via_token, outside the hidden
-// projects, sorted and capped at limit.
-func AuditValues(b *Builder, column string, hiddenProjectIDs []string, ceilings *core.LevelCeilings, limit int) (*Builder, error) {
+// projects and the reader's ceilings and sight, sorted and capped at limit.
+func AuditValues(b *Builder, column string, hiddenProjectIDs []string, ceilings *core.LevelCeilings,
+	sight *core.Sight, timeArg func(time.Time) any, limit int,
+) (*Builder, error) {
 	if column != "actor_id" && column != "via_token" {
 		return nil, core.Internal("audit values of column %q", column)
 	}
 	b.Select("DISTINCT " + column).Where(column + " IS NOT NULL").Where(column + " <> ''")
 	b.WhereNotIn("project_id", hiddenProjectIDs)
 	b.WhereWithinCeilings("access_level", "project_id", ceilings)
+	b.WhereInSight("task_id", sight, timeArg, true)
 	return b.OrderBy(column, core.Ascending).Limit(limit), nil
 }

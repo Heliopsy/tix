@@ -40,7 +40,7 @@ func (l *Local) TrashStatus(ctx context.Context) (*core.TrashStatus, error) {
 		if actor.ScopedToProject() {
 			project = actor.ProjectID
 		}
-		out.Held, err = tx.CountTrashed(ctx, project, actor.Projects.Hidden(), actor.Levels)
+		out.Held, err = tx.CountTrashed(ctx, project, actor.Projects.Hidden(), actor.Levels, actor.Sight)
 		return err
 	})
 	if err != nil {

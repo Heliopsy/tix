@@ -73,7 +73,7 @@ func (l *Local) exportSnapshot(ctx context.Context, actor *core.Actor, in core.E
 		if err := writeTags(ctx, tx, enc, actor.Projects); err != nil {
 			return err
 		}
-		return writeTasks(ctx, tx, enc, projects, actor.Levels, in)
+		return writeTasks(ctx, tx, enc, projects, actor.Levels, actor.Sight, in)
 	})
 }
 
@@ -204,10 +204,10 @@ func writeTags(ctx context.Context, tx store.Tx, enc *transfer.Encoder, seen cor
 // dead, and the deleted task itself is out of scope for a live task's own
 // references (see taskInScope).
 func writeTasks(ctx context.Context, tx store.Tx, enc *transfer.Encoder, projects []core.Project,
-	ceilings *core.LevelCeilings, in core.ExportInput) error {
-	scope := exportScope{projects: projectIDSet(projects), ceilings: ceilings}
+	ceilings *core.LevelCeilings, sight *core.Sight, in core.ExportInput) error {
+	scope := exportScope{projects: projectIDSet(projects), ceilings: ceilings, sight: sight}
 	eachTask := func(ctx context.Context, tx store.Tx, projectID string, includeDeleted bool, fn func(core.Task) error) error {
-		return eachTaskWithin(ctx, tx, projectID, includeDeleted, ceilings, fn)
+		return eachTaskWithin(ctx, tx, projectID, includeDeleted, ceilings, sight, fn)
 	}
 	for _, p := range projects {
 		if err := eachTask(ctx, tx, p.ID, true, func(t core.Task) error {
@@ -250,28 +250,30 @@ func writeTasks(ctx context.Context, tx store.Tx, enc *transfer.Encoder, project
 }
 
 // exportScope is what a snapshot carries: the tasks of its projects at or
-// below the exporter's ceilings.
+// below the exporter's ceilings and in its sight.
 type exportScope struct {
 	projects map[string]bool
 	ceilings *core.LevelCeilings
+	sight    *core.Sight
 }
 
 func (s exportScope) has(t *core.Task) bool {
-	return s.projects[t.ProjectID] && !s.ceilings.Hides(t.ProjectID, t.Level)
+	return s.projects[t.ProjectID] && !s.ceilings.Hides(t.ProjectID, t.Level) && s.sight.AdmitsTask(t)
 }
 
 // eachTask streams one project's tasks in sequence order, including
 // soft-deleted tasks when includeDeleted is set.
 func eachTask(ctx context.Context, tx store.Tx, projectID string, includeDeleted bool, fn func(core.Task) error) error {
-	return eachTaskWithin(ctx, tx, projectID, includeDeleted, nil, fn)
+	return eachTaskWithin(ctx, tx, projectID, includeDeleted, nil, nil, fn)
 }
 
-// eachTaskWithin is eachTask holding to a reader's level ceilings.
+// eachTaskWithin is eachTask holding to a reader's level ceilings and sight.
 func eachTaskWithin(ctx context.Context, tx store.Tx, projectID string, includeDeleted bool,
-	ceilings *core.LevelCeilings, fn func(core.Task) error) error {
+	ceilings *core.LevelCeilings, sight *core.Sight, fn func(core.Task) error) error {
 	f := core.TaskFilter{
 		ProjectIDs:     []string{projectID},
 		Ceilings:       ceilings,
+		Sight:          sight,
 		IncludeDeleted: includeDeleted,
 		Page:           core.Page{Limit: transferPage, Sort: core.SortSeq, Direction: core.Ascending},
 	}

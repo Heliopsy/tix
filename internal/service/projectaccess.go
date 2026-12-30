@@ -35,17 +35,19 @@ type accessEntry struct {
 }
 
 // access is what narrows one actor: its project scopes and its access level
-// ceilings, with whether the tenant has levels on.
+// ceilings, with whether the tenant has levels on, and the sight its
+// visibility modes leave it.
 type access struct {
 	scopes   core.ProjectScopes
 	levels   *core.LevelCeilings
 	levelsOn bool
+	sight    *core.Sight
 }
 
-// on returns a copy of the actor carrying the access.
-func (a access) on(actor *core.Actor) *core.Actor {
+// on returns a copy of the actor carrying the access, its sight judged at now.
+func (a access) on(actor *core.Actor, now time.Time) *core.Actor {
 	out := *actor
-	out.Projects, out.Levels, out.LevelsOn = a.scopes, a.levels, a.levelsOn
+	out.Projects, out.Levels, out.LevelsOn, out.Sight = a.scopes, a.levels, a.levelsOn, a.sight.At(now)
 	return &out
 }
 
@@ -117,14 +119,18 @@ func (l *Local) accessIn(ctx context.Context, tx store.Tx, actor *core.Actor) (a
 	if err != nil {
 		return access{}, err
 	}
-	return access{scopes: scopes, levels: levels, levelsOn: on}, nil
+	sight, err := l.sightIn(ctx, tx, actor)
+	if err != nil {
+		return access{}, err
+	}
+	return access{scopes: scopes, levels: levels, levelsOn: on, sight: sight}, nil
 }
 
 // warmAccess reads the project scopes of the actor and of the one the
 // context carries before a transaction opens, so the policy asked inside it
 // answers from memory.
 func (l *Local) warmAccess(ctx context.Context, actor *core.Actor) {
-	if actor != nil && actor.Projects == nil && actor.Levels == nil {
+	if actor != nil && actor.Projects == nil && actor.Levels == nil && actor.Sight == nil {
 		_, _ = l.accessOf(ctx, actor)
 	}
 	if inCtx, ok := core.ActorFrom(ctx); ok && inCtx != actor {
@@ -136,10 +142,10 @@ func (l *Local) warmAccess(ctx context.Context, actor *core.Actor) {
 // level ceilings, or the actor itself when nothing narrows it.
 func (l *Local) withProjects(ctx context.Context, actor *core.Actor) (*core.Actor, error) {
 	got, err := l.accessOf(ctx, actor)
-	if err != nil || got.scopes == nil && got.levels == nil && !got.levelsOn {
+	if err != nil || got.scopes == nil && got.levels == nil && !got.levelsOn && got.sight == nil {
 		return actor, err
 	}
-	return got.on(actor), nil
+	return got.on(actor, l.clock.Now()), nil
 }
 
 // ActorWithProjects returns the actor carrying what its grants and the
@@ -154,7 +160,7 @@ func (l *Local) ActorWithProjects(ctx context.Context, actor *core.Actor) (*core
 	if err != nil {
 		return nil, err
 	}
-	return got.on(actor), nil
+	return got.on(actor, l.clock.Now()), nil
 }
 
 // refreshProjects re-reads the project scopes of a long-lived subscriber from
@@ -176,7 +182,7 @@ func (l *Local) refreshProjects(ctx context.Context, actor *core.Actor) *core.Ac
 		out.ProjectID = hiddenEverywhere
 		return &out
 	}
-	return got.on(actor)
+	return got.on(actor, l.clock.Now())
 }
 
 // hiddenEverywhere pins an actor whose project scopes could not be read to

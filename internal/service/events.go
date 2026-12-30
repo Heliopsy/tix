@@ -280,10 +280,14 @@ func (l *Local) pollOnce(ctx context.Context, reader *eventReader, actor *core.A
 		if err != nil {
 			return false, err
 		}
+		inSight, err := l.eventsInSight(ctx, actor, events)
+		if err != nil {
+			return false, err
+		}
 		for i := range events {
 			scanned++
 			page.NextSeq = events[i].Seq
-			if !MayReceiveEvent(actor, events[i]) || !f.Matches(events[i]) {
+			if !MayReceiveEvent(actor, events[i]) || !f.Matches(events[i]) || !inSight(events[i]) {
 				continue
 			}
 			page.Events = append(page.Events, events[i])

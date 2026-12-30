@@ -104,10 +104,11 @@ func (t *tx) MemberCeiling(ctx context.Context, actorID string) (core.AccessLeve
 	return sqlb.CeilingOf(rank), err
 }
 
-// SetMemberCeiling sets or clears a member's own ceiling.
+// SetMemberCeiling sets or clears a member's own ceiling by hand, which no
+// mapping changes afterwards.
 func (t *tx) SetMemberCeiling(ctx context.Context, actorID string, level core.AccessLevel) error {
 	b := t.builder("tenant_members").Where("tenant_members.actor_id = ?", actorID).
-		Set("ceiling", sqlb.CeilingRank(level))
+		Set("ceiling", sqlb.CeilingRank(level)).Set("ceiling_source", "")
 	n, err := t.execUpdate(ctx, b, "setting the ceiling of member %q", actorID)
 	if err == nil && n == 0 {
 		return core.NotFound("actor %q is not a member of this tenant", actorID)

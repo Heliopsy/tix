@@ -274,8 +274,9 @@ func (l *Local) linkIdentity(ctx context.Context, scope core.TenantScope, p core
 			}
 			out.role = mapped
 		}
-		if ceiling := mappedSSOCeiling(p, ident.Groups); ceiling != "" && out.actor != nil {
-			if err := m.tx.SetMemberCeiling(ctx, out.actor.ID, ceiling); err != nil {
+		if out.actor != nil {
+			if err := followMapping(ctx, m.tx, out.actor.ID, mappedSSOCeiling(p, ident.Groups),
+				ssoCeilingSource(p)); err != nil {
 				return err
 			}
 		}

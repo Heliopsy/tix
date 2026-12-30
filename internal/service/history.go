@@ -45,6 +45,7 @@ func (l *Local) ListAudit(ctx context.Context, f core.AuditFilter) ([]core.Audit
 	f.Page = page
 	f.HiddenProjectIDs = hiddenAuditProjects(actor)
 	f.Ceilings = actor.Levels
+	f.Sight = actor.Sight
 	f.Display = f.Display || f.Fold
 
 	var entries, ahead []core.AuditEntry
@@ -181,7 +182,7 @@ type auditReader struct {
 func (r auditReader) GetTask(ctx context.Context, ref core.TaskRef) (*core.Task, error) {
 	var out *core.Task
 	err := r.read(ctx, r.actor, func(tx store.Tx) error {
-		task, err := visibleTask(ctx, tx, ref, r.actor.Levels)
+		task, err := visibleTask(ctx, tx, ref, r.actor.Levels, r.actor.Sight)
 		out = task
 		return err
 	})
@@ -231,10 +232,10 @@ func (l *Local) AuditFacets(ctx context.Context) (*core.AuditFacets, error) {
 		out.Sources = append(out.Sources, core.AuditChoice{Value: string(s), Label: s.Label()})
 	}
 	if err := l.read(ctx, actor, func(tx store.Tx) error {
-		if out.Tokens, err = tx.ListAuditValues(ctx, "via_token", hidden, actor.Levels, maxAuditFacetValues); err != nil {
+		if out.Tokens, err = tx.ListAuditValues(ctx, "via_token", hidden, actor.Levels, actor.Sight, maxAuditFacetValues); err != nil {
 			return err
 		}
-		ids, err := tx.ListAuditValues(ctx, "actor_id", hidden, actor.Levels, maxAuditFacetValues)
+		ids, err := tx.ListAuditValues(ctx, "actor_id", hidden, actor.Levels, actor.Sight, maxAuditFacetValues)
 		if err != nil {
 			return err
 		}
@@ -327,7 +328,8 @@ func (l *Local) Subscribe(ctx context.Context, f core.EventFilter) (<-chan core.
 			if e.Type == core.EventProjectAccessChanged {
 				actor = l.refreshProjects(ctx, actor)
 			}
-			if actor.Projects.Hides(e.ProjectID) || actor.Levels.Hides(e.ProjectID, e.Level) {
+			inSight, err := l.eventsInSight(ctx, actor, []core.Event{e})
+			if err != nil || actor.Projects.Hides(e.ProjectID) || actor.Levels.Hides(e.ProjectID, e.Level) || !inSight(e) {
 				sub.advance(e.Seq)
 				continue
 			}

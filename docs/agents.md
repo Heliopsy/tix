@@ -742,6 +742,34 @@ level its owner cannot, and a token reads no more than the person who minted it.
 task's level with `tix task level REF LEVEL`, never raise one; `tix whoami -o json` reports its `ceilings`.
 See [access-levels.md](access-levels.md).
 
+## Visibility modes
+
+Grants and ceilings decide which projects and which levels an agent reads. A visibility mode keeps it to a
+slice of that: the queue it works, or the tasks it was handed. Modes sit behind the `agent-visibility`
+[feature flag](feature-flags.md), experimental and off by default.
+
+| Mode | The agent sees |
+| --- | --- |
+| `grant` | whatever its grants and ceilings allow, as without the flag |
+| `claimable` | the tasks open to a claim right now, plus those it holds a claim on and those it created |
+| `assigned` | the tasks assigned to it, plus those it holds a claim on and those it created |
+
+A task is open to a claim while it is not trashed, not finished, held by no live lease, not snoozed, and
+waits on no unfinished dependency. Whether the agent may take it is still up to its scopes, so a read-only
+token under `claimable` sees the queue without taking from it. A task somebody claimed on the agent's behalf
+(`--actor`) is one it holds. A task it created stays visible under every mode, so an agent that files a
+follow-up or splits off a subtask can always read it back; creating needs only the scopes it needs today.
+
+An agent carries a mode, and so does each token, a person's token as much as an agent's. Both apply: a
+token under `claimable` for an agent under `assigned` sees the assigned tasks that are open to a claim, and
+never a task the agent's own mode hides.
+
+A task outside the mode is missing exactly as an unknown reference is, on every path that also hides a task
+above a [ceiling](access-levels.md): listings, counts, `tix claim next`, the inbox, the audit log, the
+event stream and its replay, webhooks the agent owns, exports and every link from a task it can read. The
+history of a task goes with it and comes back with it: an agent assigned a task reads everything about it,
+and a claimable agent stops reading a task as soon as somebody else claims it or it is finished.
+
 ## Related
 
 - [scripting.md](scripting.md) for output formats, piping and NDJSON

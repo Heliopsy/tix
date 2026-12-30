@@ -54,13 +54,14 @@ func (t *tx) WorkCounts(ctx context.Context, now time.Time) (store.WorkCounts, e
 
 // CountTrashed counts the soft-deleted tasks, in one project when projectID is
 // set.
-func (t *tx) CountTrashed(ctx context.Context, projectID string, hidden []string, ceilings *core.LevelCeilings) (int, error) {
+func (t *tx) CountTrashed(ctx context.Context, projectID string, hidden []string, ceilings *core.LevelCeilings, sight *core.Sight) (int, error) {
 	b := t.builder("tasks").Where("deleted_at IS NOT NULL")
 	if projectID != "" {
 		b = b.Where("project_id = ?", projectID)
 	}
 	b.WhereNotIn("project_id", hidden)
 	b.WhereWithinCeilings("access_level", "project_id", ceilings)
+	b.WhereInSight("tasks.id", sight, timeArg, false)
 	return t.count(ctx, b, "counting deleted tasks")
 }
 

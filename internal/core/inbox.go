@@ -120,6 +120,9 @@ type InboxFilter struct {
 	// Ceilings leave out items about a task above the reader's ceiling. The
 	// service sets it, never the wire.
 	Ceilings *LevelCeilings `json:"-" yaml:"-"`
+	// Sight leaves out items about a task the reader's visibility modes keep
+	// from it. Only the service sets it.
+	Sight *Sight `json:"-" yaml:"-"`
 }
 
 // InboxCount is how many of the caller's items are unread.

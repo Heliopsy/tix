@@ -50,6 +50,10 @@ type FeatureRegistry struct {
 // decide who reads them.
 const FeatureTaskAccessLevels Feature = "task-access-levels"
 
+// FeatureAgentVisibility gates visibility modes on agents and tokens, which
+// keep them to the tasks they could claim or were assigned.
+const FeatureAgentVisibility Feature = "agent-visibility"
+
 // Features is every flag the product declares. A step that puts a feature
 // behind a flag adds its entry here, with a Feature constant beside it.
 var Features = MustFeatureRegistry(
@@ -57,6 +61,13 @@ var Features = MustFeatureRegistry(
 		Name: FeatureTaskAccessLevels,
 		Description: "Task access levels: each task carries a level, and roles, grants and tokens a ceiling " +
 			"that keeps tasks above it out of sight.",
+		Default: false,
+		Stage:   FeatureExperimental,
+	},
+	FeatureFlag{
+		Name: FeatureAgentVisibility,
+		Description: "Visibility modes: an agent or a token can be held to the tasks it could claim right now, " +
+			"or to the tasks assigned to it, beside those it holds a claim on or created.",
 		Default: false,
 		Stage:   FeatureExperimental,
 	},

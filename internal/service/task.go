@@ -214,6 +214,7 @@ func (l *Local) listTasks(ctx context.Context, f core.TaskFilter) (core.TaskPage
 	}
 	f.HiddenProjectIDs = actor.Projects.Hidden()
 	f.Ceilings = actor.Levels
+	f.Sight = actor.Sight
 	if !actor.LevelsOn {
 		f.Levels, f.Exclude.Levels = nil, nil
 	}
@@ -1005,6 +1006,7 @@ func (l *Local) authorizeTask(ctx context.Context, action authz.Action, task *co
 		ProjectID: task.ProjectID,
 		OwnerID:   task.CreatorActorID,
 		Level:     task.Level,
+		Facts:     l.factsOf(task),
 	})
 	return l.unseenTask(ctx, task, err)
 }
@@ -1020,7 +1022,7 @@ func (l *Local) unseenTask(ctx context.Context, task *core.Task, err error) erro
 	if err2 != nil {
 		return err
 	}
-	if actor.HidesTask(task.ProjectID, task.Level) {
+	if actor.HidesTask(task.ProjectID, task.Level) || !actor.Sight.AdmitsTask(task) {
 		return core.NotFound("task %q", task.Ref)
 	}
 	return err

@@ -57,6 +57,7 @@ func statsProject(b *sqlb.Builder, q store.StatsQuery) {
 	}
 	b.WhereNotIn("tasks.project_id", q.HiddenProjectIDs)
 	b.WhereWithinCeilings("tasks.access_level", "tasks.project_id", q.Ceilings)
+	b.WhereInSight("tasks.id", q.Sight, sightTime, false)
 }
 
 func (t *tx) statsCompleted(ctx context.Context, q store.StatsQuery) ([]store.CompletedTask, error) {

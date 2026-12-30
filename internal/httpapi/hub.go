@@ -202,9 +202,17 @@ func (h *Hub) Len() int {
 func (h *Hub) Broadcast(e core.Event) {
 	var homes map[string]service.EventHome
 	resolved := false
-	for _, c := range h.snapshot() {
+	conns := h.snapshot()
+	var facts map[string]core.SightFacts
+	if narrowedFor(conns, e) {
+		facts = h.facts(e)
+	}
+	for _, c := range conns {
 		if e.Type == core.EventProjectAccessChanged && c.actor.TenantID == e.TenantID {
 			c.recheck.Store(true)
+		}
+		if !inSight(c.actor, e, facts) {
+			continue
 		}
 		if !resolved && c.entitled(e) && service.EventConfined(c.actor, e) {
 			homes, resolved = h.resolve(e), true
@@ -229,6 +237,17 @@ func (h *Hub) resolve(e core.Event) map[string]service.EventHome {
 		return nil
 	}
 	return homes
+}
+
+// facts reads what a visibility mode decides the task of e by, or nothing
+// when it cannot, which keeps the event from every narrowed connection.
+func (h *Hub) facts(e core.Event) map[string]core.SightFacts {
+	h.mu.RLock()
+	r := h.homes
+	h.mu.RUnlock()
+	ctx, cancel := context.WithTimeout(context.Background(), resolveTimeout)
+	defer cancel()
+	return readFacts(ctx, r, e.TenantID, []core.Event{e})
 }
 
 // Pump broadcasts every event from src until it closes or ctx is cancelled.

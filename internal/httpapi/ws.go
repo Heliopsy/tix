@@ -319,9 +319,13 @@ func (s *EventStream) replay(ctx context.Context, c *wsConn, sub *subscription) 
 			return false
 		}
 		homes := s.homesFor(ctx, c, events)
+		var facts map[string]core.SightFacts
+		if c.actor.Sight.Narrowed() {
+			facts = readFacts(ctx, s.log, c.actor.TenantID, events)
+		}
 		for i := range events {
 			cursor = events[i].Seq
-			if !c.entitled(events[i]) || !sub.filter.Matches(events[i]) {
+			if !c.entitled(events[i]) || !sub.filter.Matches(events[i]) || !inSight(c.actor, events[i], facts) {
 				continue
 			}
 			events[i] = service.ConfineEvent(c.actor, events[i], homes)

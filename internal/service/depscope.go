@@ -40,22 +40,26 @@ func (l *Local) hideUnreadableNames(ctx context.Context, tasks ...*core.Task) er
 		return nil
 	}
 	var homes map[string]store.TaskHome
+	var inSight func(string) bool
 	if err := l.read(ctx, actor, func(tx store.Tx) error {
-		homes, err = tx.TaskHomes(ctx, ids)
+		if homes, err = tx.TaskHomes(ctx, ids); err != nil {
+			return err
+		}
+		inSight, err = sightKeeps(ctx, tx, actor.Sight, ids)
 		return err
 	}); err != nil {
 		return err
 	}
 	readable := taskReader(l.policy, actor)
 	visible := map[string]bool{}
-	for _, home := range homes {
-		if readable(home.ProjectID, home.Level) {
+	for id, home := range homes {
+		if readable(home.ProjectID, home.Level) && inSight(id) {
 			visible[home.Ref] = true
 		}
 	}
 	readableID := func(id string) bool {
 		home, ok := homes[id]
-		return ok && readable(home.ProjectID, home.Level)
+		return ok && readable(home.ProjectID, home.Level) && inSight(id)
 	}
 	named := func(id string) string {
 		if id == "" || readableID(id) {
@@ -89,7 +93,7 @@ func (l *Local) readableTree(ctx context.Context, tree []core.Task) ([]core.Task
 	kept := map[string]bool{tree[0].ID: true}
 	out := tree[:1]
 	for _, t := range tree[1:] {
-		if kept[t.ParentID] && readable(t.ProjectID, t.Level) {
+		if kept[t.ParentID] && readable(t.ProjectID, t.Level) && actor.Sight.AdmitsTask(&t) {
 			kept[t.ID] = true
 			out = append(out, t)
 		}
