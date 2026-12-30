@@ -643,14 +643,11 @@ func TestNoCLIGapRemains(t *testing.T) {
 //
 // Both stood at one for a change while access.explain had its API and command
 // line and waited for its browser screen.
-//
-// The browser stands at eight while the instance sign-in providers have their
-// API and command line and wait for the screens of the follow-up change.
 func TestGapsStandWhereTheyAreRecorded(t *testing.T) {
 	t.Parallel()
 	want := map[capability.Surface]int{
 		capability.SurfaceTUI: 0,
-		capability.SurfaceWeb: 8,
+		capability.SurfaceWeb: 0,
 		capability.SurfaceCLI: len(recordedCLIGaps),
 	}
 	got := map[capability.Surface]int{}

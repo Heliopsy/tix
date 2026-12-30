@@ -21,7 +21,11 @@ const initialCredentialsCookie = "tix_initial_credentials" // #nosec G101 -- a c
 // and the users of any tenant.
 func (h *handler) globalRoutes() []route {
 	return []route{
-		get(RouteGlobal, "globaladmin.html", h.showGlobal, "ListTenants", "ListGlobalAdmins", "ListAccounts"),
+		get(RouteGlobal, "globaladmin.html", h.showGlobal, "ListTenants", "ListGlobalAdmins", "ListAccounts",
+			"ListInstanceSSOProviders"),
+		post(RouteGlobalSSO, h.createInstanceSSO, "CreateInstanceSSOProvider"),
+		post(RouteGlobalSSOUpdate, h.updateInstanceSSO, "UpdateInstanceSSOProvider"),
+		post(RouteGlobalSSODelete, h.deleteInstanceSSO, "DeleteInstanceSSOProvider"),
 		post(RouteGlobalTenants, h.createTenant, "CreateTenant"),
 		post(RouteGlobalTenantRename, h.renameTenant, "UpdateTenant"),
 		post(RouteGlobalTenantDelete, h.deleteTenant, "DeleteTenant"),
@@ -56,6 +60,12 @@ type globalView struct {
 	// accountSuggestions of them; AccountsCapped says there are more.
 	Accounts       []core.TenantAccount
 	AccountsCapped bool
+	// Instances are the instance sign-in providers tenants may opt in to.
+	Instances []core.InstanceSSOProvider
+	// InstanceKinds are the kinds an instance provider may be.
+	InstanceKinds []core.SSOKind
+	// RedirectURL is the address to register with an instance provider.
+	RedirectURL string
 }
 
 // AccountLimit is the most accounts the create tenant dialog suggests.
@@ -126,8 +136,13 @@ func (h *handler) showGlobal(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	instances, err := h.svc.ListInstanceSSOProviders(r.Context())
+	if err != nil {
+		return err
+	}
 	actor, _ := core.ActorFrom(r.Context())
-	data := globalView{Admins: admins, Pager: newPager(r, RouteGlobal, next, len(tenants), "tenants", SizeParam).counted(pos, size),
+	data := globalView{Instances: instances, InstanceKinds: core.SSOInstanceKinds,
+		RedirectURL: baseURL(r) + RouteSSOCallback, Admins: admins, Pager: newPager(r, RouteGlobal, next, len(tenants), "tenants", SizeParam).counted(pos, size),
 		Credentials: credentialSecrets(readOneTimeCookie(w, r, initialCredentialsCookie, RouteGlobal)),
 		AdminRows:   adminRowsOf(dialogOf(r).For("tenant-new")), MaxAdmins: core.MaxTenantAdmins,
 		Accounts: accounts, AccountsCapped: more != ""}

@@ -65,6 +65,88 @@
 {{end}}
 </ul>
 
+<div class="pagehead">
+  <div class="pagehead-title"><div class="headtip"><h2>{{t "Instance sign-in providers"}}</h2>{{template "tip" (tip "Instance sign-in providers" "An OIDC or GitHub provider defined once for every tenant. A tenant with the instance-sso flag on opts in on its Single sign-on screen and maps the provider's groups to its own roles, ceilings and project grants." "docs/sso.md")}}</div></div>
+  <div class="pagehead-tools">{{template "dlg-open" (opener "instance-sso-new" (t "Add an instance provider") "plus" "secondary" .Here)}}</div>
+</div>
+<p class="meta">{{t "Register this address as the redirect URL, and the same path on every tenant domain that will use the provider:"}} <code>{{$v.RedirectURL}}</code></p>
+<ul class="reclist rows" id="instance-providers">
+{{range $v.Instances}}
+  <li class="recrow{{if not .Enabled}} is-off{{end}}" id="instance-{{.Key}}">
+    <span class="recrow-main">
+      <span class="recrow-title">{{.DisplayName}} <code>{{.Key}}</code></span>
+      <span class="recrow-meta">
+        <code class="evchip">{{.Kind}}</code>
+        {{if .Issuer}}<span class="mono">{{.Issuer}}</span>{{end}}
+        <span class="muted">{{t "client"}} <code>{{.ClientID}}</code></span>
+        <span class="muted">{{if .SecretSet}}{{t "secret set"}}{{with .SecretHint}} (&hellip;{{.}}){{end}}{{else}}{{t "no secret"}}{{end}}</span>
+        {{with .GroupsClaim}}<span class="muted">{{t "Groups claim"}} <code>{{.}}</code></span>{{end}}
+        {{range .AllowedDomains}}<code class="evchip">@{{.}}</code>{{end}}
+        {{range .AllowedOrgs}}<code class="evchip">{{.}}</code>{{end}}
+      </span>
+    </span>
+    <span class="pill status {{if .Enabled}}done{{else}}cancelled{{end}}">{{if .Enabled}}{{t "enabled"}}{{else}}{{t "off"}}{{end}}</span>
+    <span class="recrow-act">{{template "dlg-open" ((opener (print "instance-sso-edit-" .ID) (t "Edit") "" "secondary small" $.Here).Named (t "Edit %s" .DisplayName))}}</span>
+    <span class="recrow-act">{{template "dlg-open" ((opener (print "instance-sso-delete-" .ID) (t "Delete") "" "danger small" $.Here).Named (t "Delete %s" .DisplayName))}}</span>
+  </li>
+{{else}}
+  <li class="empty">
+    <p class="empty-title">{{t "No instance providers"}}</p>
+    <p>{{t "Every tenant configures its own providers."}}</p>
+    {{template "dlg-open" (opener "instance-sso-new" (t "Add an instance provider") "plus" "" $.Here)}}
+  </li>
+{{end}}
+</ul>
+
+{{$nd := .Dialog.For "instance-sso-new"}}
+{{$ns := shell "instance-sso-new" (t "Add an instance provider") "" .Dialog .Here}}
+{{template "dlg-start" $ns}}
+<form method="post" action="/admin/global/sso">
+  {{template "csrf" .CSRF}}
+  {{with $nd.Errors.On ""}}{{template "field-error" .}}{{end}}
+  <label for="instance-new-key">{{t "Key"}}</label>
+  <input id="instance-new-key" name="key" value="{{$nd.Value "key"}}" required pattern="[a-z0-9][a-z0-9-]*" maxlength="32"{{$nd.Errors.Attrs "key"}}>
+  {{with $nd.Errors.On "key"}}{{template "field-error" .}}{{end}}
+  <label for="instance-new-kind">{{t "Kind"}}</label>
+  <select id="instance-new-kind" name="kind">{{range $v.InstanceKinds}}<option value="{{.}}"{{if eq (printf "%s" .) ($nd.Value "kind")}} selected{{end}}>{{.}}</option>{{end}}</select>
+  {{with $nd.Errors.On "kind"}}{{template "field-error" .}}{{end}}
+  <label for="instance-new-display_name">{{t "Button name"}}</label>
+  <input id="instance-new-display_name" name="display_name" value="{{$nd.Value "display_name"}}"{{$nd.Errors.Attrs "display_name"}}>
+  {{with $nd.Errors.On "display_name"}}{{template "field-error" .}}{{end}}
+  {{template "instance-sso-fields" (instanceSSOForm $nd "instance-new" nil)}}
+  <div class="actiondlg-foot">{{template "dlg-cancel" $ns.Back}}<button type="submit">{{t "Add provider"}}</button></div>
+</form>
+{{template "dlg-end"}}
+
+{{range $v.Instances}}
+{{$d := $.Dialog.For (print "instance-sso-edit-" .ID)}}
+{{$sh := shell (print "instance-sso-edit-" .ID) (t "Edit %s" .DisplayName) "" $.Dialog $.Here}}
+{{template "dlg-start" $sh}}
+<form method="post" action="/admin/global/sso/update">
+  {{template "csrf" $.CSRF}}
+  <input type="hidden" name="id" value="{{.ID}}">
+  <input type="hidden" name="kind" value="{{.Kind}}">
+  {{with $d.Errors.On ""}}{{template "field-error" .}}{{end}}
+  <label for="{{.ID}}-display_name">{{t "Button name"}}</label>
+  <input id="{{.ID}}-display_name" name="display_name" value="{{$d.Or "display_name" .DisplayName}}"{{$d.Errors.Attrs "display_name"}}>
+  {{with $d.Errors.On "display_name"}}{{template "field-error" .}}{{end}}
+  {{template "instance-sso-fields" (instanceSSOForm $d .ID .)}}
+  <div class="actiondlg-foot">{{template "dlg-cancel" $sh.Back}}<button type="submit">{{t "Save provider"}}</button></div>
+</form>
+{{template "dlg-end"}}
+
+{{$del := shell (print "instance-sso-delete-" .ID) (t "Delete %s?" .DisplayName) "confirm" $.Dialog $.Here}}
+{{template "dlg-start" $del}}
+<form method="post" action="/admin/global/sso/delete">
+  {{template "csrf" $.CSRF}}
+  <input type="hidden" name="id" value="{{.ID}}">
+  {{with ($.Dialog.For (print "instance-sso-delete-" .ID)).Errors.On ""}}{{template "field-error" .}}{{end}}
+  <p>{{t "Every tenant that opted in is opted out first: sign-ins through it stop, the roles its mappings set go back and the ceilings and project grants they wrote are cleared, each recorded in that tenant's audit log."}}</p>
+  <div class="actiondlg-foot">{{template "dlg-cancel" $del.Back}}<button class="danger" type="submit">{{t "Delete %s" .DisplayName}}</button></div>
+</form>
+{{template "dlg-end"}}
+{{end}}
+
 {{range $v.Tenants}}
 {{$sh := shell (print "tenant-rename-" .Tenant.Key) (t "Rename %s" .Tenant.Name) "" $.Dialog $.Here}}
 {{$d := $.Dialog.For (print "tenant-rename-" .Tenant.Key)}}
@@ -147,4 +229,47 @@
   <div class="actiondlg-foot">{{template "dlg-cancel" $sh.Back}}<button type="submit">{{t "Create tenant"}}</button></div>
 </form>
 {{template "dlg-end"}}
+{{end}}
+
+{{/* instance-sso-fields are the settings the new and edit dialogs of an
+     instance provider share. */}}
+{{define "instance-sso-fields"}}{{$d := .Dialog}}{{$p := .Provider}}{{$id := .ID}}
+  <label for="{{$id}}-issuer">{{t "Issuer URL (OIDC)"}}</label>
+  <input id="{{$id}}-issuer" name="issuer" type="url" value="{{$d.Or "issuer" $p.Issuer}}"{{$d.Errors.Attrs "issuer"}}>
+  {{with $d.Errors.On "issuer"}}{{template "field-error" .}}{{end}}
+  <label for="{{$id}}-client_id">{{t "Client ID"}}</label>
+  <input id="{{$id}}-client_id" name="client_id" value="{{$d.Or "client_id" $p.ClientID}}"{{$d.Errors.Attrs "client_id"}}>
+  {{with $d.Errors.On "client_id"}}{{template "field-error" .}}{{end}}
+  <div class="field-label">
+    <label for="{{$id}}-client_secret">{{t "Client secret"}}</label>
+    {{template "field-info" "Sealed with the server's key as soon as it is saved and never shown again, to tenants least of all. Leave it blank when editing to keep the stored one."}}
+  </div>
+  <input id="{{$id}}-client_secret" name="client_secret" type="password" autocomplete="new-password"{{$d.Errors.Attrs "client_secret"}}>
+  {{with $d.Errors.On "client_secret"}}{{template "field-error" .}}{{end}}
+  <label for="{{$id}}-scopes">{{t "Scopes, comma separated (OIDC)"}}</label>
+  <input id="{{$id}}-scopes" name="scopes" value="{{$d.Or "scopes" (join $p.Scopes)}}" placeholder="{{"openid, profile, email"}}"{{$d.Errors.Attrs "scopes"}}>
+  {{with $d.Errors.On "scopes"}}{{template "field-error" .}}{{end}}
+  <div class="sso-claims">
+    <label for="{{$id}}-email_claim">{{t "Email claim"}}<input id="{{$id}}-email_claim" name="email_claim" value="{{$d.Or "email_claim" $p.EmailClaim}}" placeholder="{{"email"}}"></label>
+    <label for="{{$id}}-name_claim">{{t "Name claim"}}<input id="{{$id}}-name_claim" name="name_claim" value="{{$d.Or "name_claim" $p.NameClaim}}" placeholder="{{"name"}}"></label>
+    <label for="{{$id}}-username_claim">{{t "Username claim"}}<input id="{{$id}}-username_claim" name="username_claim" value="{{$d.Or "username_claim" $p.UsernameClaim}}" placeholder="{{"preferred_username"}}"></label>
+    <label for="{{$id}}-groups_claim">{{t "Groups claim"}}<input id="{{$id}}-groups_claim" name="groups_claim" value="{{$d.Or "groups_claim" $p.GroupsClaim}}" placeholder="{{"groups"}}"></label>
+  </div>
+  {{with $d.Errors.On "email_claim"}}{{template "field-error" .}}{{end}}
+  <label for="{{$id}}-allowed_orgs">{{t "Allowed GitHub organisations, comma separated"}}</label>
+  <input id="{{$id}}-allowed_orgs" name="allowed_orgs" value="{{$d.Or "allowed_orgs" (join $p.AllowedOrgs)}}"{{$d.Errors.Attrs "allowed_orgs"}}>
+  {{with $d.Errors.On "allowed_orgs"}}{{template "field-error" .}}{{end}}
+  <label for="{{$id}}-web_url">{{t "GitHub Enterprise address and API address"}}</label>
+  <div class="sso-claims">
+    <input id="{{$id}}-web_url" name="web_url" type="url" value="{{$d.Or "web_url" $p.WebURL}}" placeholder="{{"https://github.example.com"}}" aria-label="{{t "GitHub Enterprise address"}}">
+    <input id="{{$id}}-api_url" name="api_url" type="url" value="{{$d.Or "api_url" $p.APIURL}}" placeholder="{{"https://github.example.com/api/v3"}}" aria-label="{{t "GitHub Enterprise API address"}}">
+  </div>
+  {{with $d.Errors.On "web_url"}}{{template "field-error" .}}{{end}}
+  <label for="{{$id}}-allowed_domains">{{t "Allowed email domains, comma separated"}}</label>
+  <input id="{{$id}}-allowed_domains" name="allowed_domains" value="{{$d.Or "allowed_domains" (join $p.AllowedDomains)}}" placeholder="{{"example.com"}}"{{$d.Errors.Attrs "allowed_domains"}}>
+  {{with $d.Errors.On "allowed_domains"}}{{template "field-error" .}}{{end}}
+  <label for="{{$id}}-mfa_values">{{t "Second factor amr or acr values, comma separated"}}</label>
+  <input id="{{$id}}-mfa_values" name="mfa_values" value="{{$d.Or "mfa_values" (join $p.MFAValues)}}" placeholder="{{"mfa"}}"{{$d.Errors.Attrs "mfa_values"}}>
+  {{with $d.Errors.On "mfa_values"}}{{template "field-error" .}}{{end}}
+  <label for="{{$id}}-enabled"><input id="{{$id}}-enabled" type="checkbox" name="enabled" value="1"{{if $d.Checked "enabled" $p.Enabled}} checked{{end}}> {{t "Enabled"}}</label>
 {{end}}

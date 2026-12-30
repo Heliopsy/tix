@@ -70,6 +70,47 @@
 </ul>
 <p class="meta">{{t "A stored client secret is never displayed; to replace one, type the new secret into the provider's edit dialog."}}</p>
 
+{{if .Data.InstanceOn}}
+<section id="instance-providers" aria-labelledby="instance-providers-h">
+<div class="headtip"><h2 id="instance-providers-h">{{t "Instance providers"}}</h2>{{template "tip" (tip "Instance providers" "Providers the instance operator defines once for every tenant. Opting in adds one as a Sign in with button here, and this tenant alone decides what its groups mean: roles, ceilings and project grants. No other tenant sees this tenant's opt-in or mapping." "docs/sso.md")}}</div>
+<ul class="reclist rows">
+{{range .Data.OptIns}}
+  <li class="recrow{{if not .OptedIn}} is-off{{end}}" id="optin-{{.Key}}">
+    <span class="recrow-main">
+      <span class="recrow-title">{{.DisplayName}} <code>{{.Key}}</code></span>
+      <span class="recrow-meta">
+        <code class="evchip">{{.Kind}}</code>
+        {{if .Issuer}}<span class="mono">{{.Issuer}}</span>{{end}}
+        {{range .InstanceDomains}}<code class="evchip">@{{.}}</code>{{end}}
+        {{if .OptedIn}}
+        <span class="muted">{{if .AutoCreate}}{{t "creates accounts as %s" (printf "%s" .DefaultRole)}}{{else}}{{t "invited people only"}}{{end}}</span>
+        {{if .TrustMFA}}<span class="muted">{{t "trusts the provider's second factor"}}</span>{{end}}
+        {{range .AllowedDomains}}<code class="evchip">@{{.}}</code>{{end}}
+        {{end}}
+      </span>
+      {{if .OptedIn}}
+      {{with .Mapping}}<span class="recrow-meta"><span class="muted">{{t "Groups to roles"}}</span> <code class="optin-roles">{{.}}</code></span>{{end}}
+      {{with .Projects}}<span class="recrow-meta"><span class="muted">{{t "Groups to project grants"}}</span> <code class="optin-projects">{{.}}</code></span>{{end}}
+      {{end}}
+    </span>
+    <span class="pill status {{if and .OptedIn .Enabled}}done{{else}}cancelled{{end}}">{{if not .OptedIn}}{{t "not opted in"}}{{else if .Enabled}}{{t "opted in"}}{{else}}{{t "off"}}{{end}}</span>
+    {{if .OptedIn}}
+    <span class="recrow-act">{{template "dlg-open" ((opener (print "sso-optin-" .Key) (t "Edit") "" "secondary small" $.Here).Named (t "Edit the opt-in to %s" .DisplayName))}}</span>
+    <span class="recrow-act">{{template "dlg-open" ((opener (print "sso-optout-" .Key) (t "Opt out") "" "danger small" $.Here).Named (t "Opt out of %s" .DisplayName))}}</span>
+    {{else}}
+    <span class="recrow-act">{{template "dlg-open" ((opener (print "sso-optin-" .Key) (t "Opt in") "plus" "small" $.Here).Named (t "Opt in to %s" .DisplayName))}}</span>
+    {{end}}
+  </li>
+{{else}}
+  <li class="empty">
+    <p class="empty-title">{{t "No instance providers"}}</p>
+    <p>{{t "The instance operator has not defined any providers for tenants to opt in to."}}</p>
+  </li>
+{{end}}
+</ul>
+</section>
+{{end}}
+
 <div class="headtip"><h2>{{t "Password sign-in"}}</h2>{{template "tip" (tip "Password sign-in" "Disabled, people of this tenant sign in only through its providers. A global admin can still sign in with a password, which is the way back in if a provider breaks. API tokens and SSH keys keep working either way." "docs/sso.md")}}</div>
 <form method="post" action="/admin/sso/password" class="sso-password">
   {{template "csrf" .CSRF}}
@@ -100,6 +141,54 @@
   <div class="actiondlg-foot">{{template "dlg-cancel" $sh.Back}}<button type="submit">{{t "Add provider"}}</button></div>
 </form>
 {{template "dlg-end"}}
+
+{{range .Data.OptIns}}
+{{$d := $.Dialog.For (print "sso-optin-" .Key)}}
+{{$sh := shell (print "sso-optin-" .Key) (t "Opt in to %s" .DisplayName) "" $.Dialog $.Here}}
+{{template "dlg-start" $sh}}
+<form method="post" action="/admin/sso/instance">
+  {{template "csrf" $.CSRF}}
+  <input type="hidden" name="key" value="{{.Key}}">
+  {{with $d.Errors.On ""}}{{template "field-error" .}}{{end}}
+  <p class="muted">{{t "Register this tenant's redirect URL with the provider too, if the instance operator has not:"}} <code>{{$.Data.RedirectURL}}</code></p>
+  <div class="field-label">
+    <label for="optin-{{.Key}}-role_mapping">{{t "Groups to roles"}}</label>
+    {{template "field-info" "One group=role per line, for example corp-admins=admin. A person in a mapped group gets the highest role mapped, at every sign-in here. A role set by hand is never replaced."}}
+    {{if $.Ceilings}}{{template "field-info" "Add :level after the role, as in contractors=member:internal, to give the group an access level ceiling as well."}}{{end}}
+  </div>
+  <textarea id="optin-{{.Key}}-role_mapping" name="role_mapping" rows="3"{{$d.Errors.Attrs "role_mapping"}}>{{$d.Or "role_mapping" .Mapping}}</textarea>
+  {{with $d.Errors.On "role_mapping"}}{{template "field-error" .}}{{end}}
+  <div class="field-label">
+    <label for="optin-{{.Key}}-project_mapping">{{t "Groups to project grants"}}</label>
+    {{template "field-info" "One group=project:role per line, for example eng=web:member, or eng=web:member:internal with a ceiling. A person in the group gets that grant on the project at every sign-in here, and loses it when they leave the group. A grant set by hand is never replaced."}}
+  </div>
+  <textarea id="optin-{{.Key}}-project_mapping" name="project_mapping" rows="3"{{$d.Errors.Attrs "project_mapping"}}>{{$d.Or "project_mapping" .Projects}}</textarea>
+  {{with $d.Errors.On "project_mapping"}}{{template "field-error" .}}{{end}}
+  <label for="optin-{{.Key}}-allowed_domains">{{t "Allowed email domains, comma separated"}}</label>
+  <input id="optin-{{.Key}}-allowed_domains" name="allowed_domains" value="{{$d.Or "allowed_domains" (join .AllowedDomains)}}" placeholder="{{"example.com"}}"{{$d.Errors.Attrs "allowed_domains"}}>
+  {{with $d.Errors.On "allowed_domains"}}{{template "field-error" .}}{{end}}
+  <label for="optin-{{.Key}}-default_role">{{t "Role for a new account"}}</label>
+  <select id="optin-{{.Key}}-default_role" name="default_role">{{$role := $d.Or "default_role" (printf "%s" .DefaultRole)}}{{range $.Data.Roles}}<option value="{{.}}"{{if eq (printf "%s" .) $role}} selected{{end}}>{{.}}</option>{{end}}</select>
+  {{with $d.Errors.On "default_role"}}{{template "field-error" .}}{{end}}
+  <label for="optin-{{.Key}}-auto_create"><input id="optin-{{.Key}}-auto_create" type="checkbox" name="auto_create" value="1"{{if $d.Checked "auto_create" .AutoCreate}} checked{{end}}> {{t "Create an account for a verified email nobody holds"}}</label>
+  <label for="optin-{{.Key}}-trust_mfa"><input id="optin-{{.Key}}-trust_mfa" type="checkbox" name="trust_mfa" value="1"{{if $d.Checked "trust_mfa" .TrustMFA}} checked{{end}}> {{t "Skip the tenant's second factor when the provider reports one (OIDC, SAML)"}}</label>
+  <label for="optin-{{.Key}}-enabled"><input id="optin-{{.Key}}-enabled" type="checkbox" name="enabled" value="1"{{if $d.Checked "enabled" (or (not .OptedIn) .Enabled)}} checked{{end}}> {{t "Enabled"}}</label>
+  <div class="actiondlg-foot">{{template "dlg-cancel" $sh.Back}}<button type="submit">{{if .OptedIn}}{{t "Save opt-in"}}{{else}}{{t "Opt in"}}{{end}}</button></div>
+</form>
+{{template "dlg-end"}}
+{{if .OptedIn}}
+{{$out := shell (print "sso-optout-" .Key) (t "Opt out of %s?" .DisplayName) "confirm" $.Dialog $.Here}}
+{{template "dlg-start" $out}}
+<form method="post" action="/admin/sso/instance/opt-out">
+  {{template "csrf" $.CSRF}}
+  <input type="hidden" name="key" value="{{.Key}}">
+  {{with ($.Dialog.For (print "sso-optout-" .Key)).Errors.On ""}}{{template "field-error" .}}{{end}}
+  <p>{{t "Sign-ins through it stop at once. Every role its mapping set goes back to the role held before, and every ceiling and project grant it wrote is cleared. Roles, ceilings and grants set by hand stay."}}</p>
+  <div class="actiondlg-foot">{{template "dlg-cancel" $out.Back}}<button class="danger" type="submit">{{t "Opt out of %s" .DisplayName}}</button></div>
+</form>
+{{template "dlg-end"}}
+{{end}}
+{{end}}
 
 {{range .Data.Providers}}
 {{$d := $.Dialog.For (print "sso-edit-" .ID)}}

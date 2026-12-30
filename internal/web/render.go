@@ -308,6 +308,7 @@ func funcs(style output.TimeStyle) template.FuncMap {
 		"absolute":         style.Absolute,
 		"join":             joinValues,
 		"ssoForm":          newSSOForm,
+		"instanceSSOForm":  newInstanceSSOForm,
 		"bytesize":         core.ByteSize,
 		"scopes":           joinScopes,
 		"counts":           formatCounts,
