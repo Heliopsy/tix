@@ -75,4 +75,6 @@ task. The main [skills/tix/SKILL.md](../skills/tix/SKILL.md) is for an agent alr
 | [openspec/specs/](../openspec/specs/) | The normative behaviour contract |
 | [AGENTS.md](../AGENTS.md) | Coding standards and architecture invariants |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | Build, test and pull request process |
+| [CONTRIBUTORS.md](../CONTRIBUTORS.md) | Who helped, and how to get on the list |
+| [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) | What we expect of each other |
 | [SECURITY.md](../SECURITY.md) | Reporting a vulnerability, and deployment notes |
