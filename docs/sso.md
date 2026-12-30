@@ -664,4 +664,5 @@ until they expire, and `sso_handoffs` the hashed codes an app sign-in handed out
 expire. `instance_sso_providers` holds the instance providers and belongs to no tenant; a tenant that opts in
 gets an `sso_providers` row naming it in `instance_provider_id`, holding only the tenant's switches and mapping.
 `tenant_members.role_source` and `role_base`, and `project_grants.source`, record which mapping wrote a role or
-a grant, as `tenant_members.ceiling_source` does for a ceiling. The v1 columns `users.sso_provider` and `users.sso_subject`, which nothing used, are gone.
+a grant, as `tenant_members.ceiling_source` does for a ceiling. The v1 columns `users.sso_provider` and
+`users.sso_subject`, which nothing used, are gone.
