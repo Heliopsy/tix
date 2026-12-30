@@ -15,6 +15,11 @@ import (
 // and when every mode is grant, and the flag's state comes with it. The
 // definitions are written down in openspec/changes/agent-visibility/design.md.
 func (l *Local) sightIn(ctx context.Context, tx store.Tx, actor *core.Actor) (*core.Sight, bool, error) {
+	return l.sightWith(ctx, tx, actor, presentedBy(tx, actor))
+}
+
+// sightWith is sightIn with the presented token read through tok.
+func (l *Local) sightWith(ctx context.Context, tx store.Tx, actor *core.Actor, tok *presented) (*core.Sight, bool, error) {
 	if actor == nil || actor.Kind == core.ActorSystem || actor.TenantID == "" {
 		return nil, false, nil
 	}
@@ -28,11 +33,13 @@ func (l *Local) sightIn(ctx context.Context, tx store.Tx, actor *core.Actor) (*c
 	}
 	modes := []core.VisibilityMode{own}
 	if actor.TokenID != "" {
-		token, err := tx.TokenVisibility(ctx, actor.TokenID)
+		token, err := tok.token(ctx)
 		if err != nil {
 			return nil, true, err
 		}
-		modes = append(modes, token)
+		if token != nil {
+			modes = append(modes, token.Visibility.Or())
+		}
 	}
 	return core.NewSight(actor.TenantID, actor.ID, modes...), true, nil
 }

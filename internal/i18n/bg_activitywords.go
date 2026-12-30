@@ -26,6 +26,7 @@ func init() {
 		"%s updated %s":                        "%s обнови %s",
 		"%s updated %s on %s":                  "%s обнови %s на %s",
 
+		"Access explain":           "Достъп: обяснение",
 		"Actor avatar remove":      "Аватар: премахване",
 		"Actor avatar set":         "Аватар: задаване",
 		"Actor create":             "Актьор: създаване",

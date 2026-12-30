@@ -113,15 +113,21 @@ func (l *Local) accessOf(ctx context.Context, actor *core.Actor) (access, error)
 
 // accessIn reads what narrows the actor through tx.
 func (l *Local) accessIn(ctx context.Context, tx store.Tx, actor *core.Actor) (access, error) {
-	scopes, err := projectScopesIn(ctx, tx, actor)
+	return l.accessWith(ctx, tx, actor, presentedBy(tx, actor))
+}
+
+// accessWith reads what narrows the actor through tx, the token it presented
+// read through tok.
+func (l *Local) accessWith(ctx context.Context, tx store.Tx, actor *core.Actor, tok *presented) (access, error) {
+	scopes, err := projectScopesWith(ctx, tx, actor, tok)
 	if err != nil {
 		return access{}, err
 	}
-	levels, on, err := l.levelsIn(ctx, tx, actor)
+	levels, on, err := l.levelsWith(ctx, tx, actor, tok)
 	if err != nil {
 		return access{}, err
 	}
-	sight, sightOn, err := l.sightIn(ctx, tx, actor)
+	sight, sightOn, err := l.sightWith(ctx, tx, actor, tok)
 	if err != nil {
 		return access{}, err
 	}
@@ -212,14 +218,20 @@ func mayBeNarrowed(actor *core.Actor) bool {
 // and its agent's owner, so an agent cannot reach a project, or do more in
 // one, than the person behind it.
 func projectScopesIn(ctx context.Context, tx store.Tx, actor *core.Actor) (core.ProjectScopes, error) {
+	return projectScopesWith(ctx, tx, actor, presentedBy(tx, actor))
+}
+
+// projectScopesWith is projectScopesIn with the presented token read
+// through tok.
+func projectScopesWith(ctx context.Context, tx store.Tx, actor *core.Actor, tok *presented) (core.ProjectScopes, error) {
 	if !mayBeNarrowed(actor) {
 		return nil, nil
 	}
-	out, err := ownProjectScopes(ctx, tx, actor)
+	out, err := ownProjectScopes(ctx, tx, actor, tok)
 	if err != nil || actor.TokenID == "" {
 		return out, err
 	}
-	people, err := tokenPeople(ctx, tx, actor)
+	people, err := tokenPeople(ctx, tx, tok)
 	if err != nil {
 		return nil, err
 	}
@@ -235,7 +247,7 @@ func projectScopesIn(ctx context.Context, tx store.Tx, actor *core.Actor) (core.
 
 // ownProjectScopes is what the actor's own grants and the tenant's
 // restrictions let it do in each project.
-func ownProjectScopes(ctx context.Context, tx store.Tx, actor *core.Actor) (core.ProjectScopes, error) {
+func ownProjectScopes(ctx context.Context, tx store.Tx, actor *core.Actor, tok *presented) (core.ProjectScopes, error) {
 	found, err := tx.ProjectStanding(ctx, actor.ID)
 	if err != nil {
 		return nil, err
@@ -245,7 +257,7 @@ func ownProjectScopes(ctx context.Context, tx store.Tx, actor *core.Actor) (core
 	}
 	standing := authz.ProjectStanding{Restricted: found.Restricted, Direct: found.Direct, Groups: found.Groups}
 	if actor.TokenID != "" {
-		if err := tokenStanding(ctx, tx, actor, &standing); err != nil {
+		if err := tokenStanding(ctx, tx, actor, tok, &standing); err != nil {
 			return nil, err
 		}
 	}
@@ -254,12 +266,9 @@ func ownProjectScopes(ctx context.Context, tx store.Tx, actor *core.Actor) (core
 
 // tokenPeople are the people the token the actor authenticated with answers
 // to besides its own actor.
-func tokenPeople(ctx context.Context, tx store.Tx, actor *core.Actor) ([]string, error) {
-	tok, err := tx.GetToken(ctx, actor.TokenID)
-	if core.IsKind(err, core.KindNotFound) {
-		return nil, nil
-	}
-	if err != nil {
+func tokenPeople(ctx context.Context, tx store.Tx, presented *presented) ([]string, error) {
+	tok, err := presented.token(ctx)
+	if err != nil || tok == nil {
 		return nil, err
 	}
 	holder, err := tx.GetActor(ctx, tok.ActorID)
@@ -290,7 +299,7 @@ func personProjectScopes(ctx context.Context, tx store.Tx, personID string) (cor
 // tokenStanding fills in what a token's owner adds to the standing: a tenant
 // admin behind it is never narrowed, and a person's own token may be raised
 // by a grant as far as the scopes it was minted with.
-func tokenStanding(ctx context.Context, tx store.Tx, actor *core.Actor, st *authz.ProjectStanding) error {
+func tokenStanding(ctx context.Context, tx store.Tx, actor *core.Actor, presented *presented, st *authz.ProjectStanding) error {
 	owner, err := tx.GetActor(ctx, actor.ID)
 	if core.IsKind(err, core.KindNotFound) {
 		return nil
@@ -309,11 +318,8 @@ func tokenStanding(ctx context.Context, tx store.Tx, actor *core.Actor, st *auth
 		st.TenantAdmin = true
 		return nil
 	}
-	tok, err := tx.GetToken(ctx, actor.TokenID)
-	if core.IsKind(err, core.KindNotFound) {
-		return nil
-	}
-	if err != nil {
+	tok, err := presented.token(ctx)
+	if err != nil || tok == nil {
 		return err
 	}
 	if tok.IssuedBy == "" || tok.IssuedBy == tok.ActorID {
@@ -340,4 +346,38 @@ func callerHides(ctx context.Context, tx store.Tx, projectID string) (bool, erro
 		return false, err
 	}
 	return scopes.Hides(projectID), nil
+}
+
+// presented is the token an actor authenticated with, read from the store
+// once, the first time an access computation asks for it.
+type presented struct {
+	tx   store.Tx
+	id   string
+	read bool
+	tok  *core.APIToken
+	err  error
+}
+
+// presentedBy reads the token the actor presented through tx, when asked.
+func presentedBy(tx store.Tx, actor *core.Actor) *presented {
+	if actor == nil || actor.TokenID == "" {
+		return &presented{read: true}
+	}
+	return &presented{tx: tx, id: actor.TokenID}
+}
+
+// presentedAs is a token known already, such as one an explanation supposes.
+func presentedAs(tok *core.APIToken) *presented { return &presented{read: true, tok: tok} }
+
+// token is the presented token, nil for none or one the store does not hold.
+func (p *presented) token(ctx context.Context) (*core.APIToken, error) {
+	if p.read {
+		return p.tok, p.err
+	}
+	p.read = true
+	p.tok, p.err = p.tx.GetToken(ctx, p.id)
+	if core.IsKind(p.err, core.KindNotFound) {
+		p.tok, p.err = nil, nil
+	}
+	return p.tok, p.err
 }

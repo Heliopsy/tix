@@ -1166,6 +1166,10 @@ func (f *fakeService) SetAgentOwner(context.Context, string, core.SetAgentOwnerI
 	return nil, core.Invalid("not supported by the fake")
 }
 
+func (f *fakeService) ExplainAccess(context.Context, core.AccessExplainInput) (*core.AccessExplanation, error) {
+	return nil, core.Invalid("not supported by the fake")
+}
+
 func (f *fakeService) SetAgentVisibility(context.Context, string, core.SetAgentVisibilityInput) (*core.Actor, error) {
 	return nil, core.Invalid("not supported by the fake")
 }

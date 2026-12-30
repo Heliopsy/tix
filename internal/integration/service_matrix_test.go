@@ -1907,6 +1907,26 @@ var serviceScenarios = []svcScenario{
 		},
 	},
 	{
+		name:   "explain an access decision",
+		covers: []string{"CreateProject", "CreateTask", "ExplainAccess"},
+		run: func(t *testing.T, tg target, h *matrixHarness) (sig, error) {
+			p := h.newProject(t, tg)
+			task, err := tg.svc.CreateTask(tg.ctx, core.CreateTaskInput{ProjectRef: p.Key, Title: "explained"})
+			mustf(t, tg, err, "creating the task")
+			read, err := tg.svc.ExplainAccess(tg.ctx, core.AccessExplainInput{Target: task.Ref})
+			mustf(t, tg, err, "explaining a read")
+			project, err := tg.svc.ExplainAccess(tg.ctx, core.AccessExplainInput{Target: p.Key, Action: "grant"})
+			mustf(t, tg, err, "explaining a project")
+			_, bad := tg.svc.ExplainAccess(tg.ctx, core.AccessExplainInput{Target: task.Ref, Action: "fly"})
+			_, missing := tg.svc.ExplainAccess(tg.ctx, core.AccessExplainInput{Target: p.Key + "-999"})
+			return sig{
+				"read": string(read.Verdict), "action": read.Action, "kind": read.Target.Kind,
+				"factors": len(read.Factors) > 0, "project": project.Action, "project_kind": project.Target.Kind,
+				"bad": core.KindOf(bad), "missing": core.KindOf(missing),
+			}, nil
+		},
+	},
+	{
 		name: "agent and token visibility modes round-trip",
 		covers: []string{"SetTenantFeature", "CreateAgent", "SetAgentVisibility", "GetActor", "CreateToken",
 			"ListTokens", "RotateToken", "WhoAmI"},

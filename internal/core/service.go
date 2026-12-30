@@ -660,6 +660,17 @@ type AuthService interface {
 	// the agent's tokens without token:admin, and every token acting as it is
 	// held on each request to what the owner may do now.
 	CreateAgent(ctx context.Context, in CreateAgentInput) (*Actor, error)
+	// ExplainAccess answers whether a subject may perform an action on a task
+	// or a project, and why: the verdict the real request would get (allowed,
+	// refused, or hidden as not found) and every factor the decision read, in
+	// order, from the tenant role, restricted project and deciding grant to
+	// the ceiling, task level, visibility modes, token scopes and pin, and
+	// require_claim. Subject is a handle, token:NAME or a token identifier,
+	// empty for the caller; target is a task reference or a project key;
+	// action defaults to reading the target. Explaining somebody else needs a
+	// tenant admin, a manager of the target's project, or the agent's owner,
+	// and is audited; a target the caller cannot read answers not found.
+	ExplainAccess(ctx context.Context, in AccessExplainInput) (*AccessExplanation, error)
 	// SetAgentVisibility holds an agent to a visibility mode: grant sees what
 	// its grants and ceilings allow, claimable only the tasks open to a claim
 	// now, assigned only the tasks assigned to it; under either it also sees

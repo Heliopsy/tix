@@ -14,6 +14,11 @@ import (
 // off and when nothing holds the actor below restricted. The combination
 // rule is written down in openspec/changes/task-access-levels/design.md.
 func (l *Local) levelsIn(ctx context.Context, tx store.Tx, actor *core.Actor) (*core.LevelCeilings, bool, error) {
+	return l.levelsWith(ctx, tx, actor, presentedBy(tx, actor))
+}
+
+// levelsWith is levelsIn with the presented token read through tok.
+func (l *Local) levelsWith(ctx context.Context, tx store.Tx, actor *core.Actor, tok *presented) (*core.LevelCeilings, bool, error) {
 	if actor == nil || actor.Kind == core.ActorSystem || actor.TenantID == "" {
 		return nil, false, nil
 	}
@@ -34,7 +39,7 @@ func (l *Local) levelsIn(ctx context.Context, tx store.Tx, actor *core.Actor) (*
 	if actor.TokenID == "" {
 		return out, true, nil
 	}
-	people, err := tokenPeople(ctx, tx, actor)
+	people, err := tokenPeople(ctx, tx, tok)
 	if err != nil {
 		return nil, true, err
 	}
@@ -45,12 +50,12 @@ func (l *Local) levelsIn(ctx context.Context, tx store.Tx, actor *core.Actor) (*
 		}
 		out = out.Narrow(theirs)
 	}
-	tokenCap, err := tx.TokenCeiling(ctx, actor.TokenID)
+	presented, err := tok.token(ctx)
 	if err != nil {
 		return nil, true, err
 	}
-	if tokenCap != "" {
-		out = out.Cap(tokenCap)
+	if presented != nil && presented.Ceiling != "" {
+		out = out.Cap(presented.Ceiling)
 	}
 	return out, true, nil
 }
@@ -68,28 +73,46 @@ func scopeRole(actor *core.Actor) core.Role {
 // fallback. A tenant admin reaches every level. A person who is neither a
 // member nor given a fallback reads only public tasks.
 func memberLevels(ctx context.Context, tx store.Tx, roles map[core.Role]core.AccessLevel, actorID string, fallback core.Role) (*core.LevelCeilings, error) {
+	mc, err := memberCeilingOf(ctx, tx, roles, actorID, fallback)
+	if err != nil || mc.role == core.RoleAdmin {
+		return nil, err
+	}
+	return grantCeilings(mc.tenant, mc.standing), nil
+}
+
+// memberCeiling is what one member's ceilings are made of: the role they
+// are read as, the tenant-wide ceiling and whether their own ceiling set it,
+// and the grants that replace it project by project.
+type memberCeiling struct {
+	role     core.Role
+	tenant   core.AccessLevel
+	own      bool
+	standing *store.ProjectStanding
+}
+
+// memberCeilingOf reads what memberLevels combines. A tenant admin's is read
+// no further than the role.
+func memberCeilingOf(ctx context.Context, tx store.Tx, roles map[core.Role]core.AccessLevel, actorID string, fallback core.Role) (memberCeiling, error) {
 	role, err := memberRole(ctx, tx, actorID)
 	if err != nil {
-		return nil, err
+		return memberCeiling{}, err
 	}
 	if role == "" {
 		role = fallback
 	}
+	out := memberCeiling{role: role}
 	if role == core.RoleAdmin {
-		return nil, nil
+		return out, nil
 	}
-	tenant, err := tx.MemberCeiling(ctx, actorID)
-	if err != nil {
-		return nil, err
+	if out.tenant, err = tx.MemberCeiling(ctx, actorID); err != nil {
+		return memberCeiling{}, err
 	}
-	if tenant == "" {
-		tenant = roleCeiling(roles, role)
+	out.own = out.tenant != ""
+	if !out.own {
+		out.tenant = roleCeiling(roles, role)
 	}
-	st, err := tx.ProjectStanding(ctx, actorID)
-	if err != nil {
-		return nil, err
-	}
-	return grantCeilings(tenant, st), nil
+	out.standing, err = tx.ProjectStanding(ctx, actorID)
+	return out, err
 }
 
 // roleCeiling is a tenant role's ceiling: the tenant's own setting, else the
@@ -114,21 +137,50 @@ func roleCeiling(roles map[core.Role]core.AccessLevel, role core.Role) core.Acce
 func grantCeilings(tenant core.AccessLevel, st *store.ProjectStanding) *core.LevelCeilings {
 	out := &core.LevelCeilings{Default: tenant, Projects: map[string]core.AccessLevel{}}
 	for id := range st.Direct {
-		if c, ok := st.DirectCeilings[id]; ok {
+		if c, from := grantCeilingIn(tenant, st, id); from == ceilingFromGrant {
 			out.Projects[id] = c
 		}
 	}
 	for id := range st.Groups {
-		if _, direct := st.Direct[id]; direct {
-			continue
+		if c, from := grantCeilingIn(tenant, st, id); from != ceilingFromTenant && from != ceilingFromDirectKeeps {
+			out.Projects[id] = c
 		}
-		best, set := st.GroupCeilings[id]
-		if !set || st.GroupInherits[id] && tenant.Rank() > best.Rank() {
-			best = tenant
-		}
-		out.Projects[id] = best
 	}
 	return out.Normal()
+}
+
+// Where grantCeilingIn found a project's ceiling.
+const (
+	// ceilingFromTenant is a project no grant decides.
+	ceilingFromTenant = "tenant"
+	// ceilingFromGrant is the actor's own grant, naming a ceiling.
+	ceilingFromGrant = "grant"
+	// ceilingFromDirectKeeps is the actor's own grant, naming none.
+	ceilingFromDirectKeeps = "grant-keeps"
+	// ceilingFromGroup is the highest ceiling among its groups' grants.
+	ceilingFromGroup = "group"
+	// ceilingFromGroupKeeps is a group grant naming none, whose tenant
+	// ceiling is the highest.
+	ceilingFromGroupKeeps = "group-keeps"
+)
+
+// grantCeilingIn is the ceiling grants leave the actor in one project, and
+// which rule decided it.
+func grantCeilingIn(tenant core.AccessLevel, st *store.ProjectStanding, projectID string) (core.AccessLevel, string) {
+	if _, direct := st.Direct[projectID]; direct {
+		if c, ok := st.DirectCeilings[projectID]; ok {
+			return c, ceilingFromGrant
+		}
+		return tenant, ceilingFromDirectKeeps
+	}
+	if _, group := st.Groups[projectID]; !group {
+		return tenant, ceilingFromTenant
+	}
+	best, set := st.GroupCeilings[projectID]
+	if !set || st.GroupInherits[projectID] && tenant.Rank() > best.Rank() {
+		return tenant, ceilingFromGroupKeeps
+	}
+	return best, ceilingFromGroup
 }
 
 // levelOfNewTask is the level a task created now gets: public while levels

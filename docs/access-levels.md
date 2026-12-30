@@ -55,7 +55,8 @@ The ceiling that decides in a project is picked the way the role that decides th
 5. A token's own ceiling caps every project last, an admin's token included.
 
 `tix whoami -o json` and `GET /api/v1/whoami` carry `ceilings` while the flag is on: `default`, the ceiling in
-every project not listed, and `projects`, the projects by ID where it differs.
+every project not listed, and `projects`, the projects by ID where it differs. `tix access explain SUBJECT REF` names the
+ceiling that decides on one task and where it came from; see [access-explain.md](access-explain.md).
 
 ## What is hidden, and where
 

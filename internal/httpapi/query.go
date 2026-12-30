@@ -315,6 +315,18 @@ type ProjectDeleteQuery struct {
 	DeleteTasks bool `query:"delete_tasks"`
 }
 
+// AccessExplainQuery names the decision an explanation explains.
+type AccessExplainQuery struct {
+	// Subject is a handle, token:NAME or a token identifier; absent is the
+	// caller.
+	Subject string `query:"subject"`
+	// Target is a task reference or a project key.
+	Target string `query:"target"`
+	// Action is an authorization action such as task.update; absent reads the
+	// target.
+	Action string `query:"action"`
+}
+
 // DeletionPlanQuery is the deletion a plan is drawn up for.
 type DeletionPlanQuery struct {
 	// MoveTasksTo is the key or ID of the project the tasks would move to.

@@ -278,6 +278,7 @@ func (rt *Router) register() {
 	rt.mux.HandleFunc("GET "+wire.RouteHealth, rt.handleHealth)
 	rt.mux.HandleFunc("GET "+wire.RouteReady, rt.handleReady)
 	rt.mux.HandleFunc("GET "+wire.RouteWhoAmI, rt.handleWhoAmI)
+	rt.mux.HandleFunc("GET "+wire.RouteAccessExplain, rt.handleExplainAccess)
 	rt.mux.HandleFunc("GET "+wire.RouteRelease, rt.handleRelease)
 	rt.mux.HandleFunc("GET "+wire.RouteOpenAPI, rt.handleOpenAPI)
 

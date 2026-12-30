@@ -251,6 +251,10 @@ type ProjectTx interface {
 	// SetSSOGroups replaces the groups a provider named for an actor at
 	// sign-in, as lowercased names.
 	SetSSOGroups(ctx context.Context, actorID, providerID string, keys []string) error
+	// GroupOrigins lists the groups an actor is in by lowercased name, each
+	// with where it came from: scim, or sso:<provider id> for a group a
+	// provider named at sign-in. A group from both is listed once for each.
+	GroupOrigins(ctx context.Context, actorID string) ([]GroupOrigin, error)
 
 	// AddProjectAlias keeps a key a project was renamed from.
 	AddProjectAlias(ctx context.Context, key, projectID string) error
@@ -1189,6 +1193,15 @@ const (
 	GrantActor = "actor"
 	GrantGroup = "group"
 )
+
+// GroupOrigin is one group an actor is in and where the membership came
+// from.
+type GroupOrigin struct {
+	// Key is the group's lowercased name, as a grant to group:NAME matches it.
+	Key string
+	// Source is scim, or sso:<provider id>.
+	Source string
+}
 
 // GrantSubject names who a grant is for: an actor by identifier, or a group
 // by its lowercased name.

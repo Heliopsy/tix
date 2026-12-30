@@ -171,6 +171,19 @@ func (c *Client) SetAgentOwner(ctx context.Context, ref string, in core.SetAgent
 	return call[core.Actor](ctx, c, http.MethodPut, routePath(wire.RouteActorOwner, "id", ref), nil, in)
 }
 
+// ExplainAccess asks whether a subject may act on a target, and why.
+func (c *Client) ExplainAccess(ctx context.Context, in core.AccessExplainInput) (*core.AccessExplanation, error) {
+	q := url.Values{}
+	q.Set("target", in.Target)
+	if in.Subject != "" {
+		q.Set("subject", in.Subject)
+	}
+	if in.Action != "" {
+		q.Set("action", in.Action)
+	}
+	return call[core.AccessExplanation](ctx, c, http.MethodGet, wire.RouteAccessExplain, q, nil)
+}
+
 // SetAgentVisibility holds an agent to a visibility mode.
 func (c *Client) SetAgentVisibility(ctx context.Context, ref string, in core.SetAgentVisibilityInput) (*core.Actor, error) {
 	return call[core.Actor](ctx, c, http.MethodPut, routePath(wire.RouteActorVisibility, "id", ref), nil, in)

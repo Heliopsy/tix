@@ -22,6 +22,7 @@ task. The main [skills/tix/SKILL.md](../skills/tix/SKILL.md) is for an agent alr
 | [configuration.md](configuration.md) | Contexts, the five layers, `TIX_*` variables, per-directory discovery |
 | [tenancy.md](tenancy.md) | Tenants, domains, roles, and how isolation is enforced |
 | [access-levels.md](access-levels.md) | Task access levels and ceilings: the scale, how ceilings combine, what is hidden, agents, webhooks, the flag |
+| [access-explain.md](access-explain.md) | Explaining an access decision: who may see or change a task or project, and which grant, ceiling, mode or token setting decided it |
 | [feature-flags.md](feature-flags.md) | Feature flags per tenant: the server default, a tenant's own setting, who may change them, what clients read |
 | [scim.md](scim.md) | SCIM 2.0 provisioning from Entra ID, Okta, Authentik or JumpCloud: the token, group roles, deactivation |
 | [second-factor.md](second-factor.md) | TOTP per tenant and per surface, enrolment, recovery codes, the sealing key |

@@ -796,6 +796,13 @@ and the tenant's admins, the New agent dialog and the token form a Visibility pi
 names each token's mode. The terminal's token form offers the mode and its token rows name it. With the
 flag off none of it is drawn and a mode other than `grant` is refused.
 
+### Why an agent cannot see a task
+
+`tix access explain AGENT REF --action claim` tells an agent's owner whether it may, and if not which factor
+refused: its mode or its token's, a ceiling it or its owner sits below, a token pinned to another project, a
+missing scope or `require_claim`, with what would change it. An agent runs it on itself with no subject. See
+[access-explain.md](access-explain.md).
+
 ## Related
 
 - [scripting.md](scripting.md) for output formats, piping and NDJSON

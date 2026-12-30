@@ -315,6 +315,11 @@ Granting again keeps a grant's ceiling unless `--ceiling` names another, and cha
 their own ceiling. [access-levels.md](access-levels.md) covers the scale, how ceilings combine and who may set
 what.
 
+To find out why somebody sees a project or a task, or does not, ask: `tix access explain lena ops-3` names the
+grant that decides (theirs or a group's, and the SCIM sync or SSO provider the group came from), the ceiling
+and the rule that refused. Tenant admins explain anybody, project managers anybody on their projects.
+[access-explain.md](access-explain.md) has the details.
+
 User accounts are the one exception to "belongs to exactly one tenant": an account is global, with one email,
 one password and one second factor, and a person has an actor in each tenant they belong to, linked to the
 account. Listing users therefore filters by actor rather than by a `tenant_id` column. The listing pages the

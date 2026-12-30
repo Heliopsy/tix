@@ -161,6 +161,7 @@ func init() {
 		"Terminal interface": "Terminaloberfläche",
 
 		// Action labels, for the picker and the badge.
+		"Access explain":           "Zugriff: erklären",
 		"Actor avatar remove":      "Akteur: Avatar entfernen",
 		"Actor avatar set":         "Akteur: Avatar festlegen",
 		"Actor create":             "Akteur: erstellen",

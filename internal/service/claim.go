@@ -657,13 +657,7 @@ func (l *Local) claimTarget(ctx context.Context, tx store.Tx, ref core.TaskRef) 
 	if err != nil {
 		return nil, err
 	}
-	if err := l.policy.Can(actor, authz.ActionTaskClaim, authz.Resource{
-		TenantID:  actor.TenantID,
-		ProjectID: task.ProjectID,
-		OwnerID:   task.CreatorActorID,
-		Level:     task.Level,
-		Facts:     l.factsOf(task),
-	}); err != nil {
+	if err := l.policy.Can(actor, authz.ActionTaskClaim, l.taskResource(task)); err != nil {
 		noteDenied(ctx, actor, err)
 		return nil, l.unseenTask(ctx, task, err)
 	}

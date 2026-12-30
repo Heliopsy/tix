@@ -138,6 +138,18 @@ func (rt *Router) handleWhoAmI(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, actor)
 }
 
+// handleExplainAccess explains whether a subject may act on a target.
+func (rt *Router) handleExplainAccess(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	out, err := rt.cfg.Service.ExplainAccess(r.Context(), core.AccessExplainInput{
+		Subject: q.Get("subject"), Target: q.Get("target"), Action: q.Get("action")})
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, out)
+}
+
 // handleGetActor resolves an actor identifier to the identity behind it.
 func (rt *Router) handleGetActor(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.cfg.Service.GetActor(r.Context(), r.PathValue("id"))

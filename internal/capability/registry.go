@@ -45,7 +45,7 @@ func off(s Surface, reason string) Exemption { return Exemption{Surface: s, Reas
 
 // gap records a binding that ought to exist and does not. None stands today;
 // the next operation that arrives without a binding records it here.
-func gap(s Surface, reason string) Exemption { //nolint:unused // kept for the next recorded gap
+func gap(s Surface, reason string) Exemption {
 	return Exemption{Surface: s, Reason: reason, Gap: true}
 }
 
@@ -136,6 +136,17 @@ var registry = []Operation{
 		// there, which is the only way to tell a tenant that does not exist
 		// from one this actor cannot see.
 		TUI: "tenant",
+	},
+	{
+		Name: "access.explain", Method: "ExplainAccess", Contract: Contract{Query: httpapi.AccessExplainQuery{}},
+		// No scope: anybody explains their own access, and the service decides
+		// who may explain somebody else's.
+		CLI:  "tix access explain",
+		HTTP: apiGet(wire.RouteAccessExplain),
+		Exempt: []Exemption{
+			gap(SurfaceWeb, "GAP: the task, member and agent screens' Why can they see this? view lands next"),
+			gap(SurfaceTUI, "GAP: the terminal's explanation of a task's access lands with the browser view"),
+		},
 	},
 	{
 		Name: "service.close", Method: "Close",
