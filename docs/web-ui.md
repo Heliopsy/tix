@@ -1894,6 +1894,11 @@ another project or deletes a task only while its actor holds a live claim on it.
 form comes back with it as it was sent, and the listing marks such a token *claim required* beside its name.
 See [agents.md](agents.md#tokens-that-require-a-claim).
 
+With the `agent-visibility` flag on, a **Visibility** picker holds the token to a mode (`grant`, `claimable`
+or `assigned`) and the listing names a narrowed token's mode beside its name. The New agent dialog has the
+same picker, and an agent's screen shows its mode and offers its owner and the tenant's admins a Visibility
+dialog. See [agents.md](agents.md#visibility-modes).
+
 ### Pairing the mobile app
 
 The tix mobile app connects by scanning a code, so nobody types the server address, the tenant or a password

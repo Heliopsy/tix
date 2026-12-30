@@ -18,7 +18,7 @@ func TestTheTokenFormMintsAClaimRequiringToken(t *testing.T) {
 	}{{claimRequired, true}, {claimNotRequired, false}} {
 		t.Run(tt.answer, func(t *testing.T) {
 			m, svc := accountModel(t)
-			m.form = TokenForm(m.actor)
+			m.form = TokenForm(m.actor, false)
 			if got := m.form.Value("claim"); got != claimNotRequired {
 				t.Fatalf("the form proposes %q for the claim, want %q", got, claimNotRequired)
 			}

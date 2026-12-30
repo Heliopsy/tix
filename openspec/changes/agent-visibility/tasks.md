@@ -16,8 +16,8 @@
 
 ## 3. Part b: surfaces
 
-- [ ] 3.1 `SetAgentVisibility` (owner or tenant admin), audited and worded in every catalog
-- [ ] 3.2 `visibility` on `CreateTokenInput`, kept on rotation, a narrowed token mints only its own mode
-- [ ] 3.3 API and openapi, CLI `--visibility` on agent create and edit and token create, whoami
-- [ ] 3.4 Web agent and token screens, TUI
-- [ ] 3.5 `docs/agents.md`, `docs/access-levels.md`, the skill
+- [x] 3.1 `SetAgentVisibility` (owner or tenant admin), audited and worded in every catalog
+- [x] 3.2 `visibility` on `CreateTokenInput`, kept on rotation, a narrowed token mints only its own mode
+- [x] 3.3 API and openapi, CLI `--visibility` on agent create and edit and token create, whoami
+- [x] 3.4 Web agent and token screens, TUI
+- [x] 3.5 `docs/agents.md`, `docs/access-levels.md`, the skill

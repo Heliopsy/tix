@@ -124,6 +124,10 @@ func (l *Local) CreateToken(ctx context.Context, in core.CreateTokenInput) (*cor
 			return nil, err
 		}
 	}
+	if err := visibilityOnFor(actor, in.Visibility, "visibility"); err != nil {
+		return nil, err
+	}
+	in.Visibility = shownMode(in.Visibility)
 	if slices.Contains(in.Scopes, core.ScopeCaldav) {
 		return nil, core.Invalid("a %s token is an app password; create one with tix dav password create",
 			core.ScopeCaldav).WithDetail(core.DetailField, "scopes")
@@ -162,6 +166,9 @@ func (l *Local) CreateToken(ctx context.Context, in core.CreateTokenInput) (*cor
 		if err != nil {
 			return err
 		}
+		if err := mintableMode(ctx, m.tx, actor, in.Visibility); err != nil {
+			return err
+		}
 
 		minted, err := auth.MintAPIToken(l.clock, actor.TenantID, in)
 		if err != nil {
@@ -177,13 +184,16 @@ func (l *Local) CreateToken(ctx context.Context, in core.CreateTokenInput) (*cor
 		out = minted.Issued
 		return m.Record(auditTokenCreate, eventTokenCreated, "api_token", tok.ID, tok.ProjectID, nil, tok,
 			map[string]any{"name": tok.Name, "actor_id": tok.ActorID, "scopes": scopeStrings(tok.Scopes),
-				"require_claim": tok.RequireClaim})
+				"require_claim": tok.RequireClaim, "visibility": string(tok.Visibility.Or())})
 	})
 	if err != nil {
 		return nil, err
 	}
 	if !actor.LevelsOn {
 		out.Ceiling = ""
+	}
+	if !actor.SightOn {
+		out.Visibility = ""
 	}
 	return out, nil
 }
@@ -349,6 +359,7 @@ func (l *Local) ListTokens(ctx context.Context, actorID string) ([]core.APIToken
 		return nil, err
 	}
 	blankTokenCeilings(actor, out)
+	blankTokenModes(actor, out)
 	return out, nil
 }
 
@@ -479,7 +490,7 @@ func (l *Local) RotateToken(ctx context.Context, ref string, in core.RotateToken
 		}
 		minted, err := auth.MintAPIToken(l.clock, actor.TenantID, core.CreateTokenInput{
 			Name: cur.Name, ActorID: cur.ActorID, Scopes: cur.Scopes, ProjectID: cur.ProjectID,
-			ExpiresAt: expires, RequireClaim: cur.RequireClaim, Ceiling: cur.Ceiling,
+			ExpiresAt: expires, RequireClaim: cur.RequireClaim, Ceiling: cur.Ceiling, Visibility: cur.Visibility,
 		})
 		if err != nil {
 			return err
@@ -506,6 +517,9 @@ func (l *Local) RotateToken(ctx context.Context, ref string, in core.RotateToken
 	}
 	if !actor.LevelsOn {
 		out.Ceiling = ""
+	}
+	if !actor.SightOn {
+		out.Visibility = ""
 	}
 	return out, nil
 }

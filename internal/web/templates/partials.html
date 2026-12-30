@@ -385,6 +385,18 @@
      Its caller wraps it with the label in a ".field-label" row; see
      workflow.html, bundle.html, tenant.html, webhooks.html, tokens.html and
      domains.html for the fields judged to need one. */}}
+{{/* visibility-select is the visibility mode picker of the agent and token
+     forms, with its label and the explanation beside it. */}}
+{{define "visibility-select"}}
+<div class="field-label">
+  <label for="{{.ID}}">{{t "Visibility"}}</label>
+  {{template "field-info" "Grant sees whatever its grants and ceilings allow. Claimable sees only the tasks open to a claim right now, assigned only the tasks assigned to it. Under either narrow mode it also sees the tasks it holds a claim on and the tasks it created. An agent's mode and its token's both apply."}}
+</div>
+<select id="{{.ID}}" name="visibility"{{.Errors.Attrs "visibility"}}>
+  {{range .Modes}}<option value="{{.}}"{{if $.Chose .}} selected{{end}}>{{t (print "visibility " .)}}</option>{{end}}
+</select>
+{{end}}
+
 {{define "field-info"}}
 <details class="field-info">
   <summary aria-label="{{t "What is this field?"}}"><span aria-hidden="true">i</span></summary>

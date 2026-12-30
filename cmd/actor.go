@@ -44,7 +44,7 @@ func actorLsCmd(g *globals) *cobra.Command {
 }
 
 func actorCreateCmd(g *globals) *cobra.Command {
-	var name string
+	var name, visibility string
 	cmd := &cobra.Command{
 		Use:   "create HANDLE",
 		Short: "Create an agent you own",
@@ -57,7 +57,11 @@ func actorCreateCmd(g *globals) *cobra.Command {
 			"  tix token create runner --actor ci-bot --scope task:read --scope task:claim",
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			in := core.CreateAgentInput{Handle: args[0], DisplayName: name}
+			mode, err := core.ParseVisibilityMode(visibility)
+			if err != nil {
+				return err
+			}
+			in := core.CreateAgentInput{Handle: args[0], DisplayName: name, Visibility: mode}
 			if err := in.Validate(); err != nil {
 				return err
 			}
@@ -73,6 +77,49 @@ func actorCreateCmd(g *globals) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&name, "display-name", "", "the name shown for the agent")
+	cmd.Flags().StringVar(&visibility, "visibility", "", visibilityUsage)
+	return cmd
+}
+
+// visibilityUsage describes the --visibility flag of agents and tokens.
+const visibilityUsage = "visibility mode: grant (what its grants allow), claimable (tasks open to a claim) or " +
+	"assigned (tasks assigned to it), each also showing what it holds a claim on or created; needs the " +
+	"agent-visibility flag"
+
+func actorEditCmd(g *globals) *cobra.Command {
+	var visibility string
+	cmd := &cobra.Command{
+		Use:   "edit HANDLE",
+		Short: "Change an agent's settings",
+		Long: "Change an agent's settings. --visibility holds it to a visibility mode: grant sees what its grants " +
+			"and ceilings allow, claimable only the tasks open to a claim right now, assigned only the tasks " +
+			"assigned to it, and both narrow modes also show the tasks it holds a claim on and the tasks it " +
+			"created. Its tokens may carry a mode of their own, and both apply. The agent's owner or a tenant " +
+			"admin may, while the agent-visibility flag is on.\n\n" +
+			"Exit codes: 2 invalid mode, nothing to change, a person rather than an agent, or the flag is off, " +
+			"3 unknown agent, 5 permission denied.",
+		Example: "  tix actor edit ci-bot --visibility claimable\n  tix actor edit triage-bot --visibility assigned",
+		Args:    exactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if !cmd.Flags().Changed("visibility") {
+				return core.Invalid("nothing to change; pass --visibility MODE")
+			}
+			mode, err := core.ParseVisibilityMode(visibility)
+			if err != nil {
+				return err
+			}
+			conn, ctx, err := g.dial(cmd)
+			if err != nil {
+				return err
+			}
+			agent, err := conn.Service.SetAgentVisibility(ctx, args[0], core.SetAgentVisibilityInput{Visibility: mode})
+			if err != nil {
+				return err
+			}
+			return g.render(cmd, agent)
+		},
+	}
+	cmd.Flags().StringVar(&visibility, "visibility", "", visibilityUsage)
 	return cmd
 }
 

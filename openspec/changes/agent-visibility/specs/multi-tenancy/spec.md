@@ -78,3 +78,29 @@ SHALL stay as set.
 
 - **WHEN** a tenant admin set a person's ceiling and the person later signs in with a mapped group
 - **THEN** the ceiling stays as the admin set it
+
+### Requirement: Who sets a mode
+
+Only an agent's owner or a tenant admin SHALL change an agent's mode, a person SHALL not be given one, and a
+token's mode SHALL be set when it is minted and kept on rotation. A token held to a mode SHALL mint only
+tokens held to the same mode. Each change to an agent's mode SHALL be audited as `agent.visibility`.
+
+#### Scenario: Somebody else's agent
+
+- **WHEN** a member who does not own an agent sets its mode
+- **THEN** the change is refused as forbidden
+
+#### Scenario: Rotation keeps the mode
+
+- **WHEN** a `claimable` token is rotated
+- **THEN** the new token is `claimable`
+
+### Requirement: The caller's effective mode
+
+`whoami` SHALL report, while the flag is on, the mode the caller's agent and token leave it: `grant`,
+`claimable`, `assigned` or `claimable+assigned`.
+
+#### Scenario: Both modes apply
+
+- **WHEN** an agent under `claimable` asks `whoami` through a token under `assigned`
+- **THEN** it is told `claimable+assigned`

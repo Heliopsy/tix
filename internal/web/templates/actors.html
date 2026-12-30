@@ -41,6 +41,10 @@
   <label for="agent-name">{{t "Name"}}</label>
   <input id="agent-name" name="display_name" value="{{$d.Value "display_name"}}"{{$d.Errors.Attrs "display_name"}}>
   {{with $d.Errors.On "display_name"}}{{template "field-error" .}}{{end}}
+  {{if $.Visibility}}
+  {{template "visibility-select" (visibilityPicker "agent-new-visibility" ($d.Value "visibility") $d.Errors)}}
+  {{with $d.Errors.On "visibility"}}{{template "field-error" .}}{{end}}
+  {{end}}
   <div class="actiondlg-foot">{{template "dlg-cancel" $sh.Back}}<button type="submit">{{t "Create agent"}}</button></div>
 </form>
 {{template "dlg-end"}}

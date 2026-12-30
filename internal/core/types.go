@@ -285,6 +285,10 @@ type APIToken struct {
 	// whatever its actor reaches. Empty means no cap of its own, and it is
 	// left out while the tenant has task access levels off.
 	Ceiling AccessLevel `json:"ceiling,omitempty" yaml:"ceiling,omitempty"`
+	// Visibility is the token's visibility mode, which applies beside its
+	// agent's. Set at mint, kept on rotation, and left out while the tenant
+	// has agent visibility off or the mode is grant.
+	Visibility VisibilityMode `json:"visibility,omitempty" yaml:"visibility,omitempty"`
 }
 
 // Active reports whether the token may still authenticate at time now.

@@ -73,6 +73,8 @@ const (
 	RouteActor  = APIPrefix + "/actors/{id}"
 	// RouteActorOwner is the person who owns an agent.
 	RouteActorOwner = APIPrefix + "/actors/{id}/owner"
+	// RouteActorVisibility is an agent's visibility mode.
+	RouteActorVisibility = APIPrefix + "/actors/{id}/visibility"
 	// RouteActorHandle is an actor's handle, which an admin renames.
 	RouteActorHandle = APIPrefix + "/actors/{id}/handle"
 	// RouteActorAvatar is an actor's picture; ActorSelf in place of the

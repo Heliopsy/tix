@@ -383,6 +383,14 @@ does not exist; ask the person you work for. An agent may lower a task's
 level with `tix task level REF LEVEL` but never raise one, and nobody sets a
 level above their own ceiling. `docs/access-levels.md` owns the details.
 
+With `agent-visibility` on, your agent or your token may be held to a
+visibility mode, which `tix whoami -o json` reports as
+`effective_visibility`: `claimable` shows only tasks open to a claim right
+now, `assigned` only tasks assigned to you, and both always show what you hold
+a claim on and what you created. A task outside the mode answers like an
+unknown reference too. You cannot change your own mode; ask your owner.
+`docs/agents.md` owns the details.
+
 ## Workflows and custom fields
 
 A workflow is the state machine a project's tasks move through. Read one

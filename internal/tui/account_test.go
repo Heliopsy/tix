@@ -307,7 +307,7 @@ func TestATokenIsIssuedThroughTheScopePickerAndShownOnce(t *testing.T) {
 
 func TestTheScopePickerRefusesAScopeTheReaderLacks(t *testing.T) {
 	m, _ := accountModel(t)
-	m.form = TokenForm(m.actor)
+	m.form = TokenForm(m.actor, false)
 	m, _ = fill(t, m, map[string]string{"name": "x"})
 	for m.acct.picker.Rows[m.acct.picker.Sel].Scope != core.ScopeGlobalAdmin {
 		m, _ = m.reduce(pressKey("down"))

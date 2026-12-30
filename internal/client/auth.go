@@ -171,6 +171,11 @@ func (c *Client) SetAgentOwner(ctx context.Context, ref string, in core.SetAgent
 	return call[core.Actor](ctx, c, http.MethodPut, routePath(wire.RouteActorOwner, "id", ref), nil, in)
 }
 
+// SetAgentVisibility holds an agent to a visibility mode.
+func (c *Client) SetAgentVisibility(ctx context.Context, ref string, in core.SetAgentVisibilityInput) (*core.Actor, error) {
+	return call[core.Actor](ctx, c, http.MethodPut, routePath(wire.RouteActorVisibility, "id", ref), nil, in)
+}
+
 // RenameActor gives a person or an agent a new handle.
 func (c *Client) RenameActor(ctx context.Context, ref string, in core.RenameActorInput) (*core.Actor, error) {
 	return call[core.Actor](ctx, c, http.MethodPut, routePath(wire.RouteActorHandle, "id", ref), nil, in)

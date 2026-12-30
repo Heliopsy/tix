@@ -1381,6 +1381,19 @@ var registry = []Operation{
 		},
 	},
 	{
+		Name: "agent.visibility", Method: "SetAgentVisibility",
+		// The agent's owner, a member, or a tenant admin may; the service
+		// decides which, as it does for creating one.
+		Scope: core.ScopeTaskWrite,
+		CLI:   "tix actor edit",
+		HTTP:  apiPut(wire.RouteActorVisibility),
+		Web:   webPost(web.RouteActorVisibility),
+		Exempt: []Exemption{
+			off(SurfaceTUI, agentsInTUI+"; tix actor edit HANDLE --visibility MODE sets one, over the same ssh "+
+				"connection too"),
+		},
+	},
+	{
 		Name: "actor.rename", Method: "RenameActor",
 		Scope: core.ScopeUserAdmin,
 		CLI:   "tix actor rename",

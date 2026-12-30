@@ -47,7 +47,7 @@ func (l *Local) GetActor(ctx context.Context, id string) (*core.Actor, error) {
 			return err
 		}
 		out = actorNaming(found)
-		return nil
+		return agentModeOf(ctx, tx, l, out)
 	}); err != nil {
 		return nil, err
 	}

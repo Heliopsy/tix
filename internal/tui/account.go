@@ -63,6 +63,9 @@ type accountMsg struct {
 	logErr    string
 	sessions  []core.SessionInfo
 	sessErr   string
+	// modes is whether the tenant has agent visibility on, which offers a
+	// visibility mode on the token form.
+	modes bool
 }
 
 // accountDoneMsg reports one of the screen's writes.
@@ -312,6 +315,9 @@ func TokenSummary(t core.APIToken, now time.Time, style output.TimeStyle) string
 	if t.RequireClaim {
 		parts = append(parts, "claim required")
 	}
+	if t.Visibility != "" {
+		parts = append(parts, "sees "+string(t.Visibility)+" tasks only")
+	}
 	switch {
 	case t.Retiring(now):
 		parts = append(parts, "rotated, stops "+style.Format(*t.RevokedAt))
@@ -509,6 +515,8 @@ type ScopePicker struct {
 	// RequireClaim mints a token that changes a task only while its actor
 	// holds a live claim on it, as chosen on the token form.
 	RequireClaim bool
+	// Visibility is the token's visibility mode, empty for grant.
+	Visibility core.VisibilityMode
 }
 
 // everythingGroup is the group * is offered under, to a reader who holds it.
@@ -626,6 +634,9 @@ func (p ScopePicker) Lines() []AccountLine {
 	if p.RequireClaim {
 		expiry += " and requires a claim before changing a task"
 	}
+	if p.Visibility != "" {
+		expiry += ", seeing " + string(p.Visibility) + " tasks only"
+	}
 	out := []AccountLine{{Text: "scopes for token " + p.Name + ", which " + expiry + ":", Heading: true}}
 	for i, r := range p.Rows {
 		if r.Scope == "" {
@@ -719,8 +730,9 @@ func AccountAddForm(may func(string) bool, totp *core.TOTPStatus) Form {
 }
 
 // TokenForm gathers a token's name, its expiry from the browser's choices and
-// the preset the scope picker starts from.
-func TokenForm(actor *core.Actor) Form {
+// the preset the scope picker starts from, and its visibility mode while the
+// tenant has agent visibility on.
+func TokenForm(actor *core.Actor, modes bool) Form {
 	expiries := make([]string, 0, len(onboard.TokenExpiries))
 	value := ""
 	for _, e := range onboard.TokenExpiries {
@@ -735,16 +747,25 @@ func TokenForm(actor *core.Actor) Form {
 			presets = append(presets, p.Name)
 		}
 	}
+	fields := []FormField{
+		{Key: "name", Label: "name", Kind: FieldText, Limit: 128},
+		{Key: "expires", Label: "expires in", Options: expiries, Value: value},
+		{Key: "preset", Label: "start from", Options: presets, Value: presetNone},
+		{Key: "claim", Label: "require a claim", Options: []string{claimNotRequired, claimRequired},
+			Value: claimNotRequired},
+	}
+	if modes {
+		options := make([]string, 0, len(core.VisibilityModes))
+		for _, mode := range core.VisibilityModes {
+			options = append(options, string(mode))
+		}
+		fields = append(fields, FormField{Key: "visibility", Label: "visibility", Options: options,
+			Value: string(core.VisibilityGrant)})
+	}
 	return Form{
 		Kind: formToken, Title: "issue a token",
-		Note: "the scopes are picked next; the value is shown once",
-		Fields: []FormField{
-			{Key: "name", Label: "name", Kind: FieldText, Limit: 128},
-			{Key: "expires", Label: "expires in", Options: expiries, Value: value},
-			{Key: "preset", Label: "start from", Options: presets, Value: presetNone},
-			{Key: "claim", Label: "require a claim", Options: []string{claimNotRequired, claimRequired},
-				Value: claimNotRequired},
-		},
+		Note:   "the scopes are picked next; the value is shown once",
+		Fields: fields,
 	}
 }
 
@@ -871,6 +892,9 @@ func (m Model) loadAccount() tea.Cmd {
 			} else {
 				out.sessions = sessions
 			}
+		}
+		if who, err := svc.WhoAmI(ctx); err == nil && who != nil {
+			out.modes = who.EffectiveVisibility != ""
 		}
 		if may("GetAccountLog") {
 			out.logErr = ""
@@ -1075,7 +1099,7 @@ func (m Model) submitAccountForm(form Form) (Model, tea.Cmd) {
 	case formAccountAdd:
 		switch form.Value("subject") {
 		case addToken:
-			return m.openForm(TokenForm(m.actor))
+			return m.openForm(TokenForm(m.actor, m.acct.read != nil && m.acct.read.modes))
 		case addKey:
 			return m.openForm(SSHKeyForm())
 		case addFactor:
@@ -1101,6 +1125,9 @@ func (m Model) submitAccountForm(form Form) (Model, tea.Cmd) {
 		expiry, _ := TokenExpiryFor(form.Value("expires"))
 		picker := NewScopePicker(m.actor, name, expiry, PresetScopes(form.Value("preset")))
 		picker.RequireClaim = form.Value("claim") == claimRequired
+		if mode := core.VisibilityMode(form.Value("visibility")); mode.Or() != core.VisibilityGrant {
+			picker.Visibility = mode
+		}
 		m.acct.picker, m.err = &picker, ""
 		return m, nil
 	case formRotateToken:
@@ -1283,7 +1310,7 @@ func (m Model) handlePickerKey(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 // issueToken asks the service for the token the picker describes. The expiry is
 // resolved against now here, as the browser resolves it when the form arrives.
 func (m Model) issueToken(p ScopePicker) tea.Cmd {
-	in := core.CreateTokenInput{Name: p.Name, Scopes: p.Scopes(), RequireClaim: p.RequireClaim}
+	in := core.CreateTokenInput{Name: p.Name, Scopes: p.Scopes(), RequireClaim: p.RequireClaim, Visibility: p.Visibility}
 	if p.Expiry.Days > 0 {
 		at := m.now().UTC().AddDate(0, 0, p.Expiry.Days)
 		in.ExpiresAt = &at

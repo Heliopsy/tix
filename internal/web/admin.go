@@ -778,6 +778,8 @@ type tokenForm struct {
 	RequireClaim bool
 	// Ceiling caps the access level the token reaches, empty for no cap.
 	Ceiling core.AccessLevel
+	// Visibility is the token's visibility mode, empty for grant.
+	Visibility core.VisibilityMode
 }
 
 // newTokenForm is the empty form, carrying the proposed expiry.
@@ -792,7 +794,7 @@ func newTokenForm() tokenForm { return tokenForm{Expiry: defaultTokenExpiry} }
 // first option while the handler meant the default.
 func tokenFormOf(r *http.Request) tokenForm {
 	out := tokenForm{Name: field(r, "name"), Expiry: field(r, "expires"), RequireClaim: field(r, "require_claim") != "",
-		Ceiling: core.AccessLevel(field(r, "ceiling"))}
+		Ceiling: core.AccessLevel(field(r, "ceiling")), Visibility: core.VisibilityMode(field(r, "visibility"))}
 	if out.Expiry == "" {
 		out.Expiry = defaultTokenExpiry
 	}
@@ -1008,7 +1010,7 @@ func (h *handler) createToken(w http.ResponseWriter, r *http.Request) error {
 	}
 	issued, err := h.svc.CreateToken(r.Context(), core.CreateTokenInput{
 		Name: form.Name, Scopes: form.Scopes, ExpiresAt: expiresAt, RequireClaim: form.RequireClaim,
-		Ceiling: form.Ceiling, ActorID: field(r, actorFilterParam)})
+		Ceiling: form.Ceiling, Visibility: form.Visibility, ActorID: field(r, actorFilterParam)})
 	if err != nil {
 		return h.refuseToken(w, r, form, err)
 	}

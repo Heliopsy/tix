@@ -14,7 +14,7 @@
     <div class="headtip">{{template "avatar" $v.Avatar}}<h1>{{if $a.Handle}}{{$a.Handle}}{{else}}{{$a.ID}}{{end}}</h1>{{template "tip" (tip "Actor" "A person or an agent of this tenant, by the name others use for it. What it may do is not shown here." "docs/web-ui.md")}}</div>
     <p class="lede summary">{{if $a.DisplayName}}{{$a.DisplayName}} &middot; {{end}}<span class="chip">{{$a.Kind}}</span>{{if $v.Self}} <span class="muted">{{t "(you)"}}</span>{{end}}</p>
   </div>
-  {{if or $v.CanPair $v.Transfer $v.CanRename}}<div class="pagehead-tools">{{if $v.CanRename}}{{template "dlg-open" (opener "actor-rename" (t "Rename") "" "secondary" .Here)}}{{end}}{{if $v.Transfer}}{{template "dlg-open" (opener "agent-transfer" (t "Hand over") "" "secondary" .Here)}}{{end}}{{if $v.CanPair}}{{template "dlg-open" (opener "actor-pair" (t "Pair the mobile app") "plus" "" .Here)}}{{end}}</div>{{end}}
+  {{if or $v.CanPair $v.Transfer $v.CanRename $v.CanVisibility}}<div class="pagehead-tools">{{if $v.CanVisibility}}{{template "dlg-open" (opener "agent-visibility" (t "Visibility") "" "secondary" .Here)}}{{end}}{{if $v.CanRename}}{{template "dlg-open" (opener "actor-rename" (t "Rename") "" "secondary" .Here)}}{{end}}{{if $v.Transfer}}{{template "dlg-open" (opener "agent-transfer" (t "Hand over") "" "secondary" .Here)}}{{end}}{{if $v.CanPair}}{{template "dlg-open" (opener "actor-pair" (t "Pair the mobile app") "plus" "" .Here)}}{{end}}</div>{{end}}
   {{template "help" $}}
 </div>
 
@@ -25,6 +25,7 @@
     <div><dt>{{t "Name"}}</dt><dd>{{if $a.DisplayName}}{{$a.DisplayName}}{{else}}<span class="muted">{{t "Not set"}}</span>{{end}}</dd></div>
     <div><dt>{{t "Kind"}}</dt><dd>{{$a.Kind}}</dd></div>
     {{if eq (print $a.Kind) "agent"}}<div><dt>{{t "Owner"}}</dt><dd>{{if $a.OwnerID}}<a href="{{actorHref $a.OwnerID}}">{{$v.Owner}}</a>{{else}}<span class="muted">{{t "Nobody: the tenant's admins manage it"}}</span>{{end}}</dd></div>{{end}}
+    {{if and $.Visibility (eq (print $a.Kind) "agent")}}<div><dt>{{t "Visibility"}}</dt><dd class="agent-visibility">{{if $a.Visibility}}{{t (print "visibility " $a.Visibility)}}{{else}}{{t "visibility grant"}}{{end}}</dd></div>{{end}}
     <div><dt>{{t "Actor id"}}</dt><dd class="actor-id"><code id="actor-id-value">{{$a.ID}}</code> <button type="button" class="ghost small" data-copy-target="actor-id-value" aria-label="{{t "Copy the actor id"}}">{{t "Copy"}}</button></dd></div>
   </dl>
   <ul class="plain actorlinks">
@@ -55,6 +56,23 @@
   <p class="empty quiet">{{t "No recorded activity."}}</p>
   {{end}}
 </section>
+
+{{if $v.CanVisibility}}
+{{/* A mode narrows what the agent sees inside its grants and ceilings. Its
+     tokens may carry one of their own; both apply. */}}
+{{$d := $.Dialog.For "agent-visibility"}}
+{{$sh := shell "agent-visibility" (t "Visibility of %s" $a.Handle) "" $.Dialog $.Here}}
+{{template "dlg-start" $sh}}
+<form method="post" action="/actors/{{$a.ID}}/visibility">
+  {{template "csrf" $.CSRF}}
+  <p>{{t "A visibility mode keeps the agent to a slice of what its grants and ceilings allow. Under either narrow mode it still sees the tasks it holds a claim on and the tasks it created."}}</p>
+  {{with $d.Errors.On ""}}{{template "field-error" .}}{{end}}
+  {{template "visibility-select" (visibilityPicker "agent-visibility-mode" (print $a.Visibility) $d.Errors)}}
+  {{with $d.Errors.On "visibility"}}{{template "field-error" .}}{{end}}
+  <div class="actiondlg-foot">{{template "dlg-cancel" $sh.Back}}<button type="submit">{{t "Save"}}</button></div>
+</form>
+{{template "dlg-end"}}
+{{end}}
 
 {{with $v.Transfer}}
 {{/* Handing an agent over moves whose rights its tokens are held to, from

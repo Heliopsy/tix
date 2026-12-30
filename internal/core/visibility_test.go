@@ -99,3 +99,36 @@ func TestFactsOfReadTheTaskAtAnInstant(t *testing.T) {
 		}
 	}
 }
+
+func TestModesReadEmptyAsGrantAndInputsRefuseAnUnknownOne(t *testing.T) {
+	if VisibilityMode("").Or() != VisibilityGrant || VisibilityAssigned.Or() != VisibilityAssigned {
+		t.Error("Or does not read the empty mode as grant")
+	}
+	if !VisibilityMode("").Valid() || VisibilityMode("mine").Valid() {
+		t.Error("Valid misjudges the empty or an unknown mode")
+	}
+	if (*Sight)(nil).At(time.Now()) != nil || (*Sight)(nil).Narrowed() {
+		t.Error("a nil sight narrowed something")
+	}
+	if !(*Sight)(nil).AdmitsTask(&Task{}) || !NewSight("t", "a", VisibilityAssigned).AdmitsTask(nil) {
+		t.Error("AdmitsTask refused a task without a sight or no task at all")
+	}
+	if NewSight("t", "a", VisibilityAssigned).AdmitsTask(&Task{AssigneeActorID: "b"}) {
+		t.Error("an assigned sight admitted somebody else's task")
+	}
+	bad := VisibilityMode("mine")
+	for name, err := range map[string]error{
+		"token":        CreateTokenInput{Name: "t", Scopes: []Scope{ScopeTaskRead}, Visibility: bad}.Validate(),
+		"agent":        CreateAgentInput{Handle: "bot", Visibility: bad}.Validate(),
+		"agent mode":   SetAgentVisibilityInput{Visibility: bad}.Validate(),
+		"no mode":      SetAgentVisibilityInput{}.Validate(),
+		"unknown kind": validVisibility(bad),
+	} {
+		if !IsKind(err, KindInvalid) {
+			t.Errorf("%s: %v, want invalid", name, err)
+		}
+	}
+	if err := (SetAgentVisibilityInput{Visibility: VisibilityClaimable}).Validate(); err != nil {
+		t.Errorf("a known mode was refused: %v", err)
+	}
+}

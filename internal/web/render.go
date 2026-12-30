@@ -196,6 +196,10 @@ type view struct {
 	// Ceilings are the reader's task access level ceilings, nil while the
 	// tenant has levels off, which is how every level control knows to hide.
 	Ceilings *core.LevelCeilingReport
+	// Visibility is the reader's effective visibility mode, empty while the
+	// tenant has agent visibility off, which is how every mode control knows
+	// to hide.
+	Visibility string
 	// InDialog is whether this answer is the task screen drawn for the
 	// dialog rather than as a page. See taskopen.go.
 	InDialog bool
@@ -310,6 +314,7 @@ func funcs(style output.TimeStyle) template.FuncMap {
 		"envName":          envName,
 		"prio":             priorityName,
 		"levels":           levelChoices,
+		"visibilityPicker": newVisibilityPicker,
 		"roleNames":        roleNames,
 		"slug":             slug,
 		"kindLabel":        componentKindLabel,
@@ -537,6 +542,7 @@ func (h *handler) newView(r *http.Request, name, title string, data any) view {
 		TaskPane:        taskPaneMode(r),
 		TitleEdit:       titleEditMode(r),
 		Ceilings:        ceilingsOf(me),
+		Visibility:      visibilityOf(me),
 		Theme:           themeOf(r),
 		Tint:            tintOf(r),
 		Tints:           tintChoices(tintOf(r)),

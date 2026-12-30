@@ -660,6 +660,12 @@ type AuthService interface {
 	// the agent's tokens without token:admin, and every token acting as it is
 	// held on each request to what the owner may do now.
 	CreateAgent(ctx context.Context, in CreateAgentInput) (*Actor, error)
+	// SetAgentVisibility holds an agent to a visibility mode: grant sees what
+	// its grants and ceilings allow, claimable only the tasks open to a claim
+	// now, assigned only the tasks assigned to it; under either it also sees
+	// what it holds a claim on and what it created. Its owner or a tenant
+	// admin may; it needs the agent-visibility flag.
+	SetAgentVisibility(ctx context.Context, ref string, in SetAgentVisibilityInput) (*Actor, error)
 	// SetAgentOwner gives an agent to another person of the tenant, or with
 	// an empty owner leaves it to the admins. It needs token:admin, and the
 	// agent's tokens answer to the new owner from the next request.

@@ -514,11 +514,12 @@ func (t *tx) DeleteExpiredSessions(ctx context.Context, now time.Time) (int64, e
 var tokenColumns = []string{
 	"id", "tenant_id", "actor_id", "name", "scopes", "project_id",
 	"created_at", "expires_at", "last_used_at", "revoked_at", "require_claim", "issued_by",
-	"ceiling",
+	"ceiling", "visibility",
 }
 
 func scanToken(s scanner) (core.APIToken, error) {
 	var ceiling int
+	var visibility string
 	var (
 		tk       core.APIToken
 		scopes   string
@@ -531,10 +532,11 @@ func scanToken(s scanner) (core.APIToken, error) {
 		issuer   sql.NullString
 	)
 	if err := s.Scan(&tk.ID, &tk.TenantID, &tk.ActorID, &tk.Name, &scopes, &project,
-		&created, &expires, &lastUsed, &revoked, &claim, &issuer, &ceiling); err != nil {
+		&created, &expires, &lastUsed, &revoked, &claim, &issuer, &ceiling, &visibility); err != nil {
 		return core.APIToken{}, mapErr(err, "scanning api token")
 	}
 	tk.Ceiling = sqlb.CeilingOf(ceiling)
+	tk.Visibility = core.VisibilityMode(visibility)
 	tk.RequireClaim = claim != 0
 	tk.ProjectID = sqlb.Text(project)
 	tk.IssuedBy = sqlb.Text(issuer)
@@ -583,7 +585,8 @@ func (t *tx) CreateToken(ctx context.Context, tk *core.APIToken, tokenHash strin
 		Set("revoked_at", sqlb.NullTimeText(tk.RevokedAt)).
 		Set("require_claim", sqlb.BoolInt(tk.RequireClaim)).
 		Set("issued_by", sqlb.NullText(tk.IssuedBy)).
-		Set("ceiling", sqlb.CeilingRank(tk.Ceiling))
+		Set("ceiling", sqlb.CeilingRank(tk.Ceiling)).
+		Set("visibility", storedMode(tk.Visibility))
 	_, err = t.execInsert(ctx, ins, "creating api token %q", tk.Name)
 	return err
 }

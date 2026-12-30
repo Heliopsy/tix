@@ -1006,6 +1006,77 @@ paths:
         an empty owner leaves it to the admins
       tags:
         - agent
+  /api/v1/actors/{id}/visibility:
+    put:
+      description: |-
+        SetAgentVisibility holds an agent to a visibility mode: grant sees what its grants and ceilings allow, claimable only the tasks open to a claim now, assigned only the tasks assigned to it; under either it also sees what it holds a claim on and what it created. Its owner or a tenant admin may; it needs the agent-visibility flag.
+
+        Command line: `tix actor edit`.
+      operationId: agent.visibility
+      parameters:
+        - description: Actor ID.
+          in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: 'Client-chosen key, such as a UUID, that makes retrying this
+            write safe: a repeat of the same request replays the first answer. See
+            Retrying safely in docs/api.md.'
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 200
+            minLength: 1
+            pattern: ^[ -~]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetAgentVisibilityInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Actor'
+          description: Actor is the authenticated identity performing an operation.
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - task:write
+        - session:
+            - task:write
+      summary: 'SetAgentVisibility holds an agent to a visibility mode: grant sees
+        what its grants and ceilings allow, claimable only the tasks open to a claim
+        now, assigned only the tasks assigned to it; under either it also sees what
+        it holds a claim on and what it created'
+      tags:
+        - agent
   /api/v1/artifact-limits:
     get:
       description: |-
@@ -15959,6 +16030,10 @@ components:
         tenant_id:
           description: TenantID is the tenant the token authenticates to.
           type: string
+        visibility:
+          description: VisibilityMode narrows which tasks an agent or a token sees,
+            inside what its grants and ceilings already allow.
+          type: string
       type: object
     AcceptInviteInput:
       description: AcceptInviteInput accepts an invite.
@@ -16084,6 +16159,11 @@ components:
         display_name:
           description: DisplayName is the human-readable name, when one is set.
           type: string
+        effective_visibility:
+          description: 'EffectiveVisibility is, on the answer to WhoAmI while the
+            tenant has agent visibility on, what the caller''s agent and token modes
+            leave it: grant, claimable, assigned or claimable+assigned.'
+          type: string
         email:
           description: Email is that account's sign-in address, on the answer to WhoAmI.
           type: string
@@ -16181,6 +16261,10 @@ components:
         token_id:
           description: TokenID is the API token the request authenticated with, if
             any.
+          type: string
+        visibility:
+          description: VisibilityMode narrows which tasks an agent or a token sees,
+            inside what its grants and ceilings already allow.
           type: string
       type: object
     ActorKind:
@@ -17270,6 +17354,10 @@ components:
           description: 'Handle is the agent''s unique short name in the tenant, lowercased:
             letters, digits, ''.'', ''_'' and ''-'', starting with a letter or digit.'
           type: string
+        visibility:
+          description: VisibilityMode narrows which tasks an agent or a token sees,
+            inside what its grants and ceilings already allow.
+          type: string
       type: object
     CreateDAVPasswordInput:
       description: CreateDAVPasswordInput names a new app password and what it exposes.
@@ -17639,6 +17727,10 @@ components:
           type:
             - array
             - "null"
+        visibility:
+          description: VisibilityMode narrows which tasks an agent or a token sees,
+            inside what its grants and ceilings already allow.
+          type: string
       type: object
     CreateUserInput:
       description: CreateUserInput creates a user.
@@ -19284,6 +19376,10 @@ components:
           description: Token is the secret bearer value. It is returned only when
             the token is issued and cannot be read again.
           type: string
+        visibility:
+          description: VisibilityMode narrows which tasks an agent or a token sees,
+            inside what its grants and ceilings already allow.
+          type: string
       type: object
     IssuedWebhook:
       description: 'IssuedWebhook is an endpoint as PutWebhook answers it: the only
@@ -20898,6 +20994,14 @@ components:
         owner:
           description: Owner is the person who will own the agent, by handle or identifier.
             Empty leaves the agent to the tenant's admins.
+          type: string
+      type: object
+    SetAgentVisibilityInput:
+      description: SetAgentVisibilityInput changes an agent's visibility mode.
+      properties:
+        visibility:
+          description: VisibilityMode narrows which tasks an agent or a token sees,
+            inside what its grants and ceilings already allow.
           type: string
       type: object
     SetTenantFeatureInput:
