@@ -17,5 +17,5 @@
 
 ## 3. Browser and terminal
 
-- [ ] 3.1 A "Why can they see this?" view from the task screen and the member and agent screens
-- [ ] 3.2 A terminal binding
+- [x] 3.1 A "Why can they see this?" view from the task screen and the member and agent screens
+- [x] 3.2 The terminal: a written exemption, since `tix access explain` prints the trace over the same ssh connection

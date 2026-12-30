@@ -969,6 +969,16 @@ members, the token form a ceiling, the SCIM Map a group dialog a ceiling, and SS
 `group=role:level`. The webhook screen names each endpoint's owner, lets an admin set one, and marks an
 endpoint without one, which is sent events about public tasks only. With the flag off none of it is drawn.
 
+## Why can they see this?
+
+`/access/explain` asks whether a person, an agent or a token may read or change a task or project, and draws
+the answer the real request would get with every factor behind it, as `tix access explain` prints it: the
+verdict, the factor that refused and what would change it, then each factor in order. A task's screen has an
+Access row linking to it for a project manager or a tenant admin, and an actor's screen a "Why can they see
+this?" link for a tenant admin, a project manager or the agent's owner. The form takes a subject (empty for
+yourself, a handle, or `token:NAME`), a task or project, and an action. A question you may not ask, or about a
+task you cannot read, is answered with the reason and no explanation. See [access-explain.md](access-explain.md).
+
 ## Moving a task through its workflow
 
 The status pill on a row is a control. Opening it lists the states that row's own workflow can reach

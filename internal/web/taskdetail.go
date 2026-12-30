@@ -181,6 +181,10 @@ type taskView struct {
 	// a project manager's or a tenant admin's. The picker shows only while
 	// the tenant has levels on.
 	CanLevel bool
+	// CanExplain offers the explanation of who may see the task, to a
+	// manager of its project or a tenant admin, who may explain anybody's
+	// access to it.
+	CanExplain bool
 
 	// BodyHTML is the description drawn from its Markdown, and CommentHTML
 	// each comment's body by comment id. See markdown.go.
@@ -399,6 +403,7 @@ func (h *handler) buildTaskView(r *http.Request) (taskView, error) {
 		CanDelete:     actor.HasScope(core.ScopeTaskDelete),
 		CanReclaim:    actor.HasScope(core.ScopeTaskReclaim),
 		CanLevel:      actor.HasScope(core.ScopeProjectWrite),
+		CanExplain:    actor.HasScope(core.ScopeProjectWrite),
 		CanAudit:      actor.HasScope(core.ScopeAuditRead),
 		Back:          backTo(r),
 		Renaming:      r.URL.Query().Get(RenameParam) != "",
@@ -521,7 +526,11 @@ func (data *taskView) followProjectRole(r *http.Request, project *core.Project) 
 	data.CanDelete = has(core.ScopeTaskDelete)
 	data.CanReclaim = has(core.ScopeTaskReclaim)
 	data.CanLevel = has(core.ScopeProjectWrite)
+	data.CanExplain = has(core.ScopeProjectWrite)
 }
+
+// ExplainHref is the explanation screen asking about this task.
+func (data taskView) ExplainHref() string { return explainHref("", data.Task.Ref) }
 
 // renderFieldValue renders a custom field value as text.
 func renderFieldValue(value any) string {

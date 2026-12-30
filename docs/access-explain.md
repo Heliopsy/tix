@@ -76,6 +76,13 @@ roles, grants, groups, ceilings, levels, modes, tokens and flags, and requires t
 
 It works whatever the flags say. A flag that is off only means its factors are reported as `off`.
 
+## In the browser
+
+`/access/explain?subject=SUBJECT&target=TARGET&action=ACTION` draws the same answer. A task's screen links to
+it from its Access row for a project manager or a tenant admin, and an actor's screen from "Why can they see
+this?" for a tenant admin, a project manager or the agent's owner. The terminal interface has no view of its
+own: `tix access explain` prints the trace over the same ssh connection.
+
 ## Over the API
 
 `GET /api/v1/access/explain?subject=SUBJECT&target=TARGET&action=ACTION`, `subject` and `action` optional,

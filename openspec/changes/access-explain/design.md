@@ -63,4 +63,12 @@ The breakdown is limited to the target project.
   so in their own error.
 - Action-specific rules after authorization: a level above the caller's own ceiling, an agent raising a
   level, a transition's own requirements.
-- The browser view and the terminal binding, in the follow-up pull request.
+- A terminal view. The trace is long and read once while chasing one refusal, and `tix access explain` prints
+  it over the same ssh connection; the registry records the exemption.
+
+## The browser
+
+`/access/explain` renders the explanation from the same service call. The task screen offers it from an
+Access row where the reader holds `project:write` in the task's project (a manager, or an admin), and the
+actor screen where the reader is a tenant admin, the agent's owner, or manages some project. The links only
+decide what is drawn; the service decides every question.

@@ -1,0 +1,57 @@
+{{define "content"}}
+{{$v := .Data}}
+<p class="backlink"><a href="{{$v.BackHref}}" data-way-back>{{template "icon" "arrow-left"}}<span>{{t "Back"}}</span></a></p>
+<div class="pagehead">
+  <div class="pagehead-title">
+    <div class="headtip"><h1>{{t "Why can they see this?"}}</h1>{{template "tip" (tip "Why can they see this?" "Ask whether a person, an agent or a token may read or change a task or project. The answer is the one the real request would get, with every grant, ceiling, mode and token setting that decided it." "docs/access-explain.md")}}</div>
+  </div>
+  {{template "help" $}}
+</div>
+
+<section class="setgroup explainask" aria-labelledby="explain-ask">
+  <h2 id="explain-ask">{{t "The question"}}</h2>
+  <form method="get" action="/access/explain" class="explainform">
+    <label for="explain-subject">{{t "Who"}}</label>
+    <input id="explain-subject" name="subject" value="{{$v.Subject}}" placeholder="{{t "you; or a handle, or token:NAME"}}" autocomplete="off">
+    <label for="explain-target">{{t "Task or project"}}</label>
+    <input id="explain-target" name="target" value="{{$v.Target}}" placeholder="{{t "a task reference or a project key"}}" required autocomplete="off">
+    <label for="explain-action">{{t "Action"}}</label>
+    <select id="explain-action" name="action">
+      {{range $v.Actions}}<option value="{{.}}"{{if eq . $v.Action}} selected{{end}}>{{if .}}{{.}}{{else}}{{t "read"}}{{end}}</option>{{end}}
+    </select>
+    <button type="submit">{{t "Explain"}}</button>
+  </form>
+  <p class="meta">{{t "Anybody explains themselves. Explaining somebody else needs a tenant admin, a manager of the project, or the agent's owner, and is recorded in the activity log."}}</p>
+</section>
+
+{{with $v.Error}}
+<section class="setgroup explainresult" aria-labelledby="explain-error">
+  <h2 id="explain-error">{{t "No answer"}}</h2>
+  <p class="field-error" role="alert">{{.}}</p>
+</section>
+{{end}}
+
+{{with $v.Result}}
+<section class="setgroup explainresult" aria-labelledby="explain-verdict">
+  <h2 id="explain-verdict">{{t "The answer"}}</h2>
+  <p class="explainverdict verdict-{{.Verdict}}"><span class="chip">{{t (print "verdict " .Verdict)}}</span>
+    {{if .Subject.TokenName}}{{t "token %s" .Subject.TokenName}} ({{.Subject.Handle}}){{else}}{{.Subject.Handle}}{{end}} &middot; <code>{{.Action}}</code> &middot; <code>{{.Target.Ref}}</code></p>
+  <p class="meta">{{t "Explained as %s." .Subject.Credential}}</p>
+  {{with .Refusal}}
+  <div class="explainrefusal">
+    <p><strong>{{t "Refused by %s" .Factor}}:</strong> {{.Summary}}</p>
+    {{with .Fix}}<p><strong>{{t "Would change it"}}:</strong> {{.}}</p>{{end}}
+  </div>
+  {{end}}
+  <ol class="explainfactors">
+    {{range .Factors}}
+    <li class="factor factor-{{.Outcome}}">
+      <span class="chip">{{t (print "outcome " .Outcome)}}</span> <code>{{.Factor}}</code> {{.Summary}}
+      {{with .Source}}<div class="meta">{{t "from %s" .}}</div>{{end}}
+      {{if and .Fix (eq (print .Outcome) "refuses")}}<div class="meta">{{t "would change it: %s" .Fix}}</div>{{end}}
+    </li>
+    {{end}}
+  </ol>
+</section>
+{{end}}
+{{end}}

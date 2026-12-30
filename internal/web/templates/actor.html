@@ -32,6 +32,7 @@
     {{if $a.Handle}}<li><a href="{{$v.TasksHref}}">{{template "icon" "tasks"}}<span>{{t "Tasks assigned to %s" $a.Handle}}</span></a></li>{{end}}
     {{if $v.CanTokens}}<li><a href="{{$v.TokensHref}}">{{template "icon" "tokens"}}<span>{{t "API tokens"}}</span></a></li>{{end}}
     {{if $v.CanCredentials}}<li><a href="{{$v.KeysHref}}">{{template "icon" "keys"}}<span>{{t "SSH keys"}}</span></a></li>{{end}}
+    {{if $v.CanExplain}}<li><a class="explainlink" href="{{$v.ExplainHref}}">{{template "icon" "info"}}<span>{{t "Why can they see this?"}}</span></a></li>{{end}}
     {{if $v.Self}}<li><a href="/settings#profile">{{template "icon" "settings"}}<span>{{t "Your profile"}}</span></a></li>{{end}}
   </ul>
 </section>
