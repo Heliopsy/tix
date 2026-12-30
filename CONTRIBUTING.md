@@ -92,6 +92,11 @@ tix is AGPL-3.0. Contributions are accepted under the [CLA](CLA.md) so the proje
 offered under other terms in future. A bot comments on your first pull request with a
 one-click signing link.
 
+## Credit and conduct
+
+Add yourself to [CONTRIBUTORS.md](CONTRIBUTORS.md) in the pull request that brings your change.
+The [Code of Conduct](CODE_OF_CONDUCT.md) applies in issues, reviews and discussions.
+
 ## Tests
 
 Tests live next to the code (`*_test.go`), are table-driven, use a real temporary SQLite

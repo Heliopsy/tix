@@ -340,7 +340,7 @@ var docPages = []string{
 	"filtering.md",
 	"import-export.md", "mcp.md", "migrating.md",
 	"scaling.md", "scim.md", "scripting.md", "second-factor.md", "shell-completion.md", "specifications.md", "sso.md",
-	"statistics.md", "tenancy.md", "testing.md", "theming.md", "tui.md", "upgrading.md",
+	"statistics.md", "tenancy.md", "testing.md", "theming.md", "troubleshooting.md", "tui.md", "upgrading.md",
 	"web-ui.md", "workflows.md",
 }
 

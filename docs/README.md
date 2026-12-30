@@ -45,6 +45,7 @@ task. The main [skills/tix/SKILL.md](../skills/tix/SKILL.md) is for an agent alr
 | [import-export.md](import-export.md) | A project's tasks out as CSV, JSON, NDJSON or Markdown, and files from tix, Jira, GitHub, Trello or Linear in, with mapping |
 | [migrating.md](migrating.md) | Importing from Jira and OpenProject, mapping files, snapshots, bundles |
 | [shell-completion.md](shell-completion.md) | Installing completions for bash, zsh and fish |
+| [troubleshooting.md](troubleshooting.md) | Common errors by their exact text: connecting, starting a server, signing in, leases, webhooks, updating |
 | [upgrading.md](upgrading.md) | `tix update`, what the checksum proves, and what it refuses to replace |
 | [theming.md](theming.md) | Tenant accents, built-in and custom themes, what is deliberately not themed |
 | [statistics.md](statistics.md) | Throughput, lead time, ageing, and what the leaderboard actually counts |
@@ -75,4 +76,6 @@ task. The main [skills/tix/SKILL.md](../skills/tix/SKILL.md) is for an agent alr
 | [openspec/specs/](../openspec/specs/) | The normative behaviour contract |
 | [AGENTS.md](../AGENTS.md) | Coding standards and architecture invariants |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | Build, test and pull request process |
+| [CONTRIBUTORS.md](../CONTRIBUTORS.md) | Who helped, and how to get on the list |
+| [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) | What we expect of each other |
 | [SECURITY.md](../SECURITY.md) | Reporting a vulnerability, and deployment notes |

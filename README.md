@@ -19,8 +19,8 @@
     <td>
       <a href="https://github.com/heliopsy/tix/releases/latest"><img src="https://img.shields.io/github/v/release/heliopsy/tix" alt="Latest Release"></a><br>
       <a href="https://codecov.io/gh/heliopsy/tix"><img src="https://codecov.io/gh/heliopsy/tix/branch/main/graph/badge.svg" alt="codecov"></a><br>
-      <a href="https://goreportcard.com/report/github.com/heliopsy/tix"><img src="https://goreportcard.com/badge/github.com/heliopsy/tix" alt="Go Report Card"></a><br>
-      <a href="https://pkg.go.dev/github.com/heliopsy/tix"><img src="https://pkg.go.dev/badge/github.com/heliopsy/tix.svg" alt="Go Reference"></a>
+      <a href="https://pkg.go.dev/github.com/heliopsy/tix"><img src="https://pkg.go.dev/badge/github.com/heliopsy/tix.svg" alt="Go Reference"></a><br>
+      <a href="CONTRIBUTORS.md"><img src="https://img.shields.io/github/contributors/heliopsy/tix" alt="Contributors"></a>
     </td>
     <td>
       <a href="openspec/specs/"><img src="https://raw.githubusercontent.com/heliopsy/tix/gh-pages/badges/number_of_specs.svg" alt="Specs"></a><br>
@@ -260,6 +260,8 @@ code there. Nothing else changes: the commands, the output and the exit codes ar
 | --- | --- |
 | [AGENTS.md](AGENTS.md) | Coding standards and architecture invariants |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Build, test and pull request process |
+| [CONTRIBUTORS.md](CONTRIBUTORS.md) | Who helped, and how to get on the list |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | What we expect of each other |
 | [ROADMAP.md](ROADMAP.md) | What comes after v1, and the v1 seams that enable it |
 | [SECURITY.md](SECURITY.md) | Reporting a vulnerability, and deployment notes |
 
