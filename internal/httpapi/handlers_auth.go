@@ -104,6 +104,7 @@ func (rt *Router) registerAuthRoutes() {
 	rt.mux.HandleFunc("GET "+wire.RouteActor, rt.handleGetActor)
 	rt.mux.HandleFunc("POST "+wire.RouteActors, rt.handleCreateAgent)
 	rt.mux.HandleFunc("PUT "+wire.RouteActorOwner, rt.handleSetAgentOwner)
+	rt.mux.HandleFunc("PUT "+wire.RouteActorVisibility, rt.handleSetAgentVisibility)
 	rt.mux.HandleFunc("PUT "+wire.RouteActorHandle, rt.handleRenameActor)
 	rt.mux.HandleFunc("PUT "+wire.RouteActorAvatar, rt.handleSetActorAvatar)
 	rt.mux.HandleFunc("DELETE "+wire.RouteActorAvatar, rt.handleRemoveActorAvatar)
@@ -439,6 +440,20 @@ func (rt *Router) handleSetAgentOwner(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	agent, err := rt.cfg.Service.SetAgentOwner(r.Context(), r.PathValue("id"), in)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, agent)
+}
+
+// handleSetAgentVisibility holds an agent to a visibility mode.
+func (rt *Router) handleSetAgentVisibility(w http.ResponseWriter, r *http.Request) {
+	var in core.SetAgentVisibilityInput
+	if !readJSON(w, r, &in) {
+		return
+	}
+	agent, err := rt.cfg.Service.SetAgentVisibility(r.Context(), r.PathValue("id"), in)
 	if err != nil {
 		WriteError(w, err)
 		return

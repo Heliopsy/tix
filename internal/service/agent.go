@@ -44,6 +44,9 @@ func (l *Local) CreateAgent(ctx context.Context, in core.CreateAgentInput) (*cor
 	if err := in.Validate(); err != nil {
 		return nil, err
 	}
+	if err := visibilityOnFor(actor, in.Visibility, "visibility"); err != nil {
+		return nil, err
+	}
 	handle := strings.ToLower(strings.TrimSpace(in.Handle))
 	var out *core.Actor
 	err = l.write(ctx, actor, func(m *mutation) error {
@@ -62,7 +65,13 @@ func (l *Local) CreateAgent(ctx context.Context, in core.CreateAgentInput) (*cor
 		if err := m.tx.CreateActor(ctx, a); err != nil {
 			return err
 		}
+		if mode := shownMode(in.Visibility); mode != "" {
+			if err := m.tx.SetActorVisibility(ctx, a.ID, mode); err != nil {
+				return err
+			}
+		}
 		out = actorNaming(a)
+		out.Visibility = shownMode(in.Visibility)
 		return m.Record(auditAgentCreate, eventAgentCreated, subjectActor, a.ID, "", nil, out,
 			map[string]any{"handle": a.Handle, "owner_id": a.OwnerID})
 	})

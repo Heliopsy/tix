@@ -1907,6 +1907,43 @@ var serviceScenarios = []svcScenario{
 		},
 	},
 	{
+		name: "agent and token visibility modes round-trip",
+		covers: []string{"SetTenantFeature", "CreateAgent", "SetAgentVisibility", "GetActor", "CreateToken",
+			"ListTokens", "RotateToken", "WhoAmI"},
+		run: func(t *testing.T, tg target, h *matrixHarness) (sig, error) {
+			_, offErr := tg.svc.CreateAgent(tg.ctx, core.CreateAgentInput{Handle: "vis-off", Visibility: core.VisibilityAssigned})
+			_, err := tg.svc.SetTenantFeature(tg.ctx, "", core.FeatureAgentVisibility, core.SetTenantFeatureInput{Enabled: true})
+			mustf(t, tg, err, "turning visibility on")
+			agent, err := tg.svc.CreateAgent(tg.ctx, core.CreateAgentInput{Handle: "vis-bot", Visibility: core.VisibilityClaimable})
+			mustf(t, tg, err, "creating a claimable agent")
+			changed, err := tg.svc.SetAgentVisibility(tg.ctx, agent.Handle, core.SetAgentVisibilityInput{Visibility: core.VisibilityAssigned})
+			mustf(t, tg, err, "making it assigned")
+			read, err := tg.svc.GetActor(tg.ctx, agent.ID)
+			mustf(t, tg, err, "reading the agent")
+			_, bad := tg.svc.SetAgentVisibility(tg.ctx, agent.ID, core.SetAgentVisibilityInput{Visibility: "mine"})
+			_, person := tg.svc.SetAgentVisibility(tg.ctx, h.adminActor.ID, core.SetAgentVisibilityInput{Visibility: core.VisibilityAssigned})
+			tok, err := tg.svc.CreateToken(tg.ctx, core.CreateTokenInput{Name: "vis-run", ActorID: agent.Handle,
+				Scopes: []core.Scope{core.ScopeTaskRead}, Visibility: core.VisibilityClaimable})
+			mustf(t, tg, err, "minting a claimable token")
+			rotated, err := tg.svc.RotateToken(tg.ctx, tok.ID, core.RotateTokenInput{})
+			mustf(t, tg, err, "rotating it")
+			tokens, err := tg.svc.ListTokens(tg.ctx, agent.ID)
+			mustf(t, tg, err, "listing the agent's tokens")
+			modes := []string{}
+			for _, k := range tokens {
+				modes = append(modes, string(k.Visibility))
+			}
+			who, err := tg.svc.WhoAmI(tg.ctx)
+			mustf(t, tg, err, "whoami")
+			return sig{
+				"off": core.KindOf(offErr), "created": string(agent.Visibility), "changed": string(changed.Visibility),
+				"read": string(read.Visibility), "bad": core.KindOf(bad), "person": core.KindOf(person),
+				"token": string(tok.Visibility), "rotated": string(rotated.Visibility), "listed": fmt.Sprint(modes),
+				"whoami": who.EffectiveVisibility,
+			}, nil
+		},
+	},
+	{
 		name:   "snooze hides a task until it wakes",
 		covers: []string{"CreateProject", "CreateTask", "SnoozeTask", "UnsnoozeTask", "WakeSnoozed", "ListTasks", "ClaimTask"},
 		run: func(t *testing.T, tg target, h *matrixHarness) (sig, error) {

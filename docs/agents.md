@@ -408,6 +408,8 @@ tix token create worker-1 --actor worker-1 --project infra --require-claim \
 - **`--project`** confines the token to the project the agent works in.
 - **Minimal scopes.** The four above work a queue; add others only when the agent needs them.
 - **`--require-claim`** refuses any change to a task the agent's actor has not claimed.
+- **`--visibility`** keeps the token to the tasks it could claim or those assigned to it, with the
+  `agent-visibility` flag on; see [Visibility modes](#visibility-modes).
 
 ### Tokens that require a claim
 
@@ -769,6 +771,30 @@ above a [ceiling](access-levels.md): listings, counts, `tix claim next`, the inb
 event stream and its replay, webhooks the agent owns, exports and every link from a task it can read. The
 history of a task goes with it and comes back with it: an agent assigned a task reads everything about it,
 and a claimable agent stops reading a task as soon as somebody else claims it or it is finished.
+
+### Setting a mode
+
+```sh
+tix tenant feature set ~ agent-visibility on
+tix actor create triage-bot --visibility assigned        # a new agent held to what it is handed
+tix actor edit ci-bot --visibility claimable             # an existing one held to the queue
+tix token create queue --actor ci-bot --visibility claimable --scope task:read --scope task:claim
+tix whoami -o json | jq .effective_visibility            # what the credential in use is held to
+```
+
+Only the agent's owner or a tenant admin changes an agent's mode, never the agent itself, and a person
+cannot be given one: narrow your own credentials by minting a token with `--visibility`. A token's mode is
+fixed when it is minted and kept by `tix token rotate`. A token held to a mode mints only tokens held to the
+same mode, so a narrowed credential cannot hand out a wider one. Every change is audited as
+`agent.visibility`.
+
+Over the API it is `PUT /api/v1/actors/ID/visibility` with `{"visibility": "assigned"}`, and `visibility`
+on `POST /api/v1/actors` and `POST /api/v1/tokens`. An agent and a token carry `visibility` while the flag is
+on and the mode is not `grant`; `GET /api/v1/whoami` carries `effective_visibility`: `grant`, `claimable`,
+`assigned` or `claimable+assigned`. In the browser the agent's screen has a Visibility dialog for its owner
+and the tenant's admins, the New agent dialog and the token form a Visibility picker, and the token list
+names each token's mode. The terminal's token form offers the mode and its token rows name it. With the
+flag off none of it is drawn and a mode other than `grant` is refused.
 
 ## Related
 

@@ -191,3 +191,33 @@ func TestRenameActorRoute(t *testing.T) {
 		}
 	}
 }
+
+// PUT /actors/{id}/visibility holds an agent to a mode for its owner or an
+// admin, once the flag is on.
+func TestAgentVisibilityRoute(t *testing.T) {
+	f := selfServiceFixture(t)
+	mo, _ := loginToken(t, f, "mo", core.RoleMember)
+	resp := f.do(http.MethodPost, wire.RouteActors, f.hostA, mo, core.CreateAgentInput{Handle: "mo-queue"})
+	mustStatus(t, resp, http.StatusCreated)
+	var bot core.Actor
+	decodeBody(t, resp, &bot)
+	path := strings.Replace(wire.RouteActorVisibility, "{id}", bot.ID, 1)
+	assigned := core.SetAgentVisibilityInput{Visibility: core.VisibilityAssigned}
+	resp = f.call(http.MethodPut, path, assigned)
+	mustStatus(t, resp, http.StatusBadRequest)
+	_ = resp.Body.Close()
+	resp = f.call(http.MethodPut, strings.NewReplacer("{ref}", "~", "{name}", string(core.FeatureAgentVisibility)).Replace(wire.RouteTenantFeature),
+		core.SetTenantFeatureInput{Enabled: true})
+	mustStatus(t, resp, http.StatusOK)
+	_ = resp.Body.Close()
+	resp = f.do(http.MethodPut, path, f.hostA, mo, assigned)
+	mustStatus(t, resp, http.StatusOK)
+	var got core.Actor
+	decodeBody(t, resp, &got)
+	if got.Visibility != core.VisibilityAssigned {
+		t.Errorf("the owner set %q, want assigned", got.Visibility)
+	}
+	resp = f.call(http.MethodPut, path, core.SetAgentVisibilityInput{Visibility: "mine"})
+	mustStatus(t, resp, http.StatusBadRequest)
+	_ = resp.Body.Close()
+}

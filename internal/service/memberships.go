@@ -287,6 +287,13 @@ func (l *Local) describeAccount(ctx context.Context, out *core.Actor) error {
 		if on {
 			out.Ceilings = levels.Report()
 		}
+		sight, sightOn, err := l.sightIn(ctx, tx, out)
+		if err != nil {
+			return err
+		}
+		if sightOn {
+			out.EffectiveVisibility = sight.Mode()
+		}
 		if err := ownAvatar(ctx, tx, out); err != nil {
 			return err
 		}

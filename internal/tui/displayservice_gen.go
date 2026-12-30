@@ -1145,6 +1145,12 @@ func (s displayService) SetAgentOwner(a0 context.Context, a1 string, a2 core.Set
 	return output.ForDisplayText(r0), r1
 }
 
+// SetAgentVisibility returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) SetAgentVisibility(a0 context.Context, a1 string, a2 core.SetAgentVisibilityInput) (*core.Actor, error) {
+	r0, r1 := s.Service.SetAgentVisibility(a0, a1, a2)
+	return output.ForDisplayText(r0), r1
+}
+
 // SetCalendarFeedFilter returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) SetCalendarFeedFilter(a0 context.Context, a1 core.CalendarFeedInput) (*core.CalendarFeed, error) {
 	r0, r1 := s.Service.SetCalendarFeedFilter(a0, a1)

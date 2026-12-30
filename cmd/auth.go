@@ -26,7 +26,7 @@ func newActorCmd(g *globals) *cobra.Command {
 		Args:    noArgs,
 		RunE:    helpRunner,
 	}
-	cmd.AddCommand(actorLsCmd(g), actorShowCmd(g), actorAvatarCmd(g), actorCreateCmd(g), actorTransferCmd(g),
+	cmd.AddCommand(actorLsCmd(g), actorShowCmd(g), actorAvatarCmd(g), actorCreateCmd(g), actorEditCmd(g), actorTransferCmd(g),
 		actorRenameCmd(g, "actor"))
 	return cmd
 }
@@ -279,7 +279,7 @@ func newTokenCmd(g *globals) *cobra.Command {
 }
 
 func tokenCreateCmd(g *globals) *cobra.Command {
-	var actor, project, expires, ceiling string
+	var actor, project, expires, ceiling, visibility string
 	var scopes []string
 	var dryRun, requireClaim bool
 	cmd := &cobra.Command{
@@ -313,6 +313,9 @@ func tokenCreateCmd(g *globals) *cobra.Command {
 			if in.Ceiling, err = ceilingFlag(cmd, "ceiling", ceiling); err != nil {
 				return err
 			}
+			if in.Visibility, err = core.ParseVisibilityMode(visibility); err != nil {
+				return err
+			}
 			if err := in.Validate(); err != nil {
 				return err
 			}
@@ -341,6 +344,7 @@ func tokenCreateCmd(g *globals) *cobra.Command {
 			"or never for a token that does not expire")
 	f.StringVar(&ceiling, "ceiling", "",
 		"highest task access level the token reaches, below whatever its actor reaches; needs the task-access-levels flag")
+	f.StringVar(&visibility, "visibility", "", visibilityUsage+"; kept on rotation, and applies beside its agent's")
 	f.BoolVar(&requireClaim, "require-claim", false,
 		"refuse changes to a task unless the token's actor holds a live claim on it")
 	f.BoolVar(&dryRun, "dry-run", false, "report what would be created without writing")

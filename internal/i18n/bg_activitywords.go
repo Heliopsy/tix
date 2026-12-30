@@ -32,6 +32,7 @@ func init() {
 		"Actor rename":             "Актьор: преименуване",
 		"Agent create":             "Агент: създаване",
 		"Agent owner":              "Агент: собственик",
+		"Agent visibility":         "Агент: видимост",
 		"Artifact put":             "Артефакт: запис",
 		"Bundle import":            "Пакет: внос",
 		"Calendar feed create":     "Календарна емисия: създаване",

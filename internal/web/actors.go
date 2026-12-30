@@ -21,6 +21,8 @@ const (
 	RouteActor       = "/actors/{id}"
 	RouteActorOwner  = "/actors/{id}/owner"
 	RouteActorHandle = "/actors/{id}/handle"
+	// RouteActorVisibility holds an agent to a visibility mode.
+	RouteActorVisibility = "/actors/{id}/visibility"
 )
 
 // actorRoutes are the directory and the actor screen.
@@ -31,6 +33,8 @@ func (h *handler) actorRoutes() []route {
 		get(RouteActor, "actor.html", h.showActor, "GetActor", "ListAudit", "GetTask", "ListProjects"),
 		post(RouteActorOwner, h.setAgentOwner, "SetAgentOwner", "GetActor", "ListActors", "ListAudit", "GetTask",
 			"ListProjects"),
+		post(RouteActorVisibility, h.setAgentVisibility, "SetAgentVisibility", "GetActor", "ListActors", "ListAudit",
+			"GetTask", "ListProjects"),
 		post(RouteActorHandle, h.renameActor, "RenameActor", "GetActor", "ListActors", "ListAudit", "GetTask",
 			"ListProjects"),
 	}, h.avatarRoutes()...)
@@ -60,6 +64,9 @@ type actorView struct {
 	// Transfer is the hand-over form, set for a reader who may give the agent
 	// to somebody else.
 	Transfer *agentTransfer
+	// CanVisibility offers the visibility dialog, to the agent's owner or a
+	// tenant admin while the tenant has agent visibility on.
+	CanVisibility bool
 	// CanRename offers the rename dialog, to a reader holding user:admin, on
 	// any actor but tix's own.
 	CanRename bool
@@ -142,6 +149,7 @@ func (h *handler) renderActor(w http.ResponseWriter, r *http.Request, id string,
 		}
 	}
 	data.CanRename = renamableBy(reader, target)
+	data.CanVisibility = visibilityOf(h.whoAmI(r)) != "" && mayChangeAgentMode(reader, target)
 	if data.CanPair = data.CanTokens && target.Kind == core.ActorAgent; data.CanPair {
 		data.Form, data.Expiry = newTokenForm(), tokenExpiryChoices
 		if d := dialogOf(r).For(actorPairDialog); d.Refused() {
@@ -207,7 +215,8 @@ const agentNewDialog = "agent-new"
 // the reader can fix comes back in the dialog with what they typed.
 func (h *handler) createAgent(w http.ResponseWriter, r *http.Request) error {
 	agent, err := h.svc.CreateAgent(r.Context(), core.CreateAgentInput{
-		Handle: field(r, "handle"), DisplayName: field(r, "display_name")})
+		Handle: field(r, "handle"), DisplayName: field(r, "display_name"),
+		Visibility: core.VisibilityMode(field(r, "visibility"))})
 	if err != nil {
 		return h.refuseIn(w, r, agentNewDialog, RouteActors, err, h.showActors)
 	}

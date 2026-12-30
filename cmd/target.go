@@ -98,6 +98,9 @@ type identity struct {
 	Theme *core.Theme `json:"theme,omitempty" yaml:"theme,omitempty"`
 	// Memberships are the account's tenants, when the credential lists them.
 	Memberships []membershipRow `json:"memberships,omitempty" yaml:"memberships,omitempty"`
+	// Visibility is the visibility mode the credential is held to, while the
+	// tenant has agent visibility on.
+	Visibility string `json:"effective_visibility,omitempty" yaml:"effective_visibility,omitempty"`
 }
 
 // newWhoAmICmd builds the command that says where commands go and as whom.
@@ -162,7 +165,7 @@ func (g *globals) identity(ctx context.Context, conn *connect.Conn) identity {
 		who, _ = conn.Service.WhoAmI(ctx)
 	}
 	if who != nil {
-		out.Theme = who.Theme
+		out.Theme, out.Visibility = who.Theme, who.EffectiveVisibility
 	}
 	if who != nil && len(who.Memberships) > 1 {
 		out.Memberships = membershipRows(who, g.tenantCredentials(conn, who.TenantKey))
@@ -226,6 +229,11 @@ func writeIdentity(w io.Writer, r identity) error {
 		where, dashIfEmpty(r.Tenant), dashIfEmpty(user), credentialLine(r))
 	if err != nil {
 		return err
+	}
+	if r.Visibility != "" {
+		if _, err := fmt.Fprintf(tw, "visibility\t%s\n", r.Visibility); err != nil {
+			return err
+		}
 	}
 	if r.Theme != nil {
 		if _, err := fmt.Fprintf(tw, "theme\t%s\n", themeLine(*r.Theme)); err != nil {

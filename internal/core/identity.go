@@ -228,6 +228,17 @@ type Actor struct {
 	// LevelsOn is true when the tenant has task access levels on, so the
 	// service shows a task's level. Never serialised.
 	LevelsOn bool `json:"-" yaml:"-"`
+	// Visibility is an agent's own visibility mode, on an answer about an
+	// agent while the tenant has agent visibility on and the mode is not
+	// grant.
+	Visibility VisibilityMode `json:"visibility,omitempty" yaml:"visibility,omitempty"`
+	// EffectiveVisibility is, on the answer to WhoAmI while the tenant has
+	// agent visibility on, what the caller's agent and token modes leave it:
+	// grant, claimable, assigned or claimable+assigned.
+	EffectiveVisibility string `json:"effective_visibility,omitempty" yaml:"effective_visibility,omitempty"`
+	// SightOn is true when the tenant has agent visibility on, so the service
+	// shows and accepts visibility modes. Never serialised.
+	SightOn bool `json:"-" yaml:"-"`
 	// Sight is what the visibility modes of the actor's agent and token
 	// leave it. Nil sees whatever grants allow. Only the service sets it.
 	Sight *Sight `json:"-" yaml:"-"`

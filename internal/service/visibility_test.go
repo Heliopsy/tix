@@ -414,3 +414,122 @@ func TestAWebhookAnAgentOwnsIsSentWhatItsModeShows(t *testing.T) {
 		t.Errorf("back on grant the endpoint was sent %d events, want 1", n)
 	}
 }
+
+func TestOnlyTheOwnerOrATenantAdminSetsAnAgentsMode(t *testing.T) {
+	f := newSightFixture(t)
+	assigned := core.SetAgentVisibilityInput{Visibility: core.VisibilityAssigned}
+	if _, err := f.l.SetAgentVisibility(f.mo, "bot", assigned); !core.IsKind(err, core.KindInvalid) {
+		t.Errorf("with the flag off: %v, want invalid", err)
+	}
+	f.visibility(t, true)
+	got, err := f.l.SetAgentVisibility(f.mo, "bot", assigned)
+	if err != nil || got.Visibility != core.VisibilityAssigned {
+		t.Fatalf("the owner set the mode: %v, %+v", err, got)
+	}
+	if _, err := f.l.SetAgentVisibility(f.vi, "bot", core.SetAgentVisibilityInput{Visibility: core.VisibilityGrant}); !core.IsKind(err, core.KindForbidden) {
+		t.Errorf("a person who does not own the agent: %v, want forbidden", err)
+	}
+	if _, err := f.l.SetAgentVisibility(taskContext(f.tok), "bot", core.SetAgentVisibilityInput{Visibility: core.VisibilityGrant}); !core.IsKind(err, core.KindForbidden) {
+		t.Errorf("the agent widening itself: %v, want forbidden", err)
+	}
+	if _, err := f.l.SetAgentVisibility(f.admin, "mo", assigned); !core.IsKind(err, core.KindInvalid) {
+		t.Errorf("a person given a mode: %v, want invalid", err)
+	}
+	cleared, err := f.l.SetAgentVisibility(f.admin, "bot", core.SetAgentVisibilityInput{Visibility: core.VisibilityGrant})
+	if err != nil || cleared.Visibility != "" {
+		t.Fatalf("a tenant admin cleared the mode: %v, %+v", err, cleared)
+	}
+	entries, _, err := f.l.ListAudit(f.admin, core.AuditFilter{Actions: []string{"agent.visibility"}, Page: core.Page{Limit: 10}})
+	if err != nil || len(entries) != 2 {
+		t.Errorf("agent.visibility entries = %d (%v), want 2", len(entries), err)
+	}
+}
+
+func TestATokensModeIsKeptOnRotationAndNeverWidenedByItsMinter(t *testing.T) {
+	f := newSightFixture(t)
+	claimable := core.CreateTokenInput{Name: "queue", ActorID: "bot", Scopes: []core.Scope{core.ScopeTaskRead},
+		Visibility: core.VisibilityClaimable}
+	if _, err := f.l.CreateToken(f.mo, claimable); !core.IsKind(err, core.KindInvalid) {
+		t.Errorf("minting a mode with the flag off: %v, want invalid", err)
+	}
+	f.visibility(t, true)
+	tok, err := f.l.CreateToken(f.mo, claimable)
+	if err != nil || tok.Visibility != core.VisibilityClaimable {
+		t.Fatalf("minting a claimable token: %v, %+v", err, tok)
+	}
+	rotated, err := f.l.RotateToken(f.mo, tok.ID, core.RotateTokenInput{})
+	if err != nil || rotated.Visibility != core.VisibilityClaimable {
+		t.Fatalf("rotating dropped the mode: %v, %+v", err, rotated)
+	}
+	f.tokenMode(t, core.VisibilityAssigned)
+	minter := *f.tok
+	minter.Scopes = append(minter.Scopes, core.ScopeAccountRead, core.ScopeTokenAdmin)
+	wider := core.CreateTokenInput{Name: "wide", ActorID: "bot", Scopes: []core.Scope{core.ScopeTaskRead}}
+	if _, err := f.l.CreateToken(taskContext(&minter), wider); !core.IsKind(err, core.KindForbidden) {
+		t.Errorf("an assigned token minted a grant token: %v, want forbidden", err)
+	}
+	who, err := f.l.WhoAmI(taskContext(f.tok))
+	if err != nil || who.EffectiveVisibility != "assigned" {
+		t.Errorf("whoami reports %q (%v), want assigned", who.EffectiveVisibility, err)
+	}
+	f.agentMode(t, core.VisibilityClaimable)
+	if who, _ := f.l.WhoAmI(taskContext(f.tok)); who.EffectiveVisibility != "claimable+assigned" {
+		t.Errorf("whoami reports %q for both modes", who.EffectiveVisibility)
+	}
+	f.visibility(t, false)
+	if who, _ := f.l.WhoAmI(taskContext(f.tok)); who.EffectiveVisibility != "" {
+		t.Errorf("whoami reports %q with the flag off", who.EffectiveVisibility)
+	}
+	tokens, err := f.l.ListTokens(f.mo, "bot")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range tokens {
+		if k.Visibility != "" {
+			t.Errorf("a token lists mode %q with the flag off", k.Visibility)
+		}
+	}
+}
+
+func TestAnAgentStartsWithAModeAndItsInboxFollowsIt(t *testing.T) {
+	f := newSightFixture(t)
+	assigned := core.CreateAgentInput{Handle: "triage", Visibility: core.VisibilityAssigned}
+	if _, err := f.l.CreateAgent(f.mo, assigned); !core.IsKind(err, core.KindInvalid) {
+		t.Errorf("creating an agent with a mode while the flag is off: %v, want invalid", err)
+	}
+	f.visibility(t, true)
+	made, err := f.l.CreateAgent(f.mo, assigned)
+	if err != nil || made.Visibility != core.VisibilityAssigned {
+		t.Fatalf("creating an assigned agent: %v, %+v", err, made)
+	}
+	if read, err := f.l.GetActor(f.mo, made.ID); err != nil || read.Visibility != core.VisibilityAssigned {
+		t.Errorf("reading the agent back: %v, %+v", err, read)
+	}
+	if _, err := f.l.AddComment(f.admin, core.TaskRef{ID: f.infraT.ID}, "@bot see this"); err != nil {
+		t.Fatal(err)
+	}
+	var itemID string
+	f.store(t, func(ctx context.Context, tx store.Tx) error {
+		items, err := tx.ListInbox(ctx, f.bot.ID, core.InboxFilter{Page: core.Page{Limit: 10}})
+		for _, it := range items {
+			if it.TaskID == f.infraT.ID {
+				itemID = it.ID
+			}
+		}
+		return err
+	})
+	if itemID == "" {
+		t.Fatal("the mention wrote no inbox item for the agent")
+	}
+	bot := taskContext(f.tok)
+	if _, err := f.l.ReadInboxItem(bot, itemID); err != nil {
+		t.Fatalf("a grant agent reading its item: %v", err)
+	}
+	f.agentMode(t, core.VisibilityAssigned)
+	if _, err := f.l.ReadInboxItem(bot, itemID); !core.IsKind(err, core.KindNotFound) {
+		t.Errorf("an item about a task outside the mode: %v, want not found", err)
+	}
+	if n, err := f.l.CountInbox(bot); err != nil || n.Unread != 1 {
+		t.Errorf("the unread count under assigned = %+v (%v), want the assigned task's one", n, err)
+	}
+}

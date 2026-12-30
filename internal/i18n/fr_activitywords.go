@@ -33,6 +33,7 @@ func init() {
 		"Actor rename":             "Acteur : renommage",
 		"Agent create":             "Agent : création",
 		"Agent owner":              "Agent : propriétaire",
+		"Agent visibility":         "Agent : visibilité",
 		"Artifact put":             "Artefact : enregistrement",
 		"Bundle import":            "Lot : import",
 		"Calendar feed create":     "Flux d’agenda : création",

@@ -257,6 +257,24 @@ func TestVisibilityModesAndCeilingSourcesAreStored(t *testing.T) {
 		if m, err := tx.ActorVisibility(ctx, f.actor.ID); err != nil || m != core.VisibilityGrant {
 			t.Errorf("an unset mode reads %q (%v)", m, err)
 		}
+		if m, err := tx.ActorVisibility(ctx, "nobody"); err != nil || m != core.VisibilityGrant {
+			t.Errorf("an unknown actor reads %q (%v)", m, err)
+		}
+		if m, err := tx.TokenVisibility(ctx, "no-token"); err != nil || m != core.VisibilityGrant {
+			t.Errorf("an unknown token reads %q (%v)", m, err)
+		}
+		if err := tx.SetTokenVisibility(ctx, "no-token", core.VisibilityAssigned); !core.IsKind(err, core.KindNotFound) {
+			t.Errorf("setting the mode of no token: %v", err)
+		}
+		if err := tx.SetMappedCeiling(ctx, "nobody", core.LevelPublic, "scim"); !core.IsKind(err, core.KindNotFound) {
+			t.Errorf("mapping a ceiling onto nobody: %v", err)
+		}
+		if l, src, err := tx.MemberCeilingSource(ctx, "nobody"); err != nil || l != "" || src != "" {
+			t.Errorf("nobody's ceiling reads %q from %q (%v)", l, src, err)
+		}
+		if facts, err := tx.TaskFacts(ctx, nil); err != nil || len(facts) != 0 {
+			t.Errorf("the facts of no task = %v (%v)", facts, err)
+		}
 		if m, err := tx.TokenVisibility(ctx, tok.ID); err != nil || m != core.VisibilityClaimable {
 			t.Errorf("TokenVisibility = %q (%v)", m, err)
 		}

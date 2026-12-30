@@ -149,7 +149,7 @@ the routes the server registers. The areas are the first segment of each operati
 | --- | --- |
 | account | `GET /account/log`, `GET /accounts`, `GET /accounts/{email}/log` |
 | actor | `GET /actors`, `GET /actors/{id}`, `GET /actors/{id}/avatar`, `PUT /actors/{id}/avatar`, `DELETE /actors/{id}/avatar`, `PUT /actors/{id}/handle` |
-| agent | `POST /actors`, `PUT /actors/{id}/owner` |
+| agent | `POST /actors`, `PUT /actors/{id}/owner`, `PUT /actors/{id}/visibility` |
 | api | `GET /openapi.json` |
 | artifact | `GET /artifact-limits`, `GET /tasks/{ref}/artifacts`, `PUT /tasks/{ref}/artifacts` |
 | audit | `GET /audit`, `GET /audit/facets` |

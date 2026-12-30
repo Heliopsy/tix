@@ -42,12 +42,14 @@ type access struct {
 	levels   *core.LevelCeilings
 	levelsOn bool
 	sight    *core.Sight
+	sightOn  bool
 }
 
 // on returns a copy of the actor carrying the access, its sight judged at now.
 func (a access) on(actor *core.Actor, now time.Time) *core.Actor {
 	out := *actor
 	out.Projects, out.Levels, out.LevelsOn, out.Sight = a.scopes, a.levels, a.levelsOn, a.sight.At(now)
+	out.SightOn = a.sightOn
 	return &out
 }
 
@@ -119,11 +121,11 @@ func (l *Local) accessIn(ctx context.Context, tx store.Tx, actor *core.Actor) (a
 	if err != nil {
 		return access{}, err
 	}
-	sight, err := l.sightIn(ctx, tx, actor)
+	sight, sightOn, err := l.sightIn(ctx, tx, actor)
 	if err != nil {
 		return access{}, err
 	}
-	return access{scopes: scopes, levels: levels, levelsOn: on, sight: sight}, nil
+	return access{scopes: scopes, levels: levels, levelsOn: on, sight: sight, sightOn: sightOn}, nil
 }
 
 // warmAccess reads the project scopes of the actor and of the one the
@@ -142,7 +144,7 @@ func (l *Local) warmAccess(ctx context.Context, actor *core.Actor) {
 // level ceilings, or the actor itself when nothing narrows it.
 func (l *Local) withProjects(ctx context.Context, actor *core.Actor) (*core.Actor, error) {
 	got, err := l.accessOf(ctx, actor)
-	if err != nil || got.scopes == nil && got.levels == nil && !got.levelsOn && got.sight == nil {
+	if err != nil || got.scopes == nil && got.levels == nil && !got.levelsOn && got.sight == nil && !got.sightOn {
 		return actor, err
 	}
 	return got.on(actor, l.clock.Now()), nil

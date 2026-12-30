@@ -1142,6 +1142,10 @@ type CreateTokenInput struct {
 	// Ceiling caps the task access level the token reaches, below whatever
 	// its actor reaches; omitted sets no cap. Refused while levels are off.
 	Ceiling AccessLevel `json:"ceiling,omitempty" yaml:"ceiling,omitempty"`
+	// Visibility holds the token to a visibility mode: grant, claimable or
+	// assigned; omitted is grant. It applies beside its agent's mode, is
+	// kept on rotation, and is refused while agent visibility is off.
+	Visibility VisibilityMode `json:"visibility,omitempty" yaml:"visibility,omitempty"`
 }
 
 // Validate checks the input.
@@ -1152,6 +1156,9 @@ type CreateTokenInput struct {
 func (in CreateTokenInput) Validate() error {
 	if in.Ceiling != "" && !in.Ceiling.Valid() {
 		return validCeiling(&in.Ceiling)
+	}
+	if err := validVisibility(in.Visibility); err != nil {
+		return err
 	}
 	if in.Name == "" {
 		return Invalid("token name is required").WithDetail(DetailField, "name")
@@ -1373,6 +1380,9 @@ type CreateAgentInput struct {
 	Handle string `json:"handle" yaml:"handle"`
 	// DisplayName is the name shown for the agent.
 	DisplayName string `json:"display_name,omitempty" yaml:"display_name,omitempty"`
+	// Visibility is the agent's visibility mode: grant, claimable or
+	// assigned; omitted is grant. Refused while agent visibility is off.
+	Visibility VisibilityMode `json:"visibility,omitempty" yaml:"visibility,omitempty"`
 }
 
 // maxHandleLength bounds an agent's handle.
@@ -1380,6 +1390,9 @@ const maxHandleLength = 64
 
 // Validate checks the input.
 func (in CreateAgentInput) Validate() error {
+	if err := validVisibility(in.Visibility); err != nil {
+		return err
+	}
 	h := strings.ToLower(strings.TrimSpace(in.Handle))
 	if h == "" {
 		return Invalid("an agent needs a handle").WithDetail(DetailField, "handle")
@@ -1407,6 +1420,20 @@ type RenameActorInput struct {
 // Validate checks the handle's shape.
 func (in RenameActorInput) Validate() error {
 	return ValidateHandle(in.Handle)
+}
+
+// SetAgentVisibilityInput changes an agent's visibility mode.
+type SetAgentVisibilityInput struct {
+	// Visibility is grant, claimable or assigned. Required.
+	Visibility VisibilityMode `json:"visibility" yaml:"visibility"`
+}
+
+// Validate checks the input.
+func (in SetAgentVisibilityInput) Validate() error {
+	if in.Visibility == "" {
+		return Invalid("visibility is one of grant, claimable, assigned").WithDetail(DetailField, "visibility")
+	}
+	return validVisibility(in.Visibility)
 }
 
 // SetAgentOwnerInput names an agent's new owner.

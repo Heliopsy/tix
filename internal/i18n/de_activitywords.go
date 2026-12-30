@@ -167,6 +167,7 @@ func init() {
 		"Actor rename":             "Akteur: umbenennen",
 		"Agent create":             "Agent: erstellen",
 		"Agent owner":              "Agent: Besitzer festlegen",
+		"Agent visibility":         "Agent: Sichtbarkeit festlegen",
 		"Artifact put":             "Artefakt: speichern",
 		"Bundle import":            "Bundle: importieren",
 		"Calendar feed create":     "Kalender-Feed: erstellen",

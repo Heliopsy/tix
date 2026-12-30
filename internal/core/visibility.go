@@ -52,6 +52,14 @@ func ParseVisibilityMode(s string) (VisibilityMode, error) {
 	return m, nil
 }
 
+// validVisibility refuses a mode that names none. Empty is grant.
+func validVisibility(m VisibilityMode) error {
+	if m.Valid() {
+		return nil
+	}
+	return Invalid("visibility %q is not one of grant, claimable, assigned", m).WithDetail(DetailField, "visibility")
+}
+
 // Sight is what the visibility modes applying to one actor leave it. Every
 // mode that applies narrows it: an agent's mode and its token's are both
 // kept, so a token never sees a task its agent's mode hides. A nil sight

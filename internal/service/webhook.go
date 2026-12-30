@@ -485,7 +485,7 @@ func (q *hookQueue) modeOf(ctx context.Context, ownerID string) (*core.Sight, er
 	case err != nil:
 		return nil, err
 	default:
-		if sight, err = q.local.sightIn(ctx, q.Tx, owner); err != nil {
+		if sight, _, err = q.local.sightIn(ctx, q.Tx, owner); err != nil {
 			return nil, err
 		}
 	}

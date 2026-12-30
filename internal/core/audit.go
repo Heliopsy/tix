@@ -65,7 +65,7 @@ var auditKinds = []AuditKind{
 	{"membership", "Memberships", "a membership", []string{"member.add", "member.remove"}},
 	{"actor", "People and agents", "a person or agent", []string{
 		"actor.create", "actor.rename", "actor.avatar_set", "actor.avatar_remove",
-		"agent.create", "agent.owner", "sync.actor.create",
+		"agent.create", "agent.owner", "agent.visibility", "sync.actor.create",
 	}},
 	{"session", "Sign-ins", "a session", []string{"user.login", "user.logout", "session.revoke"}},
 	{"api_token", "API tokens", "an API token", []string{ // #nosec G101 -- display words, not a credential
