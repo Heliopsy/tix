@@ -148,7 +148,7 @@ func scimTokenCmd(g *globals) *cobra.Command {
 }
 
 func scimMapCmd(g *globals) *cobra.Command {
-	var role string
+	var role, ceiling string
 	cmd := &cobra.Command{
 		Use:   "map-group NAME",
 		Short: "Give the members of a SCIM group a tenant role",
@@ -156,6 +156,8 @@ func scimMapCmd(g *globals) *cobra.Command {
 			"person the provider pushed holds the highest role mapped to their groups, and drops to viewer " +
 			"when they leave their last mapped group. Mapping a name again changes its role. A group can be " +
 			"mapped before the provider pushes it.\n\n" +
+			"--ceiling also gives the group's members a task access level ceiling, written as their member " +
+			"ceiling, the highest of their mapped groups'; it needs the task-access-levels flag.\n\n" +
 			fmt.Sprintf("Exit codes: %d invalid name or role, %d permission denied.",
 				core.KindInvalid.ExitCode(), core.KindForbidden.ExitCode()),
 		Example: "  tix tenant scim map-group \"Engineering\" --role member\n" +
@@ -166,7 +168,11 @@ func scimMapCmd(g *globals) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			m, err := conn.Service.MapSCIMGroup(ctx, core.SCIMGroupRoleInput{Group: args[0], Role: core.Role(role)})
+			level, err := ceilingFlag(cmd, "ceiling", ceiling)
+			if err != nil {
+				return err
+			}
+			m, err := conn.Service.MapSCIMGroup(ctx, core.SCIMGroupRoleInput{Group: args[0], Role: core.Role(role), Ceiling: level})
 			if err != nil {
 				return err
 			}
@@ -178,6 +184,7 @@ func scimMapCmd(g *globals) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&role, "role", "", "the role the group's members get: viewer, member or admin")
+	cmd.Flags().StringVar(&ceiling, "ceiling", "", "the task access level ceiling the group's members get")
 	_ = cmd.MarkFlagRequired("role")
 	return cmd
 }

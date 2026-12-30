@@ -29,7 +29,7 @@ func newTaskCmd(g *globals) *cobra.Command {
 		taskMvCmd(g), taskRmCmd(g), taskRestoreCmd(g), taskPurgeCmd(g), taskTrashCmd(g), taskTreeCmd(g),
 		taskStarCmd(g, true), taskStarCmd(g, false), taskCopyCmd(g), taskMoveCmd(g), taskBulkCmd(g),
 		taskCheckCmd(g, true), taskCheckCmd(g, false),
-		taskSnoozeCmd(g), taskUnsnoozeCmd(g), taskWakeCmd(g), taskLinkCmd(g),
+		taskSnoozeCmd(g), taskUnsnoozeCmd(g), taskLevelCmd(g), taskWakeCmd(g), taskLinkCmd(g),
 	)
 	return cmd
 }
@@ -59,9 +59,9 @@ func (g *globals) projectFallback(cmd *cobra.Command) (string, error) {
 
 func taskAddCmd(g *globals) *cobra.Command {
 	var (
-		project, bodyFlag, status, priority, assignee, parent, due, repeat, leaseRaw string
-		tags, depends, fields                                                        []string
-		dryRun, parse                                                                bool
+		project, bodyFlag, status, priority, assignee, parent, due, repeat, leaseRaw, level string
+		tags, depends, fields                                                               []string
+		dryRun, parse                                                                       bool
 	)
 	cmd := &cobra.Command{
 		Use:   "add TITLE...",
@@ -74,6 +74,8 @@ func taskAddCmd(g *globals) *cobra.Command {
 			"leaves ! and # alone. A flag the line contradicts is refused.\n\n" +
 			"--lease sets how long a claim on the task holds when the claim names no --ttl, such as 2h, " +
 			"as tix task edit --lease does. A length above the maximum is refused and nothing is created.\n\n" +
+			"--level sets the task's access level, at most your own ceiling, while the tenant has the " +
+			"task-access-levels flag on; without it the project's default level applies.\n\n" +
 			"--status starts the task in another state than the workflow's initial one. A workflow that lists " +
 			"create_in refuses any state it does not name; add the task in one it does, then tix task mv REF STATE --hops.\n\n" +
 			"Exit codes: 2 invalid input, a lease above the maximum or a status the workflow does not start tasks in, " +
@@ -122,6 +124,11 @@ func taskAddCmd(g *globals) *cobra.Command {
 				AssigneeActorID: assignee, ParentRef: parent, DueAt: dueAt,
 				CustomFields: custom, DependsOn: depends, Recurrence: repeat,
 			}
+			if level != "" {
+				if in.Level, err = core.ParseAccessLevel(level); err != nil {
+					return usagef(cmd, "--level: %v", err)
+				}
+			}
 			if lease != nil {
 				in.Lease = *lease
 			}
@@ -165,6 +172,7 @@ func taskAddCmd(g *globals) *cobra.Command {
 	f.StringVar(&due, "due", "", "due date as YYYY-MM-DD or RFC 3339, such as 2026-11-20 or 2026-11-20T17:00:00Z")
 	f.StringVar(&repeat, "repeat", "", "repeat rule, such as 'daily', 'every 2 weeks', 'every month on day 15' or '3 days after done'")
 	f.StringVar(&leaseRaw, "lease", "", "how long a claim on the task holds, such as 2h; empty uses the project's")
+	f.StringVar(&level, "level", "", "access level: public, internal, confidential or restricted; empty uses the project's default")
 	f.StringSliceVarP(&tags, "tag", "l", nil, "tag to attach, repeatable")
 	f.StringSliceVar(&depends, "depends-on", nil, "task this one depends on, repeatable")
 	f.StringSliceVar(&fields, "field", nil, "custom field as key=value, repeatable")
@@ -177,6 +185,7 @@ func taskAddCmd(g *globals) *cobra.Command {
 func taskLsCmd(g *globals) *cobra.Command {
 	var (
 		projects, statuses, tags, assignees  []string
+		levels                               []string
 		text, cursor, sort, expr             string
 		dueBefore, dueAfter                  string
 		limit, pageNumber                    int
@@ -265,6 +274,13 @@ func taskLsCmd(g *globals) *cobra.Command {
 			filter.Statuses = append(filter.Statuses, statuses...)
 			filter.Tags = append(filter.Tags, tags...)
 			filter.AssigneeIDs = append(filter.AssigneeIDs, assignees...)
+			for _, l := range levels {
+				level, err := core.ParseAccessLevel(l)
+				if err != nil {
+					return usagef(cmd, "--level: %v", err)
+				}
+				filter.Levels = append(filter.Levels, level)
+			}
 			if mine {
 				filter.AssigneeIDs = append(filter.AssigneeIDs, core.MeRef)
 			}
@@ -379,6 +395,7 @@ func taskLsCmd(g *globals) *cobra.Command {
 	f.BoolVar(&snoozed, "snoozed", false, "only snoozed tasks; --snoozed=false for the tasks that are not")
 	f.BoolVar(&includeSnoozed, "include-snoozed", false, "list snoozed tasks beside the rest")
 	f.BoolVar(&overdue, "overdue", false, "only tasks whose due date has passed")
+	f.StringSliceVar(&levels, "level", nil, "only tasks at this access level, repeatable; ignored while levels are off")
 	f.StringVar(&dueBefore, "due-before", "", "only tasks due on or before a date")
 	f.StringVar(&dueAfter, "due-after", "", "only tasks due on or after a date")
 	f.BoolVar(&mine, "mine", false, "only tasks assigned to you, the same as assignee:me")

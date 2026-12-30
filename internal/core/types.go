@@ -90,6 +90,10 @@ type Tenant struct {
 	// Timezone is the IANA zone this tenant's people read dates in unless they
 	// chose their own. Empty inherits the deployment's output.timezone.
 	Timezone string `json:"timezone,omitempty" yaml:"timezone,omitempty"`
+	// RoleCeilings are the task access level ceilings of the viewer and
+	// member roles, the tenant's own or the defaults, present while the
+	// tenant has task access levels on. An admin reaches every level.
+	RoleCeilings map[Role]AccessLevel `json:"role_ceilings,omitempty" yaml:"role_ceilings,omitempty"`
 
 	// CreatedAt is when the tenant was created, RFC 3339.
 	CreatedAt time.Time `json:"created_at" yaml:"created_at"`
@@ -278,8 +282,9 @@ type APIToken struct {
 	// person's own token and on one the shell holding the database minted.
 	IssuedBy string `json:"issued_by,omitempty" yaml:"issued_by,omitempty"`
 	// Ceiling is the highest task access level the token reaches, below
-	// whatever its actor reaches. Empty means no cap of its own.
-	Ceiling AccessLevel `json:"-" yaml:"-"`
+	// whatever its actor reaches. Empty means no cap of its own, and it is
+	// left out while the tenant has task access levels off.
+	Ceiling AccessLevel `json:"ceiling,omitempty" yaml:"ceiling,omitempty"`
 }
 
 // Active reports whether the token may still authenticate at time now.
@@ -324,8 +329,9 @@ type Project struct {
 	Description string `json:"description,omitempty" yaml:"description,omitempty"`
 	// WorkflowID is the ID of the workflow the project's tasks follow.
 	WorkflowID string `json:"workflow_id" yaml:"workflow_id"`
-	// DefaultLevel is the access level the project gives a new task.
-	DefaultLevel AccessLevel `json:"-" yaml:"-"`
+	// DefaultLevel is the access level the project gives a new task, present
+	// while the tenant has task access levels on.
+	DefaultLevel AccessLevel `json:"default_level,omitempty" yaml:"default_level,omitempty"`
 
 	// Color is the project's colour: a palette name or a custom #rrggbb
 	// value. Empty means the project has none.
@@ -718,9 +724,10 @@ type Task struct {
 	// Ref is the human reference, the project key and Seq such as "INFRA-42".
 	// Anywhere a task is named, Ref or ID is accepted.
 	Ref string `json:"ref" yaml:"ref"`
-	// Level is the task's access level. A reader whose ceiling in the
-	// project is lower finds the task missing.
-	Level AccessLevel `json:"-" yaml:"-"`
+	// Level is the task's access level, present while the tenant has task
+	// access levels on. A reader whose ceiling in the project is lower finds
+	// the task missing.
+	Level AccessLevel `json:"level,omitempty" yaml:"level,omitempty"`
 
 	// ParentID is the ID of the task this one is a subtask of. Empty for a top-
 	// level task, and when the reader may not read the parent.
@@ -1341,10 +1348,14 @@ type WebhookEndpoint struct {
 	Active bool `json:"active" yaml:"active"`
 	// CreatedAt is when the endpoint was registered, RFC 3339.
 	CreatedAt time.Time `json:"created_at" yaml:"created_at"`
-	// CreatedBy is the actor who registered the endpoint, whose sight decides
-	// which task events it is sent. Empty on an endpoint registered before
-	// it was recorded, which is sent every event. Never serialised.
-	CreatedBy string `json:"-" yaml:"-"`
+	// CreatedBy is the endpoint's owner, the actor who registered it or one a
+	// tenant admin assigned, whose sight decides which task events it is
+	// sent. Empty on an endpoint registered before it was recorded.
+	CreatedBy string `json:"created_by,omitempty" yaml:"created_by,omitempty"`
+	// Ceiling is set, while the tenant has task access levels on, on an
+	// endpoint with no owner: it is sent events about public tasks only,
+	// until a tenant admin assigns it one.
+	Ceiling AccessLevel `json:"ceiling,omitempty" yaml:"ceiling,omitempty"`
 }
 
 // IssuedWebhook is an endpoint as PutWebhook answers it: the only answer that

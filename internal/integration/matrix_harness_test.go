@@ -53,12 +53,15 @@ type matrixHarness struct {
 	adminToken string
 }
 
+// matrixFeatures is a flag only the matrix declares, beside the product's
+// own, so the feature flag scenario round-trips a flag nothing reads.
+var matrixFeatures = core.MustFeatureRegistry(append([]core.FeatureFlag{{
+	Name: "matrix-thing", Description: "A flag only the matrix declares.", Stage: core.FeatureExperimental}},
+	core.Features.All()...)...)
+
 // newMatrixHarness boots a fresh tenant, database and server. Each scenario
 // invocation gets its own, so advancing the fake clock or exhausting a scope
 // in one scenario can never bleed into another.
-// matrixFeatures stands in for the product's flags, which ship empty.
-var matrixFeatures = core.MustFeatureRegistry(core.FeatureFlag{
-	Name: "matrix-thing", Description: "A flag only the matrix declares.", Stage: core.FeatureExperimental})
 
 func newMatrixHarness(t *testing.T) *matrixHarness {
 	t.Helper()

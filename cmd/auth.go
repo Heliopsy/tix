@@ -279,7 +279,7 @@ func newTokenCmd(g *globals) *cobra.Command {
 }
 
 func tokenCreateCmd(g *globals) *cobra.Command {
-	var actor, project, expires string
+	var actor, project, expires, ceiling string
 	var scopes []string
 	var dryRun, requireClaim bool
 	cmd := &cobra.Command{
@@ -310,6 +310,9 @@ func tokenCreateCmd(g *globals) *cobra.Command {
 				Name: args[0], ActorID: actor, ProjectID: project,
 				Scopes: toScopes(scopes), ExpiresAt: expiry, RequireClaim: requireClaim,
 			}
+			if in.Ceiling, err = ceilingFlag(cmd, "ceiling", ceiling); err != nil {
+				return err
+			}
 			if err := in.Validate(); err != nil {
 				return err
 			}
@@ -336,6 +339,8 @@ func tokenCreateCmd(g *globals) *cobra.Command {
 	f.StringVar(&expires, "expires", DefaultTokenExpiry,
 		"when the token stops working: a duration such as 90d, a date, an RFC3339 timestamp, "+
 			"or never for a token that does not expire")
+	f.StringVar(&ceiling, "ceiling", "",
+		"highest task access level the token reaches, below whatever its actor reaches; needs the task-access-levels flag")
 	f.BoolVar(&requireClaim, "require-claim", false,
 		"refuse changes to a task unless the token's actor holds a live claim on it")
 	f.BoolVar(&dryRun, "dry-run", false, "report what would be created without writing")

@@ -27,6 +27,9 @@ const (
 // assertion consumer service and metadata.
 func (l *Local) withAddresses(ctx context.Context, p *core.SSOProvider) {
 	l.withRefreshSchedule(p)
+	if actor, err := l.caller(ctx); err != nil || !actor.LevelsOn {
+		p.CeilingMapping = nil
+	}
 	base := l.webBase(ctx)
 	if base == "" {
 		return

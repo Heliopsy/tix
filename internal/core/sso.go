@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/pem"
+	"maps"
 	"net/url"
 	"regexp"
 	"slices"
@@ -109,6 +110,10 @@ type SSOProvider struct {
 	AllowedDomains []string `json:"allowed_domains,omitempty" yaml:"allowed_domains,omitempty"`
 	// RoleMapping maps a group, or a GitHub organisation, to a tenant role.
 	RoleMapping map[string]Role `json:"role_mapping,omitempty" yaml:"role_mapping,omitempty"`
+	// CeilingMapping gives the people in a mapped group a task access level
+	// ceiling as well, written as their member ceiling at sign-in. It is left
+	// out while the tenant has task access levels off.
+	CeilingMapping map[string]AccessLevel `json:"ceiling_mapping,omitempty" yaml:"ceiling_mapping,omitempty"`
 
 	// Issuer is the OIDC issuer, whose discovery document is read.
 	Issuer string `json:"issuer,omitempty" yaml:"issuer,omitempty"`
@@ -199,6 +204,9 @@ type CreateSSOProviderInput struct {
 	AllowedDomains []string `json:"allowed_domains,omitempty"`
 	// RoleMapping maps a group to a tenant role.
 	RoleMapping map[string]Role `json:"role_mapping,omitempty"`
+	// CeilingMapping maps a group to a task access level ceiling, written as
+	// the member ceiling at sign-in. Refused while levels are off.
+	CeilingMapping map[string]AccessLevel `json:"ceiling_mapping,omitempty"`
 	// Issuer is the OIDC issuer.
 	Issuer string `json:"issuer,omitempty"`
 	// ClientID is the client registered with an oidc or oauth_github provider.
@@ -257,6 +265,8 @@ type UpdateSSOProviderInput struct {
 	AllowedDomains *[]string `json:"allowed_domains,omitempty"`
 	// RoleMapping replaces the group mapping; empty clears it.
 	RoleMapping *map[string]Role `json:"role_mapping,omitempty"`
+	// CeilingMapping replaces the group to ceiling mapping; empty clears it.
+	CeilingMapping *map[string]AccessLevel `json:"ceiling_mapping,omitempty"`
 	// Issuer is the OIDC issuer.
 	Issuer *string `json:"issuer,omitempty"`
 	// ClientID is the client registered with the provider.
@@ -331,6 +341,9 @@ func (in UpdateSSOProviderInput) Apply(p SSOProvider) SSOProvider {
 			p.RoleMapping[k] = v
 		}
 	}
+	if in.CeilingMapping != nil {
+		p.CeilingMapping = maps.Clone(*in.CeilingMapping)
+	}
 	setS(&p.Issuer, in.Issuer)
 	setS(&p.ClientID, in.ClientID)
 	setL(&p.Scopes, in.Scopes)
@@ -375,6 +388,9 @@ func (in CreateSSOProviderInput) Provider() SSOProvider {
 		for k, v := range in.RoleMapping {
 			p.RoleMapping[k] = v
 		}
+	}
+	if len(in.CeilingMapping) > 0 {
+		p.CeilingMapping = maps.Clone(in.CeilingMapping)
 	}
 	if p.DisplayName == "" {
 		p.DisplayName = p.Key
@@ -501,6 +517,12 @@ func (p SSOProvider) Validate() error {
 		if strings.TrimSpace(group) == "" || !role.Valid() {
 			return OnField(Invalid("role mapping %q=%q needs a group and one of viewer, member, admin", group, role),
 				"role_mapping")
+		}
+	}
+	for group, level := range p.CeilingMapping {
+		if strings.TrimSpace(group) == "" || !level.Valid() {
+			return OnField(Invalid("ceiling mapping %q=%q needs a group and one of public, internal, confidential, restricted",
+				group, level), "ceiling_mapping")
 		}
 	}
 	for _, d := range p.AllowedDomains {

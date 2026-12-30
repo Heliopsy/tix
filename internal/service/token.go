@@ -119,6 +119,11 @@ func (l *Local) CreateToken(ctx context.Context, in core.CreateTokenInput) (*cor
 	if err := in.Validate(); err != nil {
 		return nil, err
 	}
+	if in.Ceiling != "" {
+		if err := levelsOnFor(actor, "ceiling"); err != nil {
+			return nil, err
+		}
+	}
 	if slices.Contains(in.Scopes, core.ScopeCaldav) {
 		return nil, core.Invalid("a %s token is an app password; create one with tix dav password create",
 			core.ScopeCaldav).WithDetail(core.DetailField, "scopes")
@@ -176,6 +181,9 @@ func (l *Local) CreateToken(ctx context.Context, in core.CreateTokenInput) (*cor
 	})
 	if err != nil {
 		return nil, err
+	}
+	if !actor.LevelsOn {
+		out.Ceiling = ""
 	}
 	return out, nil
 }
@@ -340,6 +348,7 @@ func (l *Local) ListTokens(ctx context.Context, actorID string) ([]core.APIToken
 	}); err != nil {
 		return nil, err
 	}
+	blankTokenCeilings(actor, out)
 	return out, nil
 }
 
@@ -470,7 +479,7 @@ func (l *Local) RotateToken(ctx context.Context, ref string, in core.RotateToken
 		}
 		minted, err := auth.MintAPIToken(l.clock, actor.TenantID, core.CreateTokenInput{
 			Name: cur.Name, ActorID: cur.ActorID, Scopes: cur.Scopes, ProjectID: cur.ProjectID,
-			ExpiresAt: expires, RequireClaim: cur.RequireClaim,
+			ExpiresAt: expires, RequireClaim: cur.RequireClaim, Ceiling: cur.Ceiling,
 		})
 		if err != nil {
 			return err
@@ -494,6 +503,9 @@ func (l *Local) RotateToken(ctx context.Context, ref string, in core.RotateToken
 	})
 	if err != nil {
 		return nil, err
+	}
+	if !actor.LevelsOn {
+		out.Ceiling = ""
 	}
 	return out, nil
 }

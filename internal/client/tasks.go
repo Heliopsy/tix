@@ -156,6 +156,11 @@ func (c *Client) SnoozeTask(ctx context.Context, ref core.TaskRef, in core.Snooz
 	return call[core.Task](ctx, c, http.MethodPut, taskPath(wire.RouteTaskSnooze, ref), nil, in)
 }
 
+// SetTaskLevel changes a task's access level.
+func (c *Client) SetTaskLevel(ctx context.Context, ref core.TaskRef, in core.TaskLevelInput) (*core.Task, error) {
+	return call[core.Task](ctx, c, http.MethodPut, taskPath(wire.RouteTaskLevel, ref), nil, in)
+}
+
 // UnsnoozeTask brings a snoozed task back now.
 func (c *Client) UnsnoozeTask(ctx context.Context, ref core.TaskRef) (*core.Task, error) {
 	return call[core.Task](ctx, c, http.MethodDelete, taskPath(wire.RouteTaskSnooze, ref), nil, nil)
@@ -258,6 +263,12 @@ func taskFilterQuery(f core.TaskFilter) url.Values {
 	}
 	for _, p := range f.Exclude.Priorities {
 		q.Add("not_priority", strconv.Itoa(int(p)))
+	}
+	for _, l := range f.Levels {
+		q.Add("level", string(l))
+	}
+	for _, l := range f.Exclude.Levels {
+		q.Add("not_level", string(l))
 	}
 	for _, t := range f.Text {
 		q.Add("text", t.String())

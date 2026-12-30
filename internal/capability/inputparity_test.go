@@ -40,6 +40,7 @@ var inputReaches = []inputReach{
 		"session_ttl": "--session-ttl", "session_idle_timeout": "--session-idle-timeout",
 		"session_remember_ttl": "--session-remember-ttl",
 		"trash_off":            "--trash", "time_format": "--time-format", "timezone": "--timezone",
+		"role_ceilings": "--viewer-ceiling",
 	}},
 	{"tix domain add", core.AddDomainInput{}, map[string]string{
 		"hostname": "arg", "cert_mode": "--cert-mode", "cert_path": "--cert", "key_path": "--key",
@@ -55,7 +56,7 @@ var inputReaches = []inputReach{
 	{"tix project edit", core.UpdateProjectInput{}, map[string]string{
 		"key": "--key", "name": "--name", "description": "--description", "workflow_key": "--workflow",
 		"color": "--color", "icon": "--icon", "icon_name": "--icon-name", "icon_file": "--icon-file",
-		"lease_default": "--lease-default", "lease_max": "--lease-max",
+		"lease_default": "--lease-default", "lease_max": "--lease-max", "default_level": "--default-level",
 	}},
 	{"tix project ls", core.ProjectFilter{}, map[string]string{
 		"keys": "--key", "include_archived": "--include-archived", "page": "--cursor",
@@ -71,7 +72,7 @@ var inputReaches = []inputReach{
 		"project_ref": "--project", "title": "arg", "body": "--body", "status": "--status",
 		"priority": "--priority", "tags": "--tag", "assignee_actor_id": "--assignee",
 		"parent_ref": "--parent", "due_at": "--due", "recurrence": "--repeat",
-		"custom_fields": "--field", "depends_on": "--depends-on", "lease": "--lease",
+		"custom_fields": "--field", "depends_on": "--depends-on", "lease": "--lease", "level": "--level",
 	}},
 	{"tix task edit", core.UpdateTaskInput{}, map[string]string{
 		"title": "--title", "body": "--body", "priority": "--priority", "assignee_actor_id": "--assignee",
@@ -144,10 +145,11 @@ var inputReaches = []inputReach{
 	}},
 	{"tix token create", core.CreateTokenInput{}, map[string]string{
 		"name": "arg", "actor_id": "--actor", "scopes": "--scope", "project_id": "--project", "expires_at": "--expires",
-		"require_claim": "--require-claim",
+		"require_claim": "--require-claim", "ceiling": "--ceiling",
 	}},
 	{"tix webhook put", core.WebhookInput{}, map[string]string{
 		"id": "--id", "url": "arg", "secret": "--secret", "event_types": "--event", "active": "--inactive",
+		"owner": "--owner",
 	}},
 	{"tix webhook deliveries", core.DeliveryFilter{}, map[string]string{
 		"endpoint_id": "--endpoint", "statuses": "--status", "page": "--cursor",

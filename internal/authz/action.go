@@ -24,6 +24,12 @@ const (
 	// ActionTaskStar sets or clears the caller's own star. It changes nothing
 	// anybody else sees in a listing, so reading the task is authority enough.
 	ActionTaskStar Action = "task.star"
+	// ActionTaskLevel changes a task's access level. It decides who reads the
+	// task, so it needs the scope a project's manager holds, like its grants;
+	// a pinned token may not, as it may not hand out its project. The service
+	// also holds the level to the caller's own ceiling and lets no agent raise
+	// one.
+	ActionTaskLevel Action = "task.level"
 	// ActionViewArrange reads and changes the caller's own arrangement of a
 	// view's groups. Like a star it changes nothing anybody else sees, so it
 	// needs only task:read; a view spans projects, so it is not confinable.
@@ -157,6 +163,7 @@ var actionScopes = map[Action]core.Scope{
 	ActionProjectWrite:  core.ScopeProjectWrite,
 	ActionProjectCreate: core.ScopeProjectWrite,
 	ActionProjectGrant:  core.ScopeProjectWrite,
+	ActionTaskLevel:     core.ScopeProjectWrite,
 	ActionProjectDelete: core.ScopeProjectWrite,
 
 	ActionWorkflowRead:  core.ScopeWorkflowRead,
@@ -251,13 +258,14 @@ func (a Action) ProjectConfinable() bool { return projectConfinable[a] }
 // project: every confinable action, and administering the project's grants,
 // which a pinned token is refused but a project's manager is not.
 func (a Action) ProjectGranted() bool {
-	return (projectConfinable[a] && a != ActionProjectDelete) || a == ActionProjectGrant
+	return (projectConfinable[a] && a != ActionProjectDelete) || a == ActionProjectGrant || a == ActionTaskLevel
 }
 
 // allActions is the action vocabulary in a stable order.
 var allActions = []Action{
 	ActionTaskRead, ActionTaskCreate, ActionTaskUpdate, ActionTaskTransition,
-	ActionTaskClaim, ActionTaskDelete, ActionTaskReclaim, ActionTaskApprove, ActionTaskStar, ActionViewArrange,
+	ActionTaskClaim, ActionTaskDelete, ActionTaskReclaim, ActionTaskApprove, ActionTaskStar, ActionTaskLevel,
+	ActionViewArrange,
 	ActionFilterSave, ActionFilterManage, ActionCalendarFeed, ActionDAVPassword, ActionAvatarSelf, ActionInboxRead,
 	ActionTemplateTenantWrite,
 	ActionProjectRead, ActionProjectWrite, ActionProjectCreate, ActionProjectGrant, ActionProjectDelete,

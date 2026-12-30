@@ -65,12 +65,17 @@ func projectAccessCmd(g *globals) *cobra.Command {
 
 func projectGrantCmd(g *globals) *cobra.Command {
 	var dryRun bool
+	var ceiling string
 	cmd := &cobra.Command{
 		Use:   "grant KEY SUBJECT ROLE",
 		Short: "Give someone a role in a project",
 		Long: "Give a person or agent (by handle) or a group (group:NAME) a role in a project: " + projectRoleList() +
 			". Each role holds everything the one before it does. none hides the project from the subject, " +
-			"and a grant replaces what their tenant role gives them there. Granting again changes the role.\n\n" +
+			"and a grant replaces what their tenant role gives them there. Granting again changes the role and " +
+			"keeps the grant's ceiling unless --ceiling names one.\n\n" +
+			"--ceiling caps the task access levels the grant reaches in the project, at most your own " +
+			"ceiling there; none clears it, so the subject keeps their own. It needs the " +
+			"task-access-levels flag; see docs/access-levels.md.\n\n" +
 			"Exit codes: 2 invalid subject or role, 3 unknown project, project you cannot see or unknown handle, " +
 			"5 permission denied.",
 		Example: "  tix project grant ops bob member\n  tix project grant ops group:platform maintainer\n" +
@@ -78,6 +83,13 @@ func projectGrantCmd(g *globals) *cobra.Command {
 		Args: exactArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			in := core.ProjectGrantInput{Subject: args[1], Role: core.ProjectRole(args[2])}
+			if cmd.Flags().Changed("ceiling") {
+				level, err := ceilingFlag(cmd, "ceiling", ceiling)
+				if err != nil {
+					return err
+				}
+				in.Ceiling = &level
+			}
 			if err := in.Validate(); err != nil {
 				return err
 			}
@@ -100,6 +112,7 @@ func projectGrantCmd(g *globals) *cobra.Command {
 		},
 		ValidArgsFunction: g.completeGrantArgs,
 	}
+	cmd.Flags().StringVar(&ceiling, "ceiling", "", "highest task access level the grant reaches, or none to clear it")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "report what would change without writing")
 	return cmd
 }

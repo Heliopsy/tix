@@ -3,6 +3,7 @@
 package query
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -68,7 +69,7 @@ func matchIncludes(f core.TaskFilter, t core.Task, projectKey string) bool {
 	if len(f.ClaimedBy) > 0 && !containsFold(f.ClaimedBy, t.ClaimedByActorID) {
 		return false
 	}
-	return matchTags(f.Tags, t.Tags) && matchPriorities(f.Priorities, t.Priority)
+	return matchTags(f.Tags, t.Tags) && matchPriorities(f.Priorities, t.Priority) && matchLevels(f.Levels, t.Level, true)
 }
 
 // matchExcludes drops a task naming any excluded value.
@@ -85,7 +86,23 @@ func matchExcludes(e core.TaskExclude, t core.Task, projectKey string) bool {
 	if len(e.Tags) > 0 && matchTags(e.Tags, t.Tags) {
 		return false
 	}
+	if len(e.Levels) > 0 && matchLevels(e.Levels, t.Level, false) {
+		return false
+	}
 	return len(e.Priorities) == 0 || !matchPriorities(e.Priorities, t.Priority)
+}
+
+// matchLevels reports whether the task's level is among those wanted. A task
+// that carries no level, as every task does while levels are off, answers
+// unknown, which the service also ignores the term for.
+func matchLevels(wanted []core.AccessLevel, l core.AccessLevel, unknown bool) bool {
+	if len(wanted) == 0 {
+		return true
+	}
+	if l == "" {
+		return unknown
+	}
+	return slices.Contains(wanted, l)
 }
 
 // matchTags reports whether the task carries any of the wanted tags.

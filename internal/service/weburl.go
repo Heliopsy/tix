@@ -79,6 +79,11 @@ func (l *Local) present(ctx context.Context, tasks ...*core.Task) error {
 	if err := l.hideUnreadableNames(ctx, tasks...); err != nil {
 		return err
 	}
+	if actor, err := l.caller(ctx); err == nil {
+		blankLevels(actor, tasks...)
+	} else {
+		blankLevels(nil, tasks...)
+	}
 	l.linkTasks(ctx, tasks...)
 	return nil
 }

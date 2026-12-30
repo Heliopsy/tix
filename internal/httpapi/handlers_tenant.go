@@ -24,6 +24,7 @@ func (rt *Router) registerTenantRoutes() {
 	rt.mux.HandleFunc("GET "+wire.RouteMembers, rt.handleListMembers)
 	rt.mux.HandleFunc("POST "+wire.RouteMembers, rt.handleAddMember)
 	rt.mux.HandleFunc("DELETE "+wire.RouteMember, rt.handleRemoveMember)
+	rt.mux.HandleFunc("PUT "+wire.RouteMemberCeiling, rt.handleSetMemberCeiling)
 
 	rt.mux.HandleFunc("GET "+wire.RouteDomains, rt.handleListDomains)
 	rt.mux.HandleFunc("POST "+wire.RouteDomains, rt.handleAddDomain)
@@ -151,6 +152,20 @@ func (rt *Router) handleRemoveMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeNoContent(w)
+}
+
+// handleSetMemberCeiling sets or clears one member's task access level ceiling.
+func (rt *Router) handleSetMemberCeiling(w http.ResponseWriter, r *http.Request) {
+	var in core.MemberCeilingInput
+	if !readJSON(w, r, &in) {
+		return
+	}
+	m, err := rt.cfg.Service.SetMemberCeiling(r.Context(), r.PathValue("actorID"), in)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, m)
 }
 
 // handleListDomains returns the hostnames mapped to the resolved tenant.

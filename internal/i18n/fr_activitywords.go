@@ -126,6 +126,8 @@ func init() {
 		"Task release":             "Tâche : libération",
 		"Task restore":             "Tâche : restauration",
 		"Task snooze":              "Tâche : report",
+		"Task level":               "Tâche : niveau d'accès",
+		"Member ceiling":           "Membre : plafond d'accès",
 		"Task star":                "Tâche : ajout aux favoris",
 		"Task template":            "Tâche : modèle",
 		"Task transition":          "Tâche : transition",

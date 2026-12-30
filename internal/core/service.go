@@ -165,6 +165,10 @@ type TenantService interface {
 	// RemoveMember revokes an actor's membership of the current tenant, and the
 	// SSH keys it holds there. An actor who is not a member is not_found.
 	RemoveMember(ctx context.Context, actorID string) error
+	// SetMemberCeiling sets or clears the highest task access level one
+	// member, a person or an agent named by handle or ID, reaches in place of
+	// their role's. It is refused while task access levels are off.
+	SetMemberCeiling(ctx context.Context, actor string, in MemberCeilingInput) (*Membership, error)
 }
 
 // ProjectService covers projects and their custom field definitions.
@@ -221,6 +225,11 @@ type ProjectService interface {
 	// role. Tenant admins are never narrowed. Setting the role a subject
 	// already holds writes nothing.
 	PutProjectGrant(ctx context.Context, ref string, in ProjectGrantInput) (*ProjectGrant, error)
+	// SetTaskLevel changes a task's access level, which decides who reads it.
+	// It needs a project manager or a tenant admin, refuses a level above the
+	// caller's own ceiling in the project, lets an agent lower a level but
+	// never raise it, and is refused while task access levels are off.
+	SetTaskLevel(ctx context.Context, ref TaskRef, in TaskLevelInput) (*Task, error)
 	// RemoveProjectGrant removes the grant one actor or group holds on a
 	// project, which takes effect on the subject's next request and closes
 	// its live event streams. A subject holding no grant is not_found.

@@ -24,6 +24,7 @@ func (h *handler) adminRoutes() []route {
 		post(RouteTenant, h.updateTenant, "UpdateTenant"),
 		post(RouteMembers, h.addMember, "AddMember"),
 		post(RouteMemberRemove, h.removeMember, "RemoveMember"),
+		post(RouteMemberCeiling, h.setMemberCeiling, "SetMemberCeiling"),
 		post(RouteRetention, h.putRetention, "PutRetention"),
 		post(RoutePrune, h.prune, "Prune"),
 		get(RouteDomains, "domains.html", h.showDomains, "ListDomains"),

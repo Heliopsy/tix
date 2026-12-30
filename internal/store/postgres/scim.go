@@ -343,7 +343,8 @@ func (t *tx) DropSCIMMember(ctx context.Context, actorID string) error {
 // SCIMGroupRoles lists the group to role mappings by group name.
 func (t *tx) SCIMGroupRoles(ctx context.Context) ([]core.SCIMGroupRole, error) {
 	b := t.builder("scim_group_roles").
-		Select("scim_group_roles.display_name", "scim_group_roles.role", "scim_group_roles.created_at").
+		Select("scim_group_roles.display_name", "scim_group_roles.role", "scim_group_roles.created_at",
+			"scim_group_roles.ceiling").
 		OrderBy("scim_group_roles.name_key", core.Ascending)
 	rows, err := t.query(ctx, b, "reading group mappings")
 	if err != nil {
@@ -354,9 +355,11 @@ func (t *tx) SCIMGroupRoles(ctx context.Context) ([]core.SCIMGroupRole, error) {
 	for rows.Next() {
 		var r core.SCIMGroupRole
 		var created scimStamp
-		if err := rows.Scan(&r.Group, &r.Role, &created); err != nil {
+		var ceiling int
+		if err := rows.Scan(&r.Group, &r.Role, &created, &ceiling); err != nil {
 			return nil, mapErr(err, "scanning group mapping")
 		}
+		r.Ceiling = sqlb.CeilingOf(ceiling)
 		if r.CreatedAt, err = scimWhen(created); err != nil {
 			return nil, err
 		}
@@ -369,7 +372,8 @@ func (t *tx) SCIMGroupRoles(ctx context.Context) ([]core.SCIMGroupRole, error) {
 func (t *tx) PutSCIMGroupRole(ctx context.Context, r core.SCIMGroupRole) error {
 	up := t.builder("scim_group_roles").Where("scim_group_roles.name_key = ?", core.SCIMKey(r.Group)).
 		Set("display_name", r.Group).
-		Set("role", string(r.Role))
+		Set("role", string(r.Role)).
+		Set("ceiling", sqlb.CeilingRank(r.Ceiling))
 	n, err := t.execUpdate(ctx, up, "mapping group %q", r.Group)
 	if err != nil || n > 0 {
 		return err
@@ -378,6 +382,7 @@ func (t *tx) PutSCIMGroupRole(ctx context.Context, r core.SCIMGroupRole) error {
 		Set("name_key", core.SCIMKey(r.Group)).
 		Set("display_name", r.Group).
 		Set("role", string(r.Role)).
+		Set("ceiling", sqlb.CeilingRank(r.Ceiling)).
 		Set("created_at", scimAt(r.CreatedAt))
 	_, err = t.execInsert(ctx, ins, "mapping group %q", r.Group)
 	return err

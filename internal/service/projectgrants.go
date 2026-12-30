@@ -39,6 +39,11 @@ func (l *Local) GetProjectAccess(ctx context.Context, ref string) (*core.Project
 	if err != nil {
 		return nil, err
 	}
+	if !actor.LevelsOn {
+		for i := range out.Grants {
+			out.Grants[i].Ceiling = ""
+		}
+	}
 	return out, nil
 }
 
@@ -50,6 +55,11 @@ func (l *Local) PutProjectGrant(ctx context.Context, ref string, in core.Project
 	}
 	if err := in.Validate(); err != nil {
 		return nil, err
+	}
+	if in.Ceiling != nil {
+		if err := levelsOnFor(actor, "ceiling"); err != nil {
+			return nil, err
+		}
 	}
 	var out *core.ProjectGrant
 	err = l.write(ctx, actor, func(m *mutation) error {
@@ -65,12 +75,22 @@ func (l *Local) PutProjectGrant(ctx context.Context, ref string, in core.Project
 		if err != nil && !core.IsKind(err, core.KindNotFound) {
 			return err
 		}
-		if before != nil && before.Role == in.Role {
+		ceiling := core.AccessLevel("")
+		if before != nil {
+			ceiling = before.Ceiling
+		}
+		if in.Ceiling != nil {
+			if err := withinOwnCeiling(actor, p.ID, *in.Ceiling); err != nil {
+				return err
+			}
+			ceiling = *in.Ceiling
+		}
+		if before != nil && before.Role == in.Role && before.Ceiling == ceiling {
 			before.Subject = grant.Subject
 			out = before
 			return nil
 		}
-		grant.Role, grant.CreatedBy = in.Role, actor.ID
+		grant.Role, grant.Ceiling, grant.CreatedBy = in.Role, ceiling, actor.ID
 		if err := m.tx.PutProjectGrant(ctx, grant); err != nil {
 			return err
 		}
@@ -80,13 +100,20 @@ func (l *Local) PutProjectGrant(ctx context.Context, ref string, in core.Project
 			before.Subject = grant.Subject
 			prior = before
 		}
+		payload := map[string]any{"project": p.Key, "subject": grant.Subject, "role": string(grant.Role)}
+		if grant.Ceiling != "" {
+			payload["ceiling"] = string(grant.Ceiling)
+		}
 		return m.Record(auditProjectGrant, core.EventProjectAccessChanged, subjectProjectAccess, p.ID, p.ID,
-			prior, grant, map[string]any{"project": p.Key, "subject": grant.Subject, "role": string(grant.Role)})
+			prior, grant, payload)
 	})
 	if err != nil {
 		return nil, err
 	}
 	l.access.forget()
+	if !actor.LevelsOn {
+		out.Ceiling = ""
+	}
 	return out, nil
 }
 

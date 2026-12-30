@@ -44,6 +44,8 @@ type ssoConfig struct {
 	IdPPinned       []string                   `json:"idp_pinned,omitempty"`
 	IdPRetiring     []core.RetiringCertificate `json:"idp_retiring,omitempty"`
 	MetadataRefresh *core.SAMLMetadataRefresh  `json:"metadata_refresh,omitempty"`
+
+	CeilingMapping map[string]core.AccessLevel `json:"ceiling_mapping,omitempty"`
 }
 
 func ssoConfigOf(p *core.SSOProvider) ssoConfig {
@@ -53,7 +55,7 @@ func ssoConfigOf(p *core.SSOProvider) ssoConfig {
 		IdPMetadataURL: p.IdPMetadataURL, IdPEntityID: p.IdPEntityID, IdPSSOURL: p.IdPSSOURL,
 		IdPCertificates: p.IdPCertificates, SPEntityID: p.SPEntityID, NameIDFormat: p.NameIDFormat,
 		AllowIdPInitiated: p.AllowIdPInitiated, IdPPinned: p.IdPPinned, IdPRetiring: p.IdPRetiring,
-		MetadataRefresh: p.MetadataRefresh}
+		MetadataRefresh: p.MetadataRefresh, CeilingMapping: p.CeilingMapping}
 }
 
 func (c ssoConfig) applyTo(p *core.SSOProvider) {
@@ -63,7 +65,10 @@ func (c ssoConfig) applyTo(p *core.SSOProvider) {
 	p.IdPMetadataURL, p.IdPEntityID, p.IdPSSOURL = c.IdPMetadataURL, c.IdPEntityID, c.IdPSSOURL
 	p.IdPCertificates, p.SPEntityID, p.NameIDFormat = c.IdPCertificates, c.SPEntityID, c.NameIDFormat
 	p.AllowIdPInitiated, p.IdPPinned, p.IdPRetiring = c.AllowIdPInitiated, c.IdPPinned, c.IdPRetiring
-	p.MetadataRefresh = c.MetadataRefresh
+	p.MetadataRefresh, p.CeilingMapping = c.MetadataRefresh, c.CeilingMapping
+	if len(p.CeilingMapping) == 0 {
+		p.CeilingMapping = nil
+	}
 }
 
 func scanSSOProvider(s scanner) (core.SSOProvider, error) {

@@ -120,7 +120,7 @@ the task's level; "filter" means the store query carries `Ceilings`.
 | Saved filters and views | resolve to a `TaskFilter` and run through `ListTasks`; view lanes the same | filter |
 | Activity and audit | `/api/v1/audit`, the task history, display, fold and facets all read `ListAudit` / `ListAuditValues` | filter on `AuditFilter` over `audit_entries.access_level` |
 | Live events | WebSocket and SSE hub (`MayReceiveEvent`), poll and replay (`ReadEvents` through `PollEvents`) | `events.access_level` against the subscriber's ceilings; a far-end task in a payload is removed when hidden |
-| Webhooks | enqueue at write time | an endpoint records who created it; the event is queued only when that person may see it. Older endpoints were created by someone who read every project and stay tenant-wide sinks |
+| Webhooks | enqueue at write time | an endpoint records its owner; the event is queued only when that person may see it. An endpoint with no owner, registered before owners were recorded, is held to `public` while levels are on until a tenant admin assigns one (part b) |
 | Exports and bundles | task export, transfer export, bundle export | read through `ListTasks` with the caller's filter, then the policy per task |
 | Calendar feeds and CalDAV | feed render and DAV collections list tasks through `ListTasks` as the feed's or password's owner | filter |
 | MCP | generated from the HTTP API over the service | inherits every row above |
@@ -133,6 +133,27 @@ the task's level; "filter" means the store query carries `Ceilings`.
 
 Housekeeping, retention, recurrence and lease sweeps run as the system actor and see every level, as
 they must to keep working on hidden tasks.
+
+## Part b: the surfaces
+
+- `SetTaskLevel` (`PUT /api/v1/tasks/{ref}/level`, `tix task level`) needs `task.level`, which carries the
+  scope a project manager holds and is decided by grants like `project.grant`, so a pinned token may not. The
+  level is held to the caller's ceiling in the project. An agent may lower and never raise; a token's actor
+  reads as an agent whoever it was minted for, so the stored actor's kind decides.
+- `SetMemberCeiling` (`PUT /api/v1/members/{actorID}/ceiling`, `tix member ceiling`) is tenant administration.
+  Role ceilings ride on `UpdateTenant` (`role_ceilings`), a project's default level on `UpdateProject`
+  (`default_level`, which also needs `task.level` there), a grant's ceiling on `PutProjectGrant`, a token's on
+  `CreateToken` (kept across rotation), and SSO and SCIM mappings carry a ceiling per group that sign-in and
+  provisioning write as the member ceiling, the highest of the person's mapped groups.
+- Every one of them is refused while the flag is off, and none may exceed the caller's own ceiling.
+- The fields are serialised now and blanked by the service while the flag is off: tasks in `present`, which
+  every returned task passes through, and audit snapshots in `mutation.Audit`, so the log does not record them
+  either. The `level` filter term is dropped while off rather than refused, so a saved filter survives the flag
+  being turned off.
+- `setUserRole` deletes and re-adds the member row, so it now carries the member ceiling across; `PutProjectGrant`
+  keeps an existing grant's ceiling when the input names none and clears it on an empty one.
+- Webhooks: `PutWebhook` keeps the owner on update and takes `owner` to assign one. The queue holds an ownerless
+  endpoint to `public` while the flag is on, and the listing marks it with `ceiling: public`.
 
 ## Not here
 

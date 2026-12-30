@@ -136,13 +136,16 @@ type TaskExclude struct {
 	CreatorIDs  []string   `json:"creator_ids,omitempty" yaml:"creator_ids,omitempty"`
 	ClaimedBy   []string   `json:"claimed_by,omitempty" yaml:"claimed_by,omitempty"`
 	Priorities  []Priority `json:"priorities,omitempty" yaml:"priorities,omitempty"`
+	// Levels removes tasks at these access levels, ignored while the tenant
+	// has task access levels off.
+	Levels []AccessLevel `json:"levels,omitempty" yaml:"levels,omitempty"`
 }
 
 // Empty reports whether the exclusion selects nothing.
 func (e TaskExclude) Empty() bool {
 	return len(e.ProjectKeys) == 0 && len(e.Statuses) == 0 && len(e.Tags) == 0 &&
 		len(e.AssigneeIDs) == 0 && len(e.CreatorIDs) == 0 && len(e.ClaimedBy) == 0 &&
-		len(e.Priorities) == 0
+		len(e.Priorities) == 0 && len(e.Levels) == 0
 }
 
 // Validate checks every priority the exclusion names.
@@ -150,6 +153,17 @@ func (e TaskExclude) Validate() error {
 	for _, p := range e.Priorities {
 		if !p.Valid() {
 			return Invalid("priority %d is out of range", p)
+		}
+	}
+	return validLevels(e.Levels)
+}
+
+// validLevels refuses a level the scale does not hold.
+func validLevels(levels []AccessLevel) error {
+	for _, l := range levels {
+		if !l.Valid() {
+			return Invalid("level %q is not one of public, internal, confidential, restricted", l).
+				WithDetail(DetailField, "level")
 		}
 	}
 	return nil

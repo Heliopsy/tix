@@ -40,6 +40,12 @@ func TestParseNegationAndWeakMatch(t *testing.T) {
 				t.Fatalf("excluded priorities %v", f.Exclude.Priorities)
 			}
 		}},
+		{"a level selects and a negated one excludes", "level:Confidential -level:public", func(t *testing.T, f core.TaskFilter) {
+			if !reflect.DeepEqual(f.Levels, []core.AccessLevel{core.LevelConfidential}) ||
+				!reflect.DeepEqual(f.Exclude.Levels, []core.AccessLevel{core.LevelPublic}) {
+				t.Fatalf("levels %v, excluded %v", f.Levels, f.Exclude.Levels)
+			}
+		}},
 		{"a negated project is lowercased like a selected one", "-project:INFRA", func(t *testing.T, f core.TaskFilter) {
 			if !reflect.DeepEqual(f.Exclude.ProjectKeys, []string{"infra"}) {
 				t.Fatalf("excluded projects %v", f.Exclude.ProjectKeys)
@@ -166,6 +172,7 @@ func TestParseRejects(t *testing.T) {
 		{"an empty value", "status:"},
 		{"an unterminated quote", `title:"unclosed`},
 		{"a priority out of range", "priority:9"},
+		{"a level off the scale", "level:secret"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

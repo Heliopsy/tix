@@ -229,6 +229,7 @@ const (
 	RouteTaskUnstar      = "/tasks/{ref}/star/remove"
 	RouteTaskSnooze      = "/tasks/{ref}/snooze"
 	RouteTaskUnsnooze    = "/tasks/{ref}/snooze/remove"
+	RouteTaskLevel       = "/tasks/{ref}/level"
 	RouteTaskComments    = "/tasks/{ref}/comments"
 	RouteCommentEdit     = "/tasks/{ref}/comments/edit"
 	RouteCommentDel      = "/tasks/{ref}/comments/delete"
@@ -284,8 +285,10 @@ const (
 	RouteSAMLMetadata = "/login/sso/saml/{key}/metadata"
 	RouteMembers      = "/admin/tenant/members"
 	RouteMemberRemove = "/admin/tenant/members/remove"
-	RouteRetention    = "/admin/tenant/retention"
-	RoutePrune        = "/admin/tenant/prune"
+	// RouteMemberCeiling sets or clears one member's task access level ceiling.
+	RouteMemberCeiling = "/admin/tenant/members/ceiling"
+	RouteRetention     = "/admin/tenant/retention"
+	RoutePrune         = "/admin/tenant/prune"
 	// RouteHousekeeping saves the tenant's cleanup rules and
 	// RouteHousekeepingRun applies them once.
 	RouteHousekeeping    = "/admin/tenant/housekeeping"

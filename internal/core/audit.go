@@ -29,7 +29,7 @@ var auditKinds = []AuditKind{
 		"task.create", "task.update", "task.transition", "task.move", "task.delete", "task.restore",
 		"task.claim", "task.release", "task.lease_renew", "task.lease_expire", "task.reclaim",
 		"task.snooze", "task.unsnooze", "task.wake", "task.star", "task.unstar",
-		"task.copy", "task.template", "task.migrate",
+		"task.copy", "task.template", "task.migrate", "task.level",
 		"dependency.add", "dependency.remove", "tag.add", "tag.remove",
 		"sync.task.create", "sync.task.update",
 	}},
@@ -56,7 +56,7 @@ var auditKinds = []AuditKind{
 	{"view", "Board views", "a board view", []string{"view.group.set", "view.order", "view.reset"}},
 	{"user", "Users", "a user", []string{
 		"user.create", "user.signup", "user.update", "user.time_prefs", "user.password_change", "user.delete",
-		"member.add", "global_admin.grant", "global_admin.revoke", "sso.user_created",
+		"member.add", "member.ceiling", "global_admin.grant", "global_admin.revoke", "sso.user_created",
 		"scim.user.create", "scim.user.link", "scim.user.update", "scim.user.delete", "scim.role",
 	}},
 	{"user_invite", "Invitations", "an invitation", []string{

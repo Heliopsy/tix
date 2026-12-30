@@ -160,3 +160,72 @@ func (c *LevelCeilings) ProjectIDs() []string {
 	}
 	return slices.Sorted(maps.Keys(c.Projects))
 }
+
+// validCeiling refuses a ceiling that names no level. Nil and the empty
+// level, which clears a ceiling, are accepted.
+func validCeiling(l *AccessLevel) error {
+	if l == nil || *l == "" || l.Valid() {
+		return nil
+	}
+	return Invalid("ceiling %q is not one of public, internal, confidential, restricted", *l).
+		WithDetail(DetailField, "ceiling")
+}
+
+// ParseCeiling reads a ceiling: a level name, or "" or "none" to clear it.
+func ParseCeiling(s string) (AccessLevel, error) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "", "none", "unset":
+		return "", nil
+	}
+	l, err := ParseAccessLevel(s)
+	if err != nil {
+		return "", Invalid("ceiling %q is not one of public, internal, confidential, restricted or none", s).
+			WithDetail(DetailField, "ceiling")
+	}
+	return l, nil
+}
+
+// TaskLevelInput changes a task's access level.
+type TaskLevelInput struct {
+	// Level is public, internal, confidential or restricted. Required.
+	Level AccessLevel `json:"level" yaml:"level"`
+}
+
+// Validate checks the input.
+func (in TaskLevelInput) Validate() error {
+	if !in.Level.Valid() {
+		return Invalid("level %q is not one of public, internal, confidential, restricted", in.Level).
+			WithDetail(DetailField, "level")
+	}
+	return nil
+}
+
+// MemberCeilingInput sets or clears a member's own task access level ceiling.
+type MemberCeilingInput struct {
+	// Ceiling is the highest level the member reaches in place of their
+	// role's. Empty clears it, so the role's applies again.
+	Ceiling AccessLevel `json:"ceiling" yaml:"ceiling"`
+}
+
+// Validate checks the input.
+func (in MemberCeilingInput) Validate() error { return validCeiling(&in.Ceiling) }
+
+// LevelCeilingReport is the caller's own ceilings as WhoAmI answers them.
+type LevelCeilingReport struct {
+	// Default is the ceiling in every project not listed.
+	Default AccessLevel `json:"default" yaml:"default"`
+	// Projects are the projects, by identifier, whose ceiling differs.
+	Projects map[string]AccessLevel `json:"projects,omitempty" yaml:"projects,omitempty"`
+}
+
+// Report is the ceilings as WhoAmI answers them: restricted everywhere for nil.
+func (c *LevelCeilings) Report() *LevelCeilingReport {
+	if c == nil {
+		return &LevelCeilingReport{Default: LevelRestricted}
+	}
+	out := &LevelCeilingReport{Default: c.Default}
+	if len(c.Projects) > 0 {
+		out.Projects = maps.Clone(c.Projects)
+	}
+	return out
+}

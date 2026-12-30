@@ -371,19 +371,24 @@ func newWebhookCmd(g *globals) *cobra.Command {
 }
 
 func webhookPutCmd(g *globals) *cobra.Command {
-	var id, secret string
+	var id, secret, owner string
 	var events []string
 	var inactive, dryRun bool
 	cmd := &cobra.Command{
-		Use:     "put URL",
-		Short:   "Register or update a delivery endpoint",
-		Long:    "Register a webhook endpoint, or update one by passing --id.\n\nExit codes: 2 invalid url, 5 permission denied.",
+		Use:   "put URL",
+		Short: "Register or update a delivery endpoint",
+		Long: "Register a webhook endpoint, or update one by passing --id.\n\n" +
+			"An endpoint is sent the task events its owner may see, and you own one you register. " +
+			"--owner makes another member its owner. While the tenant has task access levels on, an " +
+			"endpoint registered before owners were recorded is sent events about public tasks only, " +
+			"until it is given one; see docs/access-levels.md.\n\n" +
+			"Exit codes: 2 invalid url, 3 unknown owner, 5 permission denied.",
 		Example: "  tix webhook put https://hooks.example.com/tix --event task.*",
 		Args:    exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			in := core.WebhookInput{
 				ID: id, URL: args[0], Secret: secret,
-				EventTypes: events, Active: !inactive,
+				EventTypes: events, Active: !inactive, Owner: owner,
 			}
 			if err := in.Validate(); err != nil {
 				return err
@@ -407,6 +412,7 @@ func webhookPutCmd(g *globals) *cobra.Command {
 	f.StringVar(&secret, "secret", "", "signing secret")
 	f.StringSliceVar(&events, "event", nil, "event type to deliver, repeatable")
 	f.BoolVar(&inactive, "inactive", false, "register the endpoint without enabling it")
+	f.StringVar(&owner, "owner", "", "member, by handle or id, whose sight decides which task events it is sent")
 	f.BoolVar(&dryRun, "dry-run", false, "report what would change without writing")
 	return cmd
 }

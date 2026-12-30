@@ -14,7 +14,7 @@ import (
 var projectActions = []Action{
 	ActionTaskRead, ActionTaskCreate, ActionTaskTransition, ActionTaskClaim, ActionTaskDelete,
 	ActionCommentWrite, ActionProjectRead, ActionProjectWrite, ActionProjectGrant, ActionProjectDelete,
-	ActionTaskReclaim, ActionTaskApprove,
+	ActionTaskReclaim, ActionTaskApprove, ActionTaskLevel,
 }
 
 func withGrant(actor *core.Actor, st ProjectStanding) *core.Actor {
@@ -167,6 +167,9 @@ func TestAPinnedTokenMayNotManageAccess(t *testing.T) {
 	tok.ProjectID = projA
 	if err := New().Can(tok, ActionProjectGrant, resource()); !core.IsKind(err, core.KindForbidden) {
 		t.Fatalf("a pinned token managed its project's access: %v", err)
+	}
+	if err := New().Can(tok, ActionTaskLevel, resource()); !core.IsKind(err, core.KindForbidden) {
+		t.Fatalf("a pinned token changed a task's level: %v", err)
 	}
 	if err := New().Can(tok, ActionProjectDelete, resource()); err != nil {
 		t.Fatalf("a pinned token lost deleting its project: %v", err)

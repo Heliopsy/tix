@@ -36,7 +36,7 @@ tix task ls --filter 'status:todo -tag:chore'          # to do, excluding chores
 tix task ls --filter '-assignee:01M3... -priority:low' # not theirs, not low priority
 ```
 
-Negatable: `project`, `status`, `tag`, `assignee`, `creator`, `claimed-by`, `priority`, `is:`, `snoozed`
+Negatable: `project`, `status`, `tag`, `assignee`, `creator`, `claimed-by`, `priority`, `level`, `is:`, `snoozed`
 (except `snoozed:any`), `title`, `body`, `text`, and a bare word.
 
 Not negatable: `sort`, `limit`, `parent`, `due`, `due-before`, `due-after`. Those name a shape of the listing rather
@@ -109,6 +109,7 @@ is what makes a large PostgreSQL install fast. If you need an answer that does n
 | `creator:REF` | who created it, by handle or id, or `me` | yes | no |
 | `claimed-by:REF` | who holds the lease, by handle or id, or `me` | yes | no |
 | `priority:NAME` | `highest`…`lowest`, or 1 to 5 | yes | no |
+| `level:NAME` | access level: `public`, `internal`, `confidential` or `restricted`; ignored while the tenant has [access levels](access-levels.md) off | yes | no |
 | `title:VALUE` | whole title | yes | `title~` |
 | `body:VALUE` | whole body | yes | `body~` |
 | `text:VALUE`, `q:VALUE` | title or body | yes | `text~` |
@@ -323,6 +324,7 @@ $ curl -s -H "Authorization: Bearer $TIX_TOKEN" \
 | --- | --- |
 | `not_project`, `not_status`, `not_tag`, `not_assignee`, `not_creator`, `not_claimed_by` | repeatable exclusions |
 | `not_priority` | repeatable, numeric 1 to 5 |
+| `level`, `not_level` | repeatable access level names |
 | `starred` | `true` or `false`, against the caller's own stars |
 | `checklist`, `checklist_open` | `true` or `false`; `has:checklist` and `checklist:open` |
 | `snoozed` | `true`, `false` or `any`; absent leaves snoozed tasks out |

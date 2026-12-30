@@ -136,6 +136,8 @@ const (
 	RouteTenantMembers = APIPrefix + "/tenants/{ref}/members"
 	RouteMembers       = APIPrefix + "/members"
 	RouteMember        = APIPrefix + "/members/{actorID}"
+	// RouteMemberCeiling sets or clears one member's task access level ceiling.
+	RouteMemberCeiling = APIPrefix + "/members/{actorID}/ceiling"
 	RouteDomains       = APIPrefix + "/domains"
 	RouteDomain        = APIPrefix + "/domains/{hostname}"
 
@@ -185,6 +187,7 @@ const (
 	RouteTaskMove       = APIPrefix + "/tasks/{ref}/move"
 	RouteTaskBulk       = APIPrefix + "/tasks/bulk"
 	RouteTaskSnooze     = APIPrefix + "/tasks/{ref}/snooze"
+	RouteTaskLevel      = APIPrefix + "/tasks/{ref}/level"
 	RouteSnoozeWake     = APIPrefix + "/snoozes/wake"
 	RouteTaskComments   = APIPrefix + "/tasks/{ref}/comments"
 	RouteTaskArtifacts  = APIPrefix + "/tasks/{ref}/artifacts"

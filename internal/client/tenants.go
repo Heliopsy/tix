@@ -125,6 +125,11 @@ func (c *Client) RemoveMember(ctx context.Context, actorID string) error {
 	return callVoid(ctx, c, http.MethodDelete, routePath(wire.RouteMember, "actorID", actorID), nil, nil)
 }
 
+// SetMemberCeiling sets or clears one member's task access level ceiling.
+func (c *Client) SetMemberCeiling(ctx context.Context, actorID string, in core.MemberCeilingInput) (*core.Membership, error) {
+	return call[core.Membership](ctx, c, http.MethodPut, routePath(wire.RouteMemberCeiling, "actorID", actorID), nil, in)
+}
+
 // ListTenantUsers returns one page of a tenant's users.
 func (c *Client) ListTenantUsers(ctx context.Context, tenant string, f core.UserFilter) ([]core.TenantUser, string, error) {
 	return list[core.TenantUser](ctx, c, routePath(wire.RouteTenantUsers, "ref", tenantRef(tenant)), userQuery(f))

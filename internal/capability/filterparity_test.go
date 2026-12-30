@@ -52,6 +52,7 @@ var filterFields = map[string]filterReach{
 	"Tags":           {Expr: "tag:ops", CLI: "--tag"},
 	"AssigneeIDs":    {Expr: "assignee:alice", CLI: "--assignee"},
 	"Priorities":     {Expr: "priority:high", CLI: ""},
+	"Levels":         {Expr: "level:confidential", CLI: "--level"},
 	"DueBefore":      {Expr: "due:overdue", CLI: "--overdue"},
 	"DueAfter":       {Expr: "due:>2026-01-01", CLI: "--due-after"},
 	"Claimed":        {Expr: "is:claimed", CLI: "--claimed"},

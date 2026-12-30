@@ -71,6 +71,7 @@ func (h *handler) taskRoutes() []route {
 		post(RouteTaskUnstar, h.unstarTask, "UnstarTask"),
 		post(RouteTaskSnooze, h.snoozeTask, "SnoozeTask"),
 		post(RouteTaskUnsnooze, h.unsnoozeTask, "UnsnoozeTask"),
+		post(RouteTaskLevel, h.setTaskLevel, "SetTaskLevel"),
 		post(RouteTaskComments, h.addComment, "AddComment"),
 		post(RouteTaskChecklist, h.checkItem, "CheckTaskItem"),
 		post(RouteMarkdownPreview, h.previewMarkdown, "UpdateTask", "AddComment", "EditComment"),

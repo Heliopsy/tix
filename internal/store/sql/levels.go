@@ -2,7 +2,11 @@
 
 package sql
 
-import "github.com/heliopsy/tix/internal/core"
+import (
+	"strconv"
+
+	"github.com/heliopsy/tix/internal/core"
+)
 
 // CeilingsPredicate is the condition keeping rows whose level column is at or
 // below the reader's ceiling in the project the project column names, with
@@ -49,4 +53,14 @@ func CeilingOf(rank int) core.AccessLevel {
 		return ""
 	}
 	return core.LevelAt(rank)
+}
+
+// LevelRanks are the stored ranks of the levels, as text, for an IN list
+// over CAST(access_level AS TEXT), which both engines read alike.
+func LevelRanks(levels []core.AccessLevel) []string {
+	out := make([]string, len(levels))
+	for i, l := range levels {
+		out[i] = strconv.Itoa(l.Rank())
+	}
+	return out
 }

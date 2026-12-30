@@ -266,6 +266,7 @@ func tenantEditCmd(g *globals) *cobra.Command {
 	var artifactMax, artifactTypes string
 	var sessionTTL, sessionIdle, sessionRemember string
 	var icon, iconName, iconFile string
+	var viewerCeiling, memberCeiling string
 	var dryRun bool
 	cmd := &cobra.Command{
 		Use:   "edit REF",
@@ -394,6 +395,20 @@ func tenantEditCmd(g *globals) *cobra.Command {
 				}
 				*f.into = &d
 			}
+			for flag, role := range map[string]core.Role{"viewer-ceiling": core.RoleViewer, "member-ceiling": core.RoleMember} {
+				if !cmd.Flags().Changed(flag) {
+					continue
+				}
+				raw := map[core.Role]string{core.RoleViewer: viewerCeiling, core.RoleMember: memberCeiling}[role]
+				level, err := ceilingFlag(cmd, flag, raw)
+				if err != nil {
+					return err
+				}
+				if in.RoleCeilings == nil {
+					in.RoleCeilings = map[core.Role]core.AccessLevel{}
+				}
+				in.RoleCeilings[role] = level
+			}
 			if cmd.Flags().Changed("trash") {
 				on, err := parseOnOff(cmd, "trash", trash)
 				if err != nil {
@@ -476,6 +491,10 @@ func tenantEditCmd(g *globals) *cobra.Command {
 	cmd.Flags().StringVar(&sessionRemember, "session-remember-ttl", "",
 		"how long keep me signed in lasts, such as 7d, or off; \"\" uses the server's")
 	cmd.Flags().StringVar(&trash, "trash", "", "on keeps deleted tasks restorable, off deletes them permanently")
+	cmd.Flags().StringVar(&viewerCeiling, "viewer-ceiling", "",
+		"highest task access level the viewer role reaches, or none for the default (internal); needs the task-access-levels flag")
+	cmd.Flags().StringVar(&memberCeiling, "member-ceiling", "",
+		"highest task access level the member role reaches, or none for the default (confidential); needs the task-access-levels flag")
 	cmd.Flags().StringVar(&icon, "icon", "", "an emoji or a short monogram shown beside the tenant's name")
 	cmd.Flags().StringVar(&iconName, "icon-name", "", "a built-in icon shown beside the tenant's name ("+builtinIconList()+")")
 	cmd.Flags().StringVar(&iconFile, "icon-file", "", iconFileUsage)
@@ -732,7 +751,7 @@ func newMemberCmd(g *globals) *cobra.Command {
 		Args:    noArgs,
 		RunE:    helpRunner,
 	}
-	cmd.AddCommand(memberAddCmd(g), memberLsCmd(g), memberRmCmd(g))
+	cmd.AddCommand(memberAddCmd(g), memberLsCmd(g), memberRmCmd(g), memberCeilingCmd(g))
 	return cmd
 }
 

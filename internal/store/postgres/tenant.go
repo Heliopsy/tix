@@ -348,9 +348,11 @@ func scanMembership(s scanner) (core.Membership, error) {
 		m       core.Membership
 		created sql.NullTime
 	)
-	if err := s.Scan(&m.TenantID, &m.ActorID, &m.Role, &created); err != nil {
+	var ceiling int
+	if err := s.Scan(&m.TenantID, &m.ActorID, &m.Role, &created, &ceiling); err != nil {
 		return core.Membership{}, mapErr(err, "scanning membership")
 	}
+	m.Ceiling = sqlb.CeilingOf(ceiling)
 	m.CreatedAt = scanTime(created)
 	return m, nil
 }
@@ -364,6 +366,7 @@ func (t *tx) AddMember(ctx context.Context, m *core.Membership) error {
 	ins := t.insert("tenant_members").
 		Set("actor_id", m.ActorID).
 		Set("role", string(m.Role)).
+		Set("ceiling", sqlb.CeilingRank(m.Ceiling)).
 		Set("created_at", timeArg(m.CreatedAt))
 	_, err := t.execInsert(ctx, ins, "adding member %q", m.ActorID)
 	return err
@@ -372,7 +375,7 @@ func (t *tx) AddMember(ctx context.Context, m *core.Membership) error {
 // GetMember returns an actor's membership in this tenant.
 func (t *tx) GetMember(ctx context.Context, actorID string) (*core.Membership, error) {
 	b := t.builder("tenant_members").
-		Select("tenant_id", "actor_id", "role", "created_at").
+		Select("tenant_id", "actor_id", "role", "created_at", "ceiling").
 		Where("actor_id = ?", actorID).
 		Limit(1)
 	q, args := b.SelectQuery()
@@ -389,7 +392,7 @@ func (t *tx) GetMember(ctx context.Context, actorID string) (*core.Membership, e
 // ListMembers returns every membership in this tenant.
 func (t *tx) ListMembers(ctx context.Context) ([]core.Membership, error) {
 	b := t.builder("tenant_members").
-		Select("tenant_id", "actor_id", "role", "created_at").
+		Select("tenant_id", "actor_id", "role", "created_at", "ceiling").
 		OrderBy("actor_id", core.Ascending)
 	rows, err := t.query(ctx, b, "listing members")
 	if err != nil {

@@ -485,6 +485,9 @@ func (t *tx) applyTaskFilter(b *sqlb.Builder, f core.TaskFilter) error {
 		}
 		b.WhereIn("tasks.priority", values)
 	}
+	if len(f.Levels) > 0 {
+		b.WhereIn("CAST(tasks.access_level AS TEXT)", sqlb.LevelRanks(f.Levels))
+	}
 	if len(f.Tags) > 0 {
 		cond, args := taggedWithAny(f.Tags)
 		b.Where("EXISTS "+cond, args...)
@@ -562,6 +565,9 @@ func applyTaskExclude(b *sqlb.Builder, e core.TaskExclude) {
 			values[i] = strconv.Itoa(int(p))
 		}
 		b.WhereNotIn("tasks.priority", values)
+	}
+	if len(e.Levels) > 0 {
+		b.WhereNotIn("CAST(tasks.access_level AS TEXT)", sqlb.LevelRanks(e.Levels))
 	}
 	if len(e.Tags) > 0 {
 		cond, args := taggedWithAny(e.Tags)

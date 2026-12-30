@@ -180,6 +180,7 @@ func (l *Local) CreateProject(ctx context.Context, in core.CreateProjectInput) (
 	if err != nil {
 		return nil, err
 	}
+	blankProjectLevels(actor, out)
 	return out, nil
 }
 
@@ -208,6 +209,7 @@ func (l *Local) GetProject(ctx context.Context, ref string) (*core.Project, erro
 		return nil, err
 	}
 	out.YourRole = yourRole(actor, out.ID)
+	blankProjectLevels(actor, out)
 	return out, nil
 }
 
@@ -254,6 +256,7 @@ func (l *Local) ListProjects(ctx context.Context, f core.ProjectFilter) ([]core.
 		return nil, "", err
 	}
 	markYourRole(actor, out)
+	blankProjectSlice(actor, out)
 	if actor.ScopedToProject() {
 		kept := out[:0]
 		for _, p := range out {
@@ -348,6 +351,11 @@ func (l *Local) UpdateProject(ctx context.Context, ref string, in core.UpdatePro
 				return err
 			}
 		}
+		if in.DefaultLevel != nil {
+			if err := l.setDefaultLevel(ctx, actor, p, *in.DefaultLevel, payload); err != nil {
+				return err
+			}
+		}
 		if err := m.tx.UpdateProject(ctx, p); err != nil {
 			return err
 		}
@@ -358,7 +366,30 @@ func (l *Local) UpdateProject(ctx context.Context, ref string, in core.UpdatePro
 	if err != nil {
 		return nil, err
 	}
+	blankProjectLevels(actor, out)
 	return out, nil
+}
+
+// setDefaultLevel changes the level a project gives new tasks. It needs what
+// changing a task's level needs there, and holds the default to the caller's
+// own ceiling, so nobody makes the project create tasks they cannot read.
+func (l *Local) setDefaultLevel(ctx context.Context, actor *core.Actor, p *core.Project, level core.AccessLevel, payload map[string]any) error {
+	if err := levelsOnFor(actor, "default_level"); err != nil {
+		return err
+	}
+	if !level.Valid() {
+		return core.Invalid("level %q is not one of public, internal, confidential, restricted", level).
+			WithDetail(core.DetailField, "default_level")
+	}
+	if _, err := l.authorize(ctx, authz.ActionTaskLevel, authz.Resource{ProjectID: p.ID}); err != nil {
+		return err
+	}
+	if err := withinOwnCeiling(actor, p.ID, level); err != nil {
+		return core.OnField(err, "default_level")
+	}
+	p.DefaultLevel = level
+	payload["default_level"] = string(level)
+	return nil
 }
 
 // projectIcon is one validated icon choice: at most one of the three kinds.

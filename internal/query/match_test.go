@@ -125,3 +125,24 @@ func sameKeys(got, want []string) bool {
 	}
 	return true
 }
+
+func TestMatchLevels(t *testing.T) {
+	want := core.TaskFilter{Levels: []core.AccessLevel{core.LevelInternal}}
+	not := core.TaskFilter{Exclude: core.TaskExclude{Levels: []core.AccessLevel{core.LevelInternal}}}
+	for _, tc := range []struct {
+		level         core.AccessLevel
+		keeps, leaves bool
+	}{
+		{core.LevelInternal, true, false},
+		{core.LevelPublic, false, true},
+		{"", true, true},
+	} {
+		task := core.Task{Level: tc.level}
+		if got := Matches(want, task, "", time.Time{}); got != tc.keeps {
+			t.Errorf("level:internal on a %q task = %v, want %v", tc.level, got, tc.keeps)
+		}
+		if got := Matches(not, task, "", time.Time{}); got != tc.leaves {
+			t.Errorf("-level:internal on a %q task = %v, want %v", tc.level, got, tc.leaves)
+		}
+	}
+}
