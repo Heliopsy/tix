@@ -150,7 +150,7 @@
   {{template "csrf" $.CSRF}}
   <input type="hidden" name="key" value="{{.Key}}">
   {{with $d.Errors.On ""}}{{template "field-error" .}}{{end}}
-  <p class="muted">{{t "Register this tenant's redirect URL with the provider too, if the instance operator has not:"}} <code>{{$.Data.RedirectURL}}</code></p>
+  <p class="muted">{{t "Register this tenant's redirect URL with the provider too, if the instance operator has not:"}} <code class="sso-redirect">{{$.Data.RedirectURL}}</code></p>
   <div class="field-label">
     <label for="optin-{{.Key}}-role_mapping">{{t "Groups to roles"}}</label>
     {{template "field-info" "One group=role per line, for example corp-admins=admin. A person in a mapped group gets the highest role mapped, at every sign-in here. A role set by hand is never replaced."}}

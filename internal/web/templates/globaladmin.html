@@ -69,7 +69,7 @@
   <div class="pagehead-title"><div class="headtip"><h2>{{t "Instance sign-in providers"}}</h2>{{template "tip" (tip "Instance sign-in providers" "An OIDC or GitHub provider defined once for every tenant. A tenant with the instance-sso flag on opts in on its Single sign-on screen and maps the provider's groups to its own roles, ceilings and project grants." "docs/sso.md")}}</div></div>
   <div class="pagehead-tools">{{template "dlg-open" (opener "instance-sso-new" (t "Add an instance provider") "plus" "secondary" .Here)}}</div>
 </div>
-<p class="meta">{{t "Register this address as the redirect URL, and the same path on every tenant domain that will use the provider:"}} <code>{{$v.RedirectURL}}</code></p>
+<p class="meta">{{t "Register this address as the redirect URL, and the same path on every tenant domain that will use the provider:"}} <code class="sso-redirect">{{$v.RedirectURL}}</code></p>
 <ul class="reclist rows" id="instance-providers">
 {{range $v.Instances}}
   <li class="recrow{{if not .Enabled}} is-off{{end}}" id="instance-{{.Key}}">
