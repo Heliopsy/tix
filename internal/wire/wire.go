@@ -70,6 +70,14 @@ const (
 	RouteSSOProvider  = APIPrefix + "/sso/providers/{id}"
 	// RouteSSOProviderRefresh reads a SAML provider's IdP metadata again.
 	RouteSSOProviderRefresh = APIPrefix + "/sso/providers/{id}/refresh"
+	// RouteSSOOptIns lists the instance providers a tenant may opt in to;
+	// RouteSSOOptIn opts it in, changes its mapping, or opts it out.
+	RouteSSOOptIns = APIPrefix + "/sso/instance"
+	RouteSSOOptIn  = APIPrefix + "/sso/instance/{id}"
+	// RouteInstanceSSOProviders and RouteInstanceSSOProvider manage the
+	// instance sign-in providers, for a global admin.
+	RouteInstanceSSOProviders = APIPrefix + "/instance/sso/providers"
+	RouteInstanceSSOProvider  = APIPrefix + "/instance/sso/providers/{id}"
 
 	RouteActors = APIPrefix + "/actors"
 	RouteActor  = APIPrefix + "/actors/{id}"

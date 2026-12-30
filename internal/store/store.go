@@ -1038,6 +1038,8 @@ type SessionRecord struct {
 // SSOTx covers the tenant's single sign-on providers and the identities linked
 // through them.
 type SSOTx interface {
+	// ListSSOProviders returns the tenant's providers, its opt-ins to
+	// instance providers among them, each filled from its instance provider.
 	ListSSOProviders(ctx context.Context) ([]core.SSOProvider, error)
 	// GetSSOProvider finds a provider by identifier or key.
 	GetSSOProvider(ctx context.Context, ref string) (*core.SSOProvider, error)
@@ -1065,6 +1067,56 @@ type SSOTx interface {
 	// is unknown, already taken or expired at now is not found; of two takes
 	// of one code, only one finds it.
 	TakeSSOHandoff(ctx context.Context, codeHash string, now time.Time) (*SSOHandoff, error)
+
+	// ListInstanceSSOProviders returns the installation's instance
+	// providers, by key. The table belongs to no tenant.
+	ListInstanceSSOProviders(ctx context.Context) ([]core.InstanceSSOProvider, error)
+	// GetInstanceSSOProvider finds an instance provider by identifier or key.
+	GetInstanceSSOProvider(ctx context.Context, ref string) (*core.InstanceSSOProvider, error)
+	CreateInstanceSSOProvider(ctx context.Context, i *core.InstanceSSOProvider) error
+	UpdateInstanceSSOProvider(ctx context.Context, i *core.InstanceSSOProvider) error
+	DeleteInstanceSSOProvider(ctx context.Context, id string) error
+	// GetSSOOptIn returns the tenant's provider row opted in to an instance
+	// provider, not found when the tenant has not opted in.
+	GetSSOOptIn(ctx context.Context, instanceID string) (*core.SSOProvider, error)
+
+	// MemberRoleSource returns what set a member's role, empty by hand, and
+	// the role it held before a mapping took it over.
+	MemberRoleSource(ctx context.Context, actorID string) (string, core.Role, error)
+	// SetMemberRoleSource records what set a member's role; an empty source
+	// clears the base too.
+	SetMemberRoleSource(ctx context.Context, actorID, source string, base core.Role) error
+	// SourcedMembers lists the members whose role or ceiling source is source.
+	SourcedMembers(ctx context.Context, source string) ([]SourcedMember, error)
+	// ActorGrantsFrom returns the direct grants to an actor source wrote.
+	ActorGrantsFrom(ctx context.Context, actorID, source string) ([]core.ProjectGrant, error)
+	// DeleteGrantsFrom removes every grant source wrote, counting them.
+	DeleteGrantsFrom(ctx context.Context, source string) (int, error)
+}
+
+// SourcedMember is a member some of whose standing a mapping wrote.
+type SourcedMember struct {
+	ActorID       string
+	Role          core.Role
+	RoleSource    string
+	RoleBase      core.Role
+	CeilingSource string
+}
+
+// skipInstanceGroups is the context key WithoutInstanceGroups sets.
+type skipInstanceGroups struct{}
+
+// WithoutInstanceGroups asks the store to leave out, when it reads the groups
+// an actor is in, those an instance provider recorded. The service asks it of
+// a tenant with the instance-sso flag off.
+func WithoutInstanceGroups(ctx context.Context) context.Context {
+	return context.WithValue(ctx, skipInstanceGroups{}, true)
+}
+
+// InstanceGroupsSkipped reports whether WithoutInstanceGroups was asked.
+func InstanceGroupsSkipped(ctx context.Context) bool {
+	v, _ := ctx.Value(skipInstanceGroups{}).(bool)
+	return v
 }
 
 // SSOHandoff is the one-time code an app sign-in through a provider handed

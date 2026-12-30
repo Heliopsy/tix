@@ -114,6 +114,12 @@ type SSOProvider struct {
 	// ceiling as well, written as their member ceiling at sign-in. It is left
 	// out while the tenant has task access levels off.
 	CeilingMapping map[string]AccessLevel `json:"ceiling_mapping,omitempty" yaml:"ceiling_mapping,omitempty"`
+	// ProjectMapping gives the people in a mapped group direct project
+	// grants, written at sign-in with the provider as their source.
+	ProjectMapping []SSOProjectMapping `json:"project_mapping,omitempty" yaml:"project_mapping,omitempty"`
+	// Instance names the instance provider this row opted in to, whose
+	// settings fill it. Nil for the tenant's own provider.
+	Instance *SSOInstanceLink `json:"instance,omitempty" yaml:"instance,omitempty"`
 
 	// Issuer is the OIDC issuer, whose discovery document is read.
 	Issuer string `json:"issuer,omitempty" yaml:"issuer,omitempty"`
@@ -523,6 +529,13 @@ func (p SSOProvider) Validate() error {
 		if strings.TrimSpace(group) == "" || !level.Valid() {
 			return OnField(Invalid("ceiling mapping %q=%q needs a group and one of public, internal, confidential, restricted",
 				group, level), "ceiling_mapping")
+		}
+	}
+	for _, m := range p.ProjectMapping {
+		if strings.TrimSpace(m.Group) == "" || strings.TrimSpace(m.Project) == "" || !m.Role.Valid() ||
+			m.Role == ProjectRoleNone || (m.Ceiling != "" && !m.Ceiling.Valid()) {
+			return OnField(Invalid("project mapping %s=%s:%s needs a group, a project, one of viewer, member, "+
+				"maintainer, manager, and optionally a level", m.Group, m.Project, m.Role), "project_mapping")
 		}
 	}
 	for _, d := range p.AllowedDomains {

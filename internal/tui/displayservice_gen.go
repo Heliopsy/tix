@@ -179,6 +179,12 @@ func (s displayService) CreateInboxChannel(a0 context.Context, a1 core.InboxChan
 	return output.ForDisplayText(r0), r1
 }
 
+// CreateInstanceSSOProvider returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) CreateInstanceSSOProvider(a0 context.Context, a1 core.CreateInstanceSSOProviderInput) (*core.InstanceSSOProvider, error) {
+	r0, r1 := s.Service.CreateInstanceSSOProvider(a0, a1)
+	return output.ForDisplayText(r0), r1
+}
+
 // CreateInvite returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) CreateInvite(a0 context.Context, a1 core.CreateInviteInput) (*core.IssuedInvite, error) {
 	r0, r1 := s.Service.CreateInvite(a0, a1)
@@ -257,9 +263,21 @@ func (s displayService) DeleteInboxChannel(a0 context.Context, a1 string) error 
 	return r0
 }
 
+// DeleteInstanceSSOProvider returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) DeleteInstanceSSOProvider(a0 context.Context, a1 string) error {
+	r0 := s.Service.DeleteInstanceSSOProvider(a0, a1)
+	return r0
+}
+
 // DeleteProject returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) DeleteProject(a0 context.Context, a1 string, a2 core.DeleteProjectInput) (*core.ProjectDeletion, error) {
 	r0, r1 := s.Service.DeleteProject(a0, a1, a2)
+	return output.ForDisplayText(r0), r1
+}
+
+// DeleteSSOOptIn returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) DeleteSSOOptIn(a0 context.Context, a1 string) (*core.SSOOptOut, error) {
+	r0, r1 := s.Service.DeleteSSOOptIn(a0, a1)
 	return output.ForDisplayText(r0), r1
 }
 
@@ -440,6 +458,12 @@ func (s displayService) GetHousekeeping(a0 context.Context, a1 string) (*core.Ho
 // GetInboxPrefs returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) GetInboxPrefs(a0 context.Context) (*core.InboxPrefs, error) {
 	r0, r1 := s.Service.GetInboxPrefs(a0)
+	return output.ForDisplayText(r0), r1
+}
+
+// GetInstanceSSOProvider returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) GetInstanceSSOProvider(a0 context.Context, a1 string) (*core.InstanceSSOProvider, error) {
+	r0, r1 := s.Service.GetInstanceSSOProvider(a0, a1)
 	return output.ForDisplayText(r0), r1
 }
 
@@ -647,6 +671,12 @@ func (s displayService) ListInboxChannels(a0 context.Context) ([]core.InboxChann
 	return output.ForDisplayText(r0), r1
 }
 
+// ListInstanceSSOProviders returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) ListInstanceSSOProviders(a0 context.Context) ([]core.InstanceSSOProvider, error) {
+	r0, r1 := s.Service.ListInstanceSSOProviders(a0)
+	return output.ForDisplayText(r0), r1
+}
+
 // ListInvites returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) ListInvites(a0 context.Context) ([]core.Invite, error) {
 	r0, r1 := s.Service.ListInvites(a0)
@@ -668,6 +698,12 @@ func (s displayService) ListProjects(a0 context.Context, a1 core.ProjectFilter) 
 // ListSSHKeys returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) ListSSHKeys(a0 context.Context, a1 string) ([]core.SSHKey, error) {
 	r0, r1 := s.Service.ListSSHKeys(a0, a1)
+	return output.ForDisplayText(r0), r1
+}
+
+// ListSSOOptIns returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) ListSSOOptIns(a0 context.Context) ([]core.SSOOptIn, error) {
+	r0, r1 := s.Service.ListSSOOptIns(a0)
 	return output.ForDisplayText(r0), r1
 }
 
@@ -1181,6 +1217,12 @@ func (s displayService) SetProjectRestricted(a0 context.Context, a1 string, a2 c
 	return output.ForDisplayText(r0), r1
 }
 
+// SetSSOOptIn returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) SetSSOOptIn(a0 context.Context, a1 string, a2 core.SetSSOOptInInput) (*core.SSOOptIn, error) {
+	r0, r1 := s.Service.SetSSOOptIn(a0, a1, a2)
+	return output.ForDisplayText(r0), r1
+}
+
 // SetTaskLevel returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) SetTaskLevel(a0 context.Context, a1 core.TaskRef, a2 core.TaskLevelInput) (*core.Task, error) {
 	r0, r1 := s.Service.SetTaskLevel(a0, a1, a2)
@@ -1340,6 +1382,12 @@ func (s displayService) UpdateDomain(a0 context.Context, a1 string, a2 core.Upda
 // UpdateInboxChannel returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) UpdateInboxChannel(a0 context.Context, a1 string, a2 core.InboxChannelUpdate) (*core.InboxChannel, error) {
 	r0, r1 := s.Service.UpdateInboxChannel(a0, a1, a2)
+	return output.ForDisplayText(r0), r1
+}
+
+// UpdateInstanceSSOProvider returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) UpdateInstanceSSOProvider(a0 context.Context, a1 string, a2 core.UpdateInstanceSSOProviderInput) (*core.InstanceSSOProvider, error) {
+	r0, r1 := s.Service.UpdateInstanceSSOProvider(a0, a1, a2)
 	return output.ForDisplayText(r0), r1
 }
 

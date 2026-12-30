@@ -31,7 +31,8 @@ func newTenantSSOCmd(g *globals) *cobra.Command {
 		Args: noArgs,
 		RunE: helpRunner,
 	}
-	cmd.AddCommand(ssoAddCmd(g), ssoLsCmd(g), ssoShowCmd(g), ssoEditCmd(g), ssoRmCmd(g), ssoMetadataCmd(g), ssoRefreshCmd(g))
+	cmd.AddCommand(ssoAddCmd(g), ssoLsCmd(g), ssoShowCmd(g), ssoEditCmd(g), ssoRmCmd(g), ssoMetadataCmd(g), ssoRefreshCmd(g),
+		newTenantSSOInstanceCmd(g))
 	return cmd
 }
 

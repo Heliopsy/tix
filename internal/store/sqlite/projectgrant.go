@@ -14,7 +14,7 @@ import (
 var projectGrantColumns = []string{
 	"project_grants.project_id", "project_grants.subject_kind", "project_grants.subject_key",
 	"project_grants.group_name", "project_grants.role", "project_grants.created_by", "project_grants.updated_at",
-	"project_grants.ceiling",
+	"project_grants.ceiling", "project_grants.source",
 }
 
 func scanProjectGrant(s scanner) (core.ProjectGrant, error) {
@@ -25,7 +25,7 @@ func scanProjectGrant(s scanner) (core.ProjectGrant, error) {
 		ceiling int
 		updated sql.NullString
 	)
-	if err := s.Scan(&g.ProjectID, &kind, &key, &g.Group, &g.Role, &g.CreatedBy, &updated, &ceiling); err != nil {
+	if err := s.Scan(&g.ProjectID, &kind, &key, &g.Group, &g.Role, &g.CreatedBy, &updated, &ceiling, &g.Source); err != nil {
 		return core.ProjectGrant{}, mapErr(err, "scanning project grant")
 	}
 	if kind == store.GrantActor {
@@ -91,6 +91,7 @@ func (t *tx) PutProjectGrant(ctx context.Context, g *core.ProjectGrant) error {
 			Set("ceiling", sqlb.CeilingRank(g.Ceiling)).
 			Set("group_name", g.Group).
 			Set("created_by", g.CreatedBy).
+			Set("source", g.Source).
 			Set("updated_at", sqlb.TimeText(g.UpdatedAt))
 		_, err := t.execUpdate(ctx, b, "updating grant on project %q", g.ProjectID)
 		return err
@@ -104,6 +105,7 @@ func (t *tx) PutProjectGrant(ctx context.Context, g *core.ProjectGrant) error {
 		Set("role", string(g.Role)).
 		Set("ceiling", sqlb.CeilingRank(g.Ceiling)).
 		Set("created_by", g.CreatedBy).
+		Set("source", g.Source).
 		Set("updated_at", sqlb.TimeText(g.UpdatedAt))
 	_, err = t.execInsert(ctx, ins, "granting on project %q", g.ProjectID)
 	return err
@@ -199,9 +201,9 @@ func (t *tx) actorGroupKeys(ctx context.Context, actorID string) (map[string]boo
 	if err := t.eachPair(ctx, scim, "reading scim groups", func(key, _ string) { out[key] = true }); err != nil {
 		return nil, err
 	}
-	sso := t.builder("actor_sso_groups").
+	sso := t.instanceGroupFilter(ctx, t.builder("actor_sso_groups").
 		Select("actor_sso_groups.name_key", "actor_sso_groups.actor_id").
-		Where("actor_sso_groups.actor_id = ?", actorID)
+		Where("actor_sso_groups.actor_id = ?", actorID))
 	if err := t.eachPair(ctx, sso, "reading sign-in groups", func(key, _ string) { out[key] = true }); err != nil {
 		return nil, err
 	}
@@ -222,9 +224,9 @@ func (t *tx) GroupOrigins(ctx context.Context, actorID string) ([]store.GroupOri
 	}); err != nil {
 		return nil, err
 	}
-	sso := t.builder("actor_sso_groups").
+	sso := t.instanceGroupFilter(ctx, t.builder("actor_sso_groups").
 		Select("actor_sso_groups.name_key", "actor_sso_groups.provider_id").
-		Where("actor_sso_groups.actor_id = ?", actorID).
+		Where("actor_sso_groups.actor_id = ?", actorID)).
 		OrderBy("actor_sso_groups.name_key", core.Ascending).OrderBy("actor_sso_groups.provider_id", core.Ascending)
 	if err := t.eachPair(ctx, sso, "reading sign-in groups", func(key, provider string) {
 		out = append(out, store.GroupOrigin{Key: key, Source: "sso:" + provider})

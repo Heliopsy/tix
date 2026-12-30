@@ -41,6 +41,9 @@ var unscoped = map[string]string{
 	// The account log follows the account across every tenant it belongs to,
 	// which is the point of it: per-tenant audit already covers one tenant.
 	"account_log": "an account's history spans every tenant it belongs to, like the account itself",
+	// An instance provider is defined once by a global admin and opted into
+	// by tenants, each through a row of its own in sso_providers.
+	"instance_sso_providers": "an instance sign-in provider belongs to the installation, and each tenant opts in through its own sso_providers row",
 }
 
 // UnscopedTables returns the exemption list with its reasons, for the guards

@@ -16,7 +16,7 @@ import (
 var ssoProviderColumns = []string{
 	"id", "key", "kind", "display_name", "enabled", "auto_create", "default_role", "trust_mfa",
 	"allowed_domains", "role_mapping", "config", "secret_sealed", "secret_nonce", "secret_hint",
-	"created_at", "updated_at",
+	"created_at", "updated_at", "instance_provider_id",
 }
 
 // ssoConfig is the kind's own settings, the JSON in sso_providers.config.
@@ -46,16 +46,20 @@ type ssoConfig struct {
 	MetadataRefresh *core.SAMLMetadataRefresh  `json:"metadata_refresh,omitempty"`
 
 	CeilingMapping map[string]core.AccessLevel `json:"ceiling_mapping,omitempty"`
+	ProjectMapping []core.SSOProjectMapping    `json:"project_mapping,omitempty"`
 }
 
 func ssoConfigOf(p *core.SSOProvider) ssoConfig {
+	if p.Instance != nil {
+		return ssoConfig{CeilingMapping: p.CeilingMapping, ProjectMapping: p.ProjectMapping}
+	}
 	return ssoConfig{Issuer: p.Issuer, ClientID: p.ClientID, Scopes: p.Scopes, EmailClaim: p.EmailClaim,
 		NameClaim: p.NameClaim, UsernameClaim: p.UsernameClaim, GroupsClaim: p.GroupsClaim, MFAValues: p.MFAValues,
 		AllowedOrgs: p.AllowedOrgs, WebURL: p.WebURL, APIURL: p.APIURL,
 		IdPMetadataURL: p.IdPMetadataURL, IdPEntityID: p.IdPEntityID, IdPSSOURL: p.IdPSSOURL,
 		IdPCertificates: p.IdPCertificates, SPEntityID: p.SPEntityID, NameIDFormat: p.NameIDFormat,
 		AllowIdPInitiated: p.AllowIdPInitiated, IdPPinned: p.IdPPinned, IdPRetiring: p.IdPRetiring,
-		MetadataRefresh: p.MetadataRefresh, CeilingMapping: p.CeilingMapping}
+		MetadataRefresh: p.MetadataRefresh, CeilingMapping: p.CeilingMapping, ProjectMapping: p.ProjectMapping}
 }
 
 func (c ssoConfig) applyTo(p *core.SSOProvider) {
@@ -65,7 +69,7 @@ func (c ssoConfig) applyTo(p *core.SSOProvider) {
 	p.IdPMetadataURL, p.IdPEntityID, p.IdPSSOURL = c.IdPMetadataURL, c.IdPEntityID, c.IdPSSOURL
 	p.IdPCertificates, p.SPEntityID, p.NameIDFormat = c.IdPCertificates, c.SPEntityID, c.NameIDFormat
 	p.AllowIdPInitiated, p.IdPPinned, p.IdPRetiring = c.AllowIdPInitiated, c.IdPPinned, c.IdPRetiring
-	p.MetadataRefresh, p.CeilingMapping = c.MetadataRefresh, c.CeilingMapping
+	p.MetadataRefresh, p.CeilingMapping, p.ProjectMapping = c.MetadataRefresh, c.CeilingMapping, c.ProjectMapping
 	if len(p.CeilingMapping) == 0 {
 		p.CeilingMapping = nil
 	}
@@ -74,18 +78,22 @@ func (c ssoConfig) applyTo(p *core.SSOProvider) {
 func scanSSOProvider(s scanner) (core.SSOProvider, error) {
 	var (
 		p                        core.SSOProvider
+		instanceID               string
 		enabled, autoCreate, mfa bool
 		domains, mapping, config string
 		created, updated         sql.NullTime
 		cfg                      ssoConfig
 	)
 	if err := s.Scan(&p.ID, &p.Key, &p.Kind, &p.DisplayName, &enabled, &autoCreate, &p.DefaultRole, &mfa,
-		&domains, &mapping, &config, &p.SealedSecret, &p.SecretNonce, &p.SecretHint, &created, &updated); err != nil {
+		&domains, &mapping, &config, &p.SealedSecret, &p.SecretNonce, &p.SecretHint, &created, &updated, &instanceID); err != nil {
 		return core.SSOProvider{}, mapErr(err, "scanning sso provider")
 	}
 	p.Enabled, p.AutoCreate, p.TrustMFA = enabled, autoCreate, mfa
 	if err := decodeSSOJSON(p.Key, domains, mapping, config, &p, &cfg); err != nil {
 		return core.SSOProvider{}, err
+	}
+	if instanceID != "" {
+		p.Instance = &core.SSOInstanceLink{ID: instanceID}
 	}
 	p.CreatedAt, p.UpdatedAt = scanTime(created), scanTime(updated)
 	return p, nil
@@ -141,7 +149,16 @@ func (t *tx) ListSSOProviders(ctx context.Context) ([]core.SSOProvider, error) {
 		}
 		out = append(out, p)
 	}
-	return out, mapRowsErr(rows, "listing sso providers")
+	if err := mapRowsErr(rows, "listing sso providers"); err != nil {
+		return nil, err
+	}
+	_ = rows.Close()
+	for i := range out {
+		if err := t.fillInstance(ctx, &out[i]); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // GetSSOProvider returns a provider by identifier or key.
@@ -151,7 +168,7 @@ func (t *tx) GetSSOProvider(ctx context.Context, ref string) (*core.SSOProvider,
 		q, args := b.SelectQuery()
 		p, err := scanSSOProvider(t.ex.QueryRowContext(ctx, q, args...))
 		if err == nil {
-			return &p, nil
+			return &p, t.fillInstance(ctx, &p)
 		}
 		if !core.IsKind(err, core.KindNotFound) {
 			return nil, err
@@ -171,6 +188,7 @@ func (t *tx) CreateSSOProvider(ctx context.Context, p *core.SSOProvider) error {
 	if err != nil {
 		return err
 	}
+	sealed, nonce, hint := ownSecret(p)
 	ins := t.insert("sso_providers").
 		Set("id", p.ID).
 		Set("key", p.Key).
@@ -183,9 +201,10 @@ func (t *tx) CreateSSOProvider(ctx context.Context, p *core.SSOProvider) error {
 		Set("allowed_domains", domains).
 		Set("role_mapping", mapping).
 		Set("config", config).
-		Set("secret_sealed", p.SealedSecret).
-		Set("secret_nonce", p.SecretNonce).
-		Set("secret_hint", p.SecretHint).
+		Set("secret_sealed", sealed).
+		Set("secret_nonce", nonce).
+		Set("secret_hint", hint).
+		Set("instance_provider_id", instanceIDOf(p)).
 		Set("created_at", timeArg(p.CreatedAt)).
 		Set("updated_at", timeArg(p.UpdatedAt))
 	_, err = t.execInsert(ctx, ins, "creating sso provider %q", p.Key)
@@ -199,6 +218,7 @@ func (t *tx) UpdateSSOProvider(ctx context.Context, p *core.SSOProvider) error {
 	if err != nil {
 		return err
 	}
+	sealed, nonce, hint := ownSecret(p)
 	upd := t.builder("sso_providers").Where("id = ?", p.ID).
 		Set("display_name", p.DisplayName).
 		Set("enabled", p.Enabled).
@@ -208,9 +228,9 @@ func (t *tx) UpdateSSOProvider(ctx context.Context, p *core.SSOProvider) error {
 		Set("allowed_domains", domains).
 		Set("role_mapping", mapping).
 		Set("config", config).
-		Set("secret_sealed", p.SealedSecret).
-		Set("secret_nonce", p.SecretNonce).
-		Set("secret_hint", p.SecretHint).
+		Set("secret_sealed", sealed).
+		Set("secret_nonce", nonce).
+		Set("secret_hint", hint).
 		Set("updated_at", timeArg(p.UpdatedAt))
 	n, err := t.execUpdate(ctx, upd, "updating sso provider %q", p.Key)
 	if err != nil {

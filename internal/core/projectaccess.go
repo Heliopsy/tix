@@ -109,6 +109,9 @@ type ProjectGrant struct {
 	Ceiling AccessLevel `json:"ceiling,omitempty" yaml:"ceiling,omitempty"`
 	// CreatedBy is the actor who last set the grant.
 	CreatedBy string `json:"created_by,omitempty" yaml:"created_by,omitempty"`
+	// Source is what wrote the grant: empty when it was put by hand, else
+	// sso:<provider id> for one a provider's project mapping wrote at sign-in.
+	Source string `json:"source,omitempty" yaml:"source,omitempty"`
 	// UpdatedAt is when the grant was last set, RFC 3339.
 	UpdatedAt time.Time `json:"updated_at" yaml:"updated_at"`
 }

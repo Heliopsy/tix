@@ -80,6 +80,10 @@ func (l *Local) ExplainAccess(ctx context.Context, in core.AccessExplainInput) (
 	var out *core.AccessExplanation
 	var subject explainSubject
 	err = l.read(ctx, caller, func(tx store.Tx) error {
+		ctx, err := l.instanceGroupsIn(ctx, tx)
+		if err != nil {
+			return err
+		}
 		if subject, err = l.subjectOf(ctx, tx, strings.TrimSpace(in.Subject)); err != nil {
 			return err
 		}
@@ -544,6 +548,16 @@ func (x *explainer) roleFactors(ctx context.Context) ([]core.AccessFactor, error
 	default:
 		f.Summary = holder.Handle + " is a " + string(role) + " of the tenant"
 	}
+	if role != "" {
+		source, _, err := x.tx.MemberRoleSource(ctx, holder.ID)
+		if err != nil && !core.IsKind(err, core.KindNotFound) {
+			return nil, err
+		}
+		if source != "" {
+			f.Source = "mapped from their groups at " + providerName(ctx, x.tx, source)
+			f.Summary += ", " + f.Source
+		}
+	}
 	out := []core.AccessFactor{f}
 	tok := x.subject.tok
 	if tok == nil {
@@ -640,6 +654,10 @@ func (x *explainer) grantFactor(ctx context.Context, who *core.Actor, subject bo
 	switch from {
 	case authz.RoleFromDirect:
 		f.Source = "grant to " + who.Handle
+		subj := grantSubjectOf(&core.ProjectGrant{ProjectID: p.ID, ActorID: who.ID})
+		if g, err := x.tx.GetProjectGrant(ctx, p.ID, subj); err == nil && g.Source != "" {
+			f.Source += " (mapped from their groups at " + providerName(ctx, x.tx, g.Source) + ")"
+		}
 		f.Summary = "a grant to " + who.Handle + " makes " + whose + " a " + string(role) + " of " + p.Key
 	case authz.RoleFromGroup:
 		groups, err := x.groupGrants(ctx, who.ID, role)
@@ -701,7 +719,7 @@ func originName(source string, providers []core.SSOProvider) string {
 	}
 	for _, p := range providers {
 		if p.ID == id {
-			return "SSO provider " + p.Key
+			return providerWord(p)
 		}
 	}
 	return "an SSO provider since removed"
@@ -795,11 +813,24 @@ func ceilingWriter(ctx context.Context, tx store.Tx, source string) string {
 	case "scim":
 		return "mapped from their SCIM groups"
 	}
-	id := strings.TrimPrefix(source, "sso:")
-	if p, err := tx.GetSSOProvider(ctx, id); err == nil {
-		return "mapped from their groups at SSO provider " + p.Key
+	return "mapped from their groups at " + providerName(ctx, tx, source)
+}
+
+// providerName words the provider a sso:ID source names.
+func providerName(ctx context.Context, tx store.Tx, source string) string {
+	if p, err := tx.GetSSOProvider(ctx, strings.TrimPrefix(source, "sso:")); err == nil {
+		return providerWord(*p)
 	}
-	return "mapped by an SSO provider since removed"
+	return "an SSO provider since removed"
+}
+
+// providerWord names a provider as an explanation does: an instance provider
+// the tenant opted in to, or the tenant's own.
+func providerWord(p core.SSOProvider) string {
+	if p.Instance != nil {
+		return "instance provider " + p.Key
+	}
+	return "SSO provider " + p.Key
 }
 
 // modeFactors are the visibility modes that apply and what they read of the

@@ -1134,6 +1134,37 @@ type SSOService interface {
 	// window, and settings an admin set stay. A failed read is recorded on
 	// the provider and returned, and the current certificates keep working.
 	RefreshSAMLMetadata(ctx context.Context, ref string) (*SSOProvider, error)
+
+	// ListInstanceSSOProviders lists the instance sign-in providers, defined
+	// once for the installation, that tenants may opt in to. Global admins only.
+	ListInstanceSSOProviders(ctx context.Context) ([]InstanceSSOProvider, error)
+	// GetInstanceSSOProvider returns one instance sign-in provider by key or
+	// identifier. Global admins only.
+	GetInstanceSSOProvider(ctx context.Context, ref string) (*InstanceSSOProvider, error)
+	// CreateInstanceSSOProvider adds an instance sign-in provider, an OIDC or
+	// GitHub client that tenants opt in to. Global admins only. The client
+	// secret is sealed and never returned.
+	CreateInstanceSSOProvider(ctx context.Context, in CreateInstanceSSOProviderInput) (*InstanceSSOProvider, error)
+	// UpdateInstanceSSOProvider changes an instance sign-in provider for every
+	// tenant that opted in to it. Global admins only.
+	UpdateInstanceSSOProvider(ctx context.Context, ref string, in UpdateInstanceSSOProviderInput) (*InstanceSSOProvider, error)
+	// DeleteInstanceSSOProvider removes an instance sign-in provider, opting
+	// every tenant out of it first. Global admins only.
+	DeleteInstanceSSOProvider(ctx context.Context, ref string) error
+	// ListSSOOptIns lists the instance sign-in providers this tenant may opt
+	// in to, each with the tenant's own opt-in and group mapping and nothing
+	// about any other tenant. Needs the instance-sso flag.
+	ListSSOOptIns(ctx context.Context) ([]SSOOptIn, error)
+	// SetSSOOptIn opts this tenant in to an instance sign-in provider, or
+	// changes its opt-in: whether it is offered, just-in-time creation, the
+	// default role, trusting the second factor, allowed domains, and the
+	// mapping of its groups to the tenant role, a ceiling and project grants.
+	// An omitted field keeps its value. Needs the instance-sso flag.
+	SetSSOOptIn(ctx context.Context, ref string, in SetSSOOptInInput) (*SSOOptIn, error)
+	// DeleteSSOOptIn opts this tenant out of an instance sign-in provider:
+	// sign-ins through it stop, and the roles, ceilings and project grants
+	// its mapping wrote are put back or cleared. The answer counts them.
+	DeleteSSOOptIn(ctx context.Context, ref string) (*SSOOptOut, error)
 	// SignInOptions reports, without a credential, whether this tenant takes
 	// passwords and which providers its sign-in screen offers.
 	SignInOptions(ctx context.Context) (*SignInOptions, error)

@@ -1177,3 +1177,35 @@ func (f *fakeService) SetAgentVisibility(context.Context, string, core.SetAgentV
 func (f *fakeService) RenameActor(context.Context, string, core.RenameActorInput) (*core.Actor, error) {
 	return nil, core.Invalid("not supported by the fake")
 }
+
+func (f *fakeService) ListInstanceSSOProviders(context.Context) ([]core.InstanceSSOProvider, error) {
+	return nil, core.Invalid("not supported by the fake")
+}
+
+func (f *fakeService) GetInstanceSSOProvider(context.Context, string) (*core.InstanceSSOProvider, error) {
+	return nil, core.Invalid("not supported by the fake")
+}
+
+func (f *fakeService) CreateInstanceSSOProvider(context.Context, core.CreateInstanceSSOProviderInput) (*core.InstanceSSOProvider, error) {
+	return nil, core.Invalid("not supported by the fake")
+}
+
+func (f *fakeService) UpdateInstanceSSOProvider(context.Context, string, core.UpdateInstanceSSOProviderInput) (*core.InstanceSSOProvider, error) {
+	return nil, core.Invalid("not supported by the fake")
+}
+
+func (f *fakeService) DeleteInstanceSSOProvider(context.Context, string) error {
+	return core.Invalid("not supported by the fake")
+}
+
+func (f *fakeService) ListSSOOptIns(context.Context) ([]core.SSOOptIn, error) {
+	return nil, core.Invalid("not supported by the fake")
+}
+
+func (f *fakeService) SetSSOOptIn(context.Context, string, core.SetSSOOptInInput) (*core.SSOOptIn, error) {
+	return nil, core.Invalid("not supported by the fake")
+}
+
+func (f *fakeService) DeleteSSOOptIn(context.Context, string) (*core.SSOOptOut, error) {
+	return nil, core.Invalid("not supported by the fake")
+}

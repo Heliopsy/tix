@@ -21,7 +21,7 @@ func newGlobalAdminCmd(g *globals) *cobra.Command {
 		RunE:    helpRunner,
 	}
 	cmd.AddCommand(globalAdminGrantCmd(g), globalAdminRevokeCmd(g), globalAdminLsCmd(g), globalAdminAccountLogCmd(g),
-		globalAdminAccountsCmd(g))
+		globalAdminAccountsCmd(g), newGlobalAdminSSOCmd(g))
 	return cmd
 }
 

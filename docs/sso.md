@@ -95,6 +95,78 @@ browser's Groups to roles box. At every sign-in through the provider the person'
 highest ceiling mapped to any of their groups; a person none of whose groups maps one keeps the ceiling they
 hold. A ceiling mapping is refused while the flag is off, and nobody maps a ceiling above their own.
 
+## Instance providers
+
+An installation that serves many tenants can define a provider once, at the instance, and let each tenant opt
+in to it. The instance operator, a global admin, owns the protocol: the issuer, the client, its secret, the
+claims (the groups claim among them), the second factor values and the domains and GitHub organisations every
+tenant is held to. Each tenant that opts in owns what the provider's groups mean there. Instance providers are
+OIDC or GitHub; a SAML provider stays per tenant.
+
+It sits behind the `instance-sso` [feature flag](feature-flags.md), experimental and off by default, which a
+tenant turns on with `tix tenant feature set ~ instance-sso on`.
+
+```sh
+# a global admin
+printf %s "$CLIENT_SECRET" | tix global-admin sso add corp --kind oidc --name "Corp ID" \
+  --issuer https://id.example.com/realms/corp --client-id tix --client-secret - --groups-claim groups
+tix global-admin sso ls
+tix global-admin sso edit corp --enabled=false
+tix global-admin sso rm corp
+
+# a tenant admin
+tix tenant sso instance ls
+tix tenant sso instance opt-in corp --role-map corp-admins=admin --role-map contractors=member:internal \
+  --project-map eng=WEB:member --project-map eng-leads=WEB:manager --auto-create
+tix tenant sso instance opt-out corp
+```
+
+The same operations are `/api/v1/instance/sso/providers` and `/api/v1/sso/instance` in the [HTTP API](api.md).
+
+**What a tenant sets.** Opting in makes the provider one of the tenant's sign-in providers under the instance
+key, so it is a **Sign in with** button, `/login/sso/KEY` and `tix login --sso=KEY` like any other. A key the
+tenant's own provider already holds cannot be opted in to, and a tenant provider cannot take the key of an
+opt-in. The tenant chooses whether the provider is offered, just-in-time creation and its default role,
+whether to trust the provider's second factor, allowed domains of its own (both the instance's and the
+tenant's apply), and its mapping:
+
+- `--role-map GROUP=ROLE[:LEVEL]`, as for a tenant provider: the highest mapped role, and a ceiling while
+  [access levels](access-levels.md) are on.
+- `--project-map GROUP=PROJECT:ROLE[:LEVEL]`: a direct grant on the project, with the project role and an
+  optional ceiling. Where several groups map one project the highest role and ceiling win. Mapping a project
+  needs the right to grant on it.
+- The groups themselves are recorded as for any provider, so a grant to `group:NAME` reaches them.
+
+**Tenant selection.** A sign-in is a sign-in to one tenant, chosen before the provider exactly as for a tenant
+provider: the tenant's own domain, its sign-in screen on a shared host, or `tix login --tenant KEY`. Only that
+tenant's mapping is read and only its membership is written, so somebody in three tenants that opted in signs
+in to whichever one they started from, and the other two are not touched. From there the session switches to
+another tenant that opted in to the same provider (see [Security notes](#security-notes)); the switch links the
+identity there but does not apply that tenant's mapping, which applies at the next sign-in made there.
+
+**Sources.** A role, ceiling or direct grant a mapping writes remembers the opt-in as its source. A role or a
+grant set by hand, by SCIM or by another provider is never replaced by a mapping, and a hand change to a
+mapped value makes it hand-set. `tix access explain` names `instance provider KEY` as the source.
+
+**Opting out** stops sign-ins through the provider in the tenant at once, removes its links and the groups it
+recorded, puts each role its mapping set back to the role held before, clears each ceiling it wrote and removes
+each project grant it wrote. What was set by hand or by another source stays. It is refused when it would
+leave the tenant with no admin, or with no way to sign in while passwords are off, and it works while the flag
+is off so a tenant can tidy up. Turning the opt-in off with `--enabled=false` keeps everything.
+
+**What the operator changes.** An edit applies to every tenant that opted in. Switching the provider off stops
+sign-ins through it everywhere and keeps every opt-in. Removing it opts every tenant out first, each recorded
+in that tenant's audit log, and stops naming the tenant if one refuses.
+
+**Isolation.** A tenant's catalog names each instance provider that is switched on and only the tenant's own
+opt-in. Nothing answers which other tenants opted in or what they map, and the operator's listing shows no
+opt-ins. The provider's client secret is sealed bound to the instance provider and never reaches a tenant, a
+response, an audit entry or an event.
+
+**While the flag is off** the tenant's opt-ins are not offered, signed in through or switched to, the groups
+they recorded reach no grant, and listing the catalog, opting in and changing a mapping are refused. Roles,
+ceilings and grants already written stay until the tenant opts out.
+
 ## Setting up each provider
 
 Every OIDC provider needs the same three things: a confidential client (or a public one with PKCE) whose
@@ -534,7 +606,8 @@ A global admin cannot sign in through a provider at all: see below.
   provider; see below.
 - **An SSO session switches only within one identity provider.** A switch from a session signed in through a
   provider (see [tenancy.md](tenancy.md#switching-tenant)) goes through when the target tenant has a provider
-  that would have let the person in anyway: switched on, of the same protocol, with the same issuer and client
+  that would have let the person in anyway: switched on, and either an opt-in to the same instance provider
+  (GitHub included) or of the same protocol, with the same issuer and client
   (the OIDC issuer and client id, or the SAML IdP entity id and service provider entity id), whose allowed
   domains admit the account's email, and that links neither the person's subject to another account nor the
   account to another subject. The switch then proves no less than a fresh sign-in there, so it gives a
@@ -576,6 +649,9 @@ A global admin cannot sign in through a provider at all: see below.
 - **Audit.** `sso.login`, `sso.link`, `sso.user_created` and `sso.denied` (with the reason) are recorded in the
   tenant's audit log, as are `sso.provider.create`, `sso.provider.update` and `sso.provider.delete`. Their
   events are delivered only to subscribers holding `sso:admin`.
+  Opting in to an instance provider, changing the mapping and opting out are `sso.instance.opt_in`,
+  `sso.instance.mapping` and `sso.instance.opt_out` there too. A global admin's changes to an instance provider
+  are `sso.instance.create`, `sso.instance.update` and `sso.instance.delete` in the global admin's own tenant.
 
 ## The data model
 
@@ -585,4 +661,8 @@ the email last reported and the last sign-in. SAML is another kind on the same t
 settings in the provider's JSON, alongside the pinned settings, the certificates retiring after a rollover and
 the outcome of the last metadata read. `sso_assertions` holds the ids of SAML assertions that signed somebody in,
 until they expire, and `sso_handoffs` the hashed codes an app sign-in handed out, until they are exchanged or
-expire. The v1 columns `users.sso_provider` and `users.sso_subject`, which nothing used, are gone.
+expire. `instance_sso_providers` holds the instance providers and belongs to no tenant; a tenant that opts in
+gets an `sso_providers` row naming it in `instance_provider_id`, holding only the tenant's switches and mapping.
+`tenant_members.role_source` and `role_base`, and `project_grants.source`, record which mapping wrote a role or
+a grant, as `tenant_members.ceiling_source` does for a ceiling. The v1 columns `users.sso_provider` and
+`users.sso_subject`, which nothing used, are gone.
