@@ -232,6 +232,9 @@ type TaskFilter struct {
 	// The store leaves tasks above them out like a hidden project's. The
 	// service sets it, never the wire.
 	Ceilings *LevelCeilings `json:"-" yaml:"-"`
+	// Sight leaves out tasks the reader's visibility modes keep from it.
+	// Only the service sets it.
+	Sight *Sight `json:"-" yaml:"-"`
 
 	Claimed TriState `json:"claimed,omitempty" yaml:"claimed,omitempty"`
 	Blocked TriState `json:"blocked,omitempty" yaml:"blocked,omitempty"`
@@ -516,6 +519,9 @@ type AuditFilter struct {
 	// Ceilings leave out entries about a task above the reader's ceiling.
 	// The service sets it, never the wire.
 	Ceilings *LevelCeilings `json:"-" yaml:"-"`
+	// Sight leaves out tasks the reader's visibility modes keep from it.
+	// Only the service sets it.
+	Sight *Sight `json:"-" yaml:"-"`
 }
 
 // ProjectFilter selects projects.

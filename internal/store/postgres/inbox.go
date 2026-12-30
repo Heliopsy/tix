@@ -82,7 +82,7 @@ func (t *tx) ListInbox(ctx context.Context, recipientID string, f core.InboxFilt
 		}
 		b.WhereIn("inbox_items.kind", kinds)
 	}
-	inboxOutside(b, f.HiddenProjectIDs, f.Ceilings)
+	inboxOutside(b, f.HiddenProjectIDs, f.Ceilings, f.Sight)
 	rows, err := t.query(ctx, spec.apply(b, "inbox_items.id"), "listing inbox")
 	if err != nil {
 		return nil, err
@@ -100,11 +100,11 @@ func (t *tx) ListInbox(ctx context.Context, recipientID string, f core.InboxFilt
 }
 
 // CountUnreadInbox counts a recipient's unread items.
-func (t *tx) CountUnreadInbox(ctx context.Context, recipientID string, hidden []string, ceilings *core.LevelCeilings) (int, error) {
+func (t *tx) CountUnreadInbox(ctx context.Context, recipientID string, hidden []string, ceilings *core.LevelCeilings, sight *core.Sight) (int, error) {
 	b := t.builder("inbox_items").
 		Where("inbox_items.recipient_id = ?", recipientID).
 		Where("inbox_items.read_at IS NULL")
-	inboxOutside(b, hidden, ceilings)
+	inboxOutside(b, hidden, ceilings, sight)
 	return t.count(ctx, b, "counting unread inbox items")
 }
 
@@ -196,7 +196,7 @@ func (t *tx) inboxRow(recipientID, itemID string) *sqlb.Builder {
 
 // inboxOutside leaves out the items about a task in one of the hidden
 // projects, or above the reader's ceiling in its project.
-func inboxOutside(b *sqlb.Builder, hidden []string, ceilings *core.LevelCeilings) {
+func inboxOutside(b *sqlb.Builder, hidden []string, ceilings *core.LevelCeilings, sight *core.Sight) {
 	if len(hidden) > 0 {
 		b.Where("NOT EXISTS (SELECT 1 FROM tasks hidden_task WHERE hidden_task.tenant_id = inbox_items.tenant_id"+
 			" AND hidden_task.id = inbox_items.task_id AND hidden_task.project_id IN ("+marksFor(hidden)+"))",
@@ -206,4 +206,5 @@ func inboxOutside(b *sqlb.Builder, hidden []string, ceilings *core.LevelCeilings
 		b.Where("NOT EXISTS (SELECT 1 FROM tasks above WHERE above.tenant_id = inbox_items.tenant_id"+
 			" AND above.id = inbox_items.task_id AND NOT ("+cond+"))", args...)
 	}
+	b.WhereInSight("inbox_items.task_id", sight, timeArg, true)
 }

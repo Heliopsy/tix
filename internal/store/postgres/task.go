@@ -453,6 +453,7 @@ func (t *tx) applyTaskFilter(b *sqlb.Builder, f core.TaskFilter) error {
 	}
 	b.WhereNotIn("tasks.project_id", f.HiddenProjectIDs)
 	b.WhereWithinCeilings("tasks.access_level", "tasks.project_id", f.Ceilings)
+	b.WhereInSight("tasks.id", f.Sight, timeArg, false)
 	if len(f.ProjectKeys) > 0 {
 		b.WhereIn("projects.key", f.ProjectKeys)
 	}
@@ -492,7 +493,7 @@ func (t *tx) applyTaskFilter(b *sqlb.Builder, f core.TaskFilter) error {
 		b.Where("tasks.parent_id = ?", f.ParentID)
 	}
 	if f.ParentIsNull {
-		rootOnly(b, f.RootWithin, f.HiddenProjectIDs, f.Ceilings)
+		rootOnly(b, f.RootWithin, f.HiddenProjectIDs, f.Ceilings, f.Sight)
 	}
 	switch f.Claimed {
 	case core.Yes:
@@ -830,7 +831,7 @@ func (t *tx) Children(ctx context.Context, parentID string) ([]core.Task, error)
 // rootOnly keeps the tasks with no parent, and, when within names the
 // projects whose tasks count as parents, the tasks whose parent lies outside
 // them: their reader cannot see that parent, so to them the task is a root.
-func rootOnly(b *sqlb.Builder, within, hidden []string, ceilings *core.LevelCeilings) {
+func rootOnly(b *sqlb.Builder, within, hidden []string, ceilings *core.LevelCeilings, sight *core.Sight) {
 	var cond string
 	var args []any
 	switch {
@@ -841,6 +842,9 @@ func rootOnly(b *sqlb.Builder, within, hidden []string, ceilings *core.LevelCeil
 	}
 	if lc, la := sqlb.CeilingsPredicate("parent.access_level", "parent.project_id", ceilings); lc != "" {
 		cond, args = cond+" AND "+lc, append(args, la...)
+	}
+	if sc, sa := sqlb.SightPredicate("parent.id", sight, timeArg, false); sc != "" {
+		cond, args = cond+" AND "+sc, append(args, sa...)
 	}
 	if cond == "" {
 		b.Where("tasks.parent_id IS NULL")

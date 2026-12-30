@@ -228,6 +228,9 @@ type Actor struct {
 	// LevelsOn is true when the tenant has task access levels on, so the
 	// service shows a task's level. Never serialised.
 	LevelsOn bool `json:"-" yaml:"-"`
+	// Sight is what the visibility modes of the actor's agent and token
+	// leave it. Nil sees whatever grants allow. Only the service sets it.
+	Sight *Sight `json:"-" yaml:"-"`
 	// GlobalAdmin reports, on the answer to WhoAmI, that the actor may act as a
 	// global admin right now. It is a report for interfaces deciding what to
 	// offer; authorization never reads it, and asks the store instead.
@@ -319,10 +322,11 @@ func (a *Actor) HidesTask(projectID string, level AccessLevel) bool {
 	return a != nil && (a.HidesProject(projectID) || a.Levels.Hides(projectID, level))
 }
 
-// ReadsEveryProject reports whether no pin, grant, restriction or level
-// ceiling keeps any task of the tenant from the actor.
+// ReadsEveryProject reports whether no pin, grant, restriction, level
+// ceiling or visibility mode keeps any task of the tenant from the actor.
 func (a *Actor) ReadsEveryProject() bool {
-	return a != nil && !a.ScopedToProject() && len(a.Projects.Hidden()) == 0 && a.Levels.Unbounded()
+	return a != nil && !a.ScopedToProject() && len(a.Projects.Hidden()) == 0 && a.Levels.Unbounded() &&
+		!a.Sight.Narrowed()
 }
 
 // SystemActor builds the actor that imports, sweeps and pruning act as.

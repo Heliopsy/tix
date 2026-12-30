@@ -1031,9 +1031,9 @@ func mappedRoles(ctx context.Context, tx store.Tx, actorID string, mappings map[
 	return out, nil
 }
 
-// applyMappedCeiling writes, as a provisioned member's own ceiling, the
-// highest ceiling a mapping of one of their groups gives. A member no mapping
-// gives one keeps whatever ceiling they hold.
+// applyMappedCeiling makes a provisioned member's own ceiling follow their
+// groups: the highest ceiling a mapping of one of them gives, or none once no
+// group of theirs maps one. A ceiling a tenant admin set by hand is kept.
 func applyMappedCeiling(ctx context.Context, tx store.Tx, actorID string) error {
 	found, err := tx.SCIMGroupRoles(ctx)
 	if err != nil {
@@ -1045,9 +1045,6 @@ func applyMappedCeiling(ctx context.Context, tx store.Tx, actorID string) error 
 			byGroup[core.SCIMKey(r.Group)] = r.Ceiling
 		}
 	}
-	if len(byGroup) == 0 {
-		return nil
-	}
 	groups, err := tx.SCIMGroupsOf(ctx, actorID)
 	if err != nil {
 		return err
@@ -1056,15 +1053,7 @@ func applyMappedCeiling(ctx context.Context, tx store.Tx, actorID string) error 
 	for _, g := range groups {
 		levels = append(levels, byGroup[core.SCIMKey(g.DisplayName)])
 	}
-	want := mappedCeiling(levels)
-	if want == "" {
-		return nil
-	}
-	have, err := tx.MemberCeiling(ctx, actorID)
-	if err != nil || have == want {
-		return err
-	}
-	return tx.SetMemberCeiling(ctx, actorID, want)
+	return followMapping(ctx, tx, actorID, mappedCeiling(levels), scimCeilingSource)
 }
 
 // roleMappings reads the group to role mappings keyed by group name.

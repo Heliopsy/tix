@@ -424,6 +424,7 @@ type hookQueue struct {
 
 	local  *Local
 	sights map[string]*core.LevelCeilings
+	modes  map[string]*core.Sight
 }
 
 // sightedQueue is the queue one event fans out through: the endpoints whose
@@ -436,20 +437,63 @@ type sightedQueue struct {
 // ListWebhooks returns the endpoints this event may be sent to.
 func (q sightedQueue) ListWebhooks(ctx context.Context) ([]core.WebhookEndpoint, error) {
 	all, err := q.hookQueue.ListWebhooks(ctx)
-	if err != nil || q.event.TaskID == "" || q.event.Level.Rank() == 0 || q.local == nil {
+	if err != nil || q.event.TaskID == "" || q.local == nil {
 		return all, err
 	}
 	out := make([]core.WebhookEndpoint, 0, len(all))
+	var facts map[string]core.SightFacts
 	for _, ep := range all {
-		hidden, err := q.hides(ctx, ep.CreatedBy, q.event)
-		if err != nil {
-			return nil, err
+		hidden := false
+		if q.event.Level.Rank() > 0 {
+			if hidden, err = q.hides(ctx, ep.CreatedBy, q.event); err != nil {
+				return nil, err
+			}
+		}
+		if !hidden {
+			sight, err := q.modeOf(ctx, ep.CreatedBy)
+			if err != nil {
+				return nil, err
+			}
+			if sight.Narrowed() && facts == nil {
+				if facts, err = q.TaskFacts(ctx, []string{q.event.TaskID}); err != nil {
+					return nil, err
+				}
+			}
+			f, known := facts[q.event.TaskID]
+			hidden = sight.Narrowed() && (!known || !sight.Admits(f))
 		}
 		if !hidden {
 			out = append(out, ep)
 		}
 	}
 	return out, nil
+}
+
+// modeOf is the sight the visibility mode of an endpoint's owner leaves it,
+// nil for an endpoint with no owner and for an owner no mode narrows.
+func (q *hookQueue) modeOf(ctx context.Context, ownerID string) (*core.Sight, error) {
+	if ownerID == "" {
+		return nil, nil
+	}
+	if sight, ok := q.modes[ownerID]; ok {
+		return sight, nil
+	}
+	owner, err := q.GetActor(ctx, ownerID)
+	var sight *core.Sight
+	switch {
+	case core.IsKind(err, core.KindNotFound):
+	case err != nil:
+		return nil, err
+	default:
+		if sight, err = q.local.sightIn(ctx, q.Tx, owner); err != nil {
+			return nil, err
+		}
+	}
+	if q.modes == nil {
+		q.modes = map[string]*core.Sight{}
+	}
+	q.modes[ownerID] = sight
+	return sight, nil
 }
 
 // hides reports whether the owner of an endpoint may not see the task an

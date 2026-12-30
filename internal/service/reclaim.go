@@ -117,6 +117,7 @@ func (l *Local) reclaimTarget(ctx context.Context, tx store.Tx, ref core.TaskRef
 		ProjectID: task.ProjectID,
 		OwnerID:   task.CreatorActorID,
 		Level:     task.Level,
+		Facts:     l.factsOf(task),
 	}); err != nil {
 		noteDenied(ctx, actor, err)
 		return nil, l.unseenTask(ctx, task, err)

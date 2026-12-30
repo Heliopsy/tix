@@ -88,6 +88,9 @@ An agent reads no more than its owner, and its tokens no more than whoever minte
 ceiling of its own with `tix member ceiling AGENT LEVEL`, or mint its token with `--ceiling`, to keep it to the
 ordinary work of a project while the sensitive tasks sit next to it.
 
+A [visibility mode](agents.md#visibility-modes) narrows an agent further, to the tasks it could claim or the
+tasks assigned to it, inside what its ceilings allow. A mode never shows a task above a ceiling.
+
 ## Webhooks
 
 An endpoint is sent the task events its owner may see. Whoever registers an endpoint owns it, an update keeps

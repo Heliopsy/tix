@@ -285,6 +285,7 @@ func (l *Local) ListInbox(ctx context.Context, f core.InboxFilter) ([]core.Inbox
 	err = l.read(ctx, actor, func(tx store.Tx) error {
 		f.HiddenProjectIDs = actor.Projects.Hidden()
 		f.Ceilings = actor.Levels
+		f.Sight = actor.Sight
 		items, err := tx.ListInbox(ctx, actor.ID, f)
 		if err != nil {
 			return err
@@ -374,7 +375,7 @@ func (l *Local) CountInbox(ctx context.Context) (*core.InboxCount, error) {
 	}
 	out := &core.InboxCount{}
 	err = l.read(ctx, actor, func(tx store.Tx) error {
-		n, err := tx.CountUnreadInbox(ctx, actor.ID, actor.Projects.Hidden(), actor.Levels)
+		n, err := tx.CountUnreadInbox(ctx, actor.ID, actor.Projects.Hidden(), actor.Levels, actor.Sight)
 		out.Unread = n
 		return err
 	})
@@ -546,7 +547,7 @@ func sameKinds(a, b []core.InboxKind) bool {
 }
 
 // hideUnseenItem answers an item about a task the reader may not see now,
-// in a hidden project or above its ceiling, as the not-found an unknown
+// in a hidden project, above its ceiling or out of its sight, as the not-found an unknown
 // identifier gets.
 func hideUnseenItem(ctx context.Context, tx store.Tx, actor *core.Actor, item *core.InboxItem) error {
 	if item.TaskID == "" || actor.ReadsEveryProject() {
@@ -557,6 +558,13 @@ func hideUnseenItem(ctx context.Context, tx store.Tx, actor *core.Actor, item *c
 		return err
 	}
 	if home, ok := homes[item.TaskID]; ok && actor.HidesTask(home.ProjectID, home.Level) {
+		return core.NotFound("inbox item %q", item.ID)
+	}
+	keeps, err := sightKeeps(ctx, tx, actor.Sight, []string{item.TaskID})
+	if err != nil {
+		return err
+	}
+	if !keeps(item.TaskID) {
 		return core.NotFound("inbox item %q", item.ID)
 	}
 	return nil

@@ -58,6 +58,21 @@ func (e eventLog) EventHomes(ctx context.Context, tenantID string, events []core
 	return homes, err
 }
 
+// TaskFacts reads what a visibility mode decides each task by, so the hub
+// can hold a narrowed connection to the tasks its mode lets it see.
+func (e eventLog) TaskFacts(ctx context.Context, tenantID string, taskIDs []string) (map[string]core.SightFacts, error) {
+	if e.store == nil {
+		return nil, core.Internal("event log has no store")
+	}
+	var facts map[string]core.SightFacts
+	err := e.store.View(ctx, core.TenantScope{TenantID: tenantID}, func(tx store.Tx) error {
+		var err error
+		facts, err = tx.TaskFacts(ctx, taskIDs)
+		return err
+	})
+	return facts, err
+}
+
 // tenantReader adapts eventLog to the cursor reader a tailer expects.
 type tenantReader struct {
 	log      eventLog

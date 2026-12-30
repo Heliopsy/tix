@@ -75,6 +75,7 @@ type Tx interface {
 	SCIMTx
 	PairingTx
 	LevelTx
+	VisibilityTx
 
 	Commit() error
 	Rollback() error
@@ -102,6 +103,28 @@ type LevelTx interface {
 	TokenCeiling(ctx context.Context, tokenID string) (core.AccessLevel, error)
 	// SetTokenCeiling sets or clears a token's own ceiling.
 	SetTokenCeiling(ctx context.Context, tokenID string, level core.AccessLevel) error
+}
+
+// VisibilityTx covers the visibility modes of agents and tokens, and where a
+// member's ceiling came from.
+type VisibilityTx interface {
+	// ActorVisibility returns an actor's own visibility mode, grant when unset.
+	ActorVisibility(ctx context.Context, actorID string) (core.VisibilityMode, error)
+	// SetActorVisibility sets an actor's own visibility mode.
+	SetActorVisibility(ctx context.Context, actorID string, mode core.VisibilityMode) error
+	// TokenVisibility returns a token's visibility mode, grant when unset.
+	TokenVisibility(ctx context.Context, tokenID string) (core.VisibilityMode, error)
+	// SetTokenVisibility sets a token's visibility mode.
+	SetTokenVisibility(ctx context.Context, tokenID string, mode core.VisibilityMode) error
+	// TaskFacts reads what a sight decides each of the given tasks by, at
+	// the store's now, keyed by task ID. An unknown ID is left out.
+	TaskFacts(ctx context.Context, taskIDs []string) (map[string]core.SightFacts, error)
+	// MemberCeilingSource returns a member's own ceiling and what wrote it:
+	// empty for a tenant admin by hand, else the mapping that wrote it.
+	MemberCeilingSource(ctx context.Context, actorID string) (core.AccessLevel, string, error)
+	// SetMappedCeiling sets or clears a member's ceiling on behalf of a
+	// mapping, recording the mapping as its source.
+	SetMappedCeiling(ctx context.Context, actorID string, level core.AccessLevel, source string) error
 }
 
 // UnscopedTx reaches across tenants. It exists only for resolving a hostname to
@@ -527,7 +550,7 @@ type InboxTx interface {
 	// ListInbox returns one page of a recipient's items, newest first.
 	ListInbox(ctx context.Context, recipientID string, f core.InboxFilter) ([]core.InboxItem, error)
 	// CountUnreadInbox counts a recipient's unread items.
-	CountUnreadInbox(ctx context.Context, recipientID string, hidden []string, ceilings *core.LevelCeilings) (int, error)
+	CountUnreadInbox(ctx context.Context, recipientID string, hidden []string, ceilings *core.LevelCeilings, sight *core.Sight) (int, error)
 	// GetInboxItem returns one of a recipient's items.
 	GetInboxItem(ctx context.Context, recipientID, id string) (*core.InboxItem, error)
 	// SetInboxRead sets or clears when an item was read, reporting whether
@@ -645,6 +668,8 @@ type ClaimNextRow struct {
 	HiddenProjectIDs []string
 	// Ceilings leave out tasks above the claimer's access level ceiling.
 	Ceilings *core.LevelCeilings
+	// Sight leaves out tasks the claimer's visibility modes keep from it.
+	Sight    *core.Sight
 	Tags     []string
 	Statuses []string
 	// Terminal names the finished states of every workflow a judged row may
@@ -840,7 +865,7 @@ type EventTx interface {
 	// ListAuditValues lists the distinct non-empty values of one audit column,
 	// actor_id or via_token, over the entries outside the hidden projects,
 	// sorted and at most limit of them.
-	ListAuditValues(ctx context.Context, column string, hiddenProjectIDs []string, ceilings *core.LevelCeilings, limit int) ([]string, error)
+	ListAuditValues(ctx context.Context, column string, hiddenProjectIDs []string, ceilings *core.LevelCeilings, sight *core.Sight, limit int) ([]string, error)
 
 	// ListFeatureOverrides returns the tenant's feature flag overrides, by
 	// name, including any for a flag the code no longer declares.
@@ -942,7 +967,7 @@ type StatsTx interface {
 	WorkCounts(ctx context.Context, now time.Time) (WorkCounts, error)
 	// CountTrashed counts the soft-deleted tasks, in one project when
 	// projectID is set.
-	CountTrashed(ctx context.Context, projectID string, hidden []string, ceilings *core.LevelCeilings) (int, error)
+	CountTrashed(ctx context.Context, projectID string, hidden []string, ceilings *core.LevelCeilings, sight *core.Sight) (int, error)
 	// NumberingBehind lists the projects, by key, whose task number counter
 	// reads below the highest number one of their tasks holds.
 	NumberingBehind(ctx context.Context) ([]core.NumberingLag, error)
@@ -970,6 +995,8 @@ type StatsQuery struct {
 	HiddenProjectIDs []string
 	// Ceilings leave out tasks above the reader's access level ceiling.
 	Ceilings *core.LevelCeilings
+	// Sight leaves out tasks the reader's visibility modes keep from it.
+	Sight    *core.Sight
 	Since    time.Time
 	Until    time.Time
 	Statuses []string

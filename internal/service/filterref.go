@@ -286,7 +286,7 @@ func (r *filterRefs) resolveParent(ctx context.Context, f *core.TaskFilter) erro
 	if err != nil {
 		return err
 	}
-	hidden = hidden || f.Ceilings.Hides(parent.ProjectID, parent.Level)
+	hidden = hidden || f.Ceilings.Hides(parent.ProjectID, parent.Level) || !f.Sight.AdmitsTask(parent)
 	if actor, ok := core.ActorFrom(ctx); ok && hidden {
 		noteRefused(ctx, actor, auth.RefusedProjectDenied)
 		parsed, _ := core.ParseTaskRef(ref)

@@ -16,6 +16,9 @@ type Resource struct {
 	// Level is the access level of the task acted on, empty for anything
 	// that is not a task.
 	Level core.AccessLevel
+	// Facts are what a visibility mode reads of the task acted on, nil for
+	// anything that is not a task.
+	Facts *core.SightFacts
 }
 
 // Policy answers authorization questions. It holds no state and is safe to share.
@@ -55,6 +58,9 @@ func (p Policy) Can(actor *core.Actor, action Action, res Resource) error {
 	}
 	if res.Level != "" && actor.Levels.Hides(res.ProjectID, res.Level) {
 		return p.deny(action, Resource{TenantID: res.TenantID}, "the task is not visible to this actor")
+	}
+	if res.Facts != nil && !actor.Sight.Admits(*res.Facts) {
+		return p.deny(action, Resource{TenantID: res.TenantID}, "the task is outside this actor's visibility mode")
 	}
 	if held, granted := actor.Projects[res.ProjectID]; granted && res.ProjectID != "" {
 		if actor.Projects.Hides(res.ProjectID) {

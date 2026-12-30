@@ -335,8 +335,8 @@ func (t *tx) CountEventsAfter(ctx context.Context, afterSeq int64) (int64, error
 
 // ListAuditValues lists the distinct non-empty values of actor_id or
 // via_token over the entries outside the hidden projects.
-func (t *tx) ListAuditValues(ctx context.Context, column string, hiddenProjectIDs []string, ceilings *core.LevelCeilings, limit int) ([]string, error) {
-	b, err := sqlb.AuditValues(t.builder("audit_entries"), column, hiddenProjectIDs, ceilings, limit)
+func (t *tx) ListAuditValues(ctx context.Context, column string, hiddenProjectIDs []string, ceilings *core.LevelCeilings, sight *core.Sight, limit int) ([]string, error) {
+	b, err := sqlb.AuditValues(t.builder("audit_entries"), column, hiddenProjectIDs, ceilings, sight, timeArg, limit)
 	if err != nil {
 		return nil, err
 	}

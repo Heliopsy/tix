@@ -78,6 +78,7 @@ func checkAuditVocabulary(f core.AuditFilter) error {
 type auditRefs struct {
 	tx       store.Tx
 	ceilings *core.LevelCeilings
+	sight    *core.Sight
 	me       string
 	actors   map[string]string
 	all      []core.Actor
@@ -87,7 +88,7 @@ type auditRefs struct {
 // resolveAuditFilter rewrites every reference in f, and in the filter it
 // carries in And, in place.
 func resolveAuditFilter(ctx context.Context, tx store.Tx, me string, f *core.AuditFilter) error {
-	r := &auditRefs{tx: tx, me: me, actors: map[string]string{}, ceilings: f.Ceilings}
+	r := &auditRefs{tx: tx, me: me, actors: map[string]string{}, ceilings: f.Ceilings, sight: f.Sight}
 	for g := f; g != nil; g = g.And {
 		if err := r.resolve(ctx, g); err != nil {
 			return err
@@ -114,7 +115,7 @@ func (r *auditRefs) resolve(ctx context.Context, f *core.AuditFilter) error {
 		*list = resolved
 	}
 	for _, list := range []*[]string{&f.TaskIDs, &f.Exclude.TaskIDs} {
-		resolved, err := resolveAuditTasks(ctx, tx, *list, r.ceilings)
+		resolved, err := resolveAuditTasks(ctx, tx, *list, r.ceilings, r.sight)
 		if err != nil {
 			return err
 		}
@@ -162,14 +163,16 @@ func resolveAuditProjects(ctx context.Context, tx store.Tx, refs []string) ([]st
 
 // resolveAuditTasks resolves each task reference or identifier. An
 // identifier whose task is gone since is kept: its history outlives it.
-func resolveAuditTasks(ctx context.Context, tx store.Tx, refs []string, ceilings *core.LevelCeilings) ([]string, error) {
+func resolveAuditTasks(ctx context.Context, tx store.Tx, refs []string, ceilings *core.LevelCeilings,
+	sight *core.Sight,
+) ([]string, error) {
 	out := make([]string, 0, len(refs))
 	for _, ref := range refs {
 		parsed, err := core.ParseTaskRef(ref)
 		if err != nil {
 			return nil, err
 		}
-		task, err := visibleTask(ctx, tx, parsed, ceilings)
+		task, err := visibleTask(ctx, tx, parsed, ceilings, sight)
 		switch {
 		case err == nil:
 			out = append(out, task.ID)
@@ -185,8 +188,11 @@ func resolveAuditTasks(ctx context.Context, tx store.Tx, refs []string, ceilings
 }
 
 // visibleTask loads a task the reader may see, answering one in a project
-// kept from them, or above their ceiling, as one that does not exist.
-func visibleTask(ctx context.Context, tx store.Tx, ref core.TaskRef, ceilings *core.LevelCeilings) (*core.Task, error) {
+// kept from them, above their ceiling or out of their sight, as one that
+// does not exist.
+func visibleTask(ctx context.Context, tx store.Tx, ref core.TaskRef, ceilings *core.LevelCeilings,
+	sight *core.Sight,
+) (*core.Task, error) {
 	task, err := tx.GetTask(ctx, ref)
 	if err != nil {
 		return nil, err
@@ -195,7 +201,7 @@ func visibleTask(ctx context.Context, tx store.Tx, ref core.TaskRef, ceilings *c
 	if err != nil {
 		return nil, err
 	}
-	if hidden || ceilings.Hides(task.ProjectID, task.Level) {
+	if hidden || ceilings.Hides(task.ProjectID, task.Level) || !sight.AdmitsTask(task) {
 		return nil, core.NotFound("task %q", ref.String())
 	}
 	return task, nil
@@ -206,7 +212,7 @@ func visibleTask(ctx context.Context, tx store.Tx, ref core.TaskRef, ceilings *c
 // what raj did and "infra-5" finds that task's comments and artifacts too.
 func (r *auditRefs) resolveWord(ctx context.Context, w *core.AuditWord) error {
 	if ref, err := core.ParseTaskRef(w.Text); err == nil && !ref.IsID() {
-		if task, err := visibleTask(ctx, r.tx, ref, r.ceilings); err == nil {
+		if task, err := visibleTask(ctx, r.tx, ref, r.ceilings, r.sight); err == nil {
 			w.TaskIDs = append(w.TaskIDs, task.ID)
 		} else if !core.IsKind(err, core.KindNotFound) {
 			return err

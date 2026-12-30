@@ -3,16 +3,20 @@
 Some parts of tix are switched on per tenant. A feature flag decides whether one of them is on for a tenant,
 so an operator can roll a newer part of tix out to the tenants that want it and keep it away from the rest.
 
-This version declares one flag:
+This version declares two flags:
 
 | Flag | Stage | Default | Turns on |
 | --- | --- | --- | --- |
 | `task-access-levels` | experimental | off | task access levels and the ceilings that keep a task above them out of sight |
+| `agent-visibility` | experimental | off | visibility modes that hold an agent or a token to the tasks it could claim, or to those assigned to it |
 
 With `task-access-levels` off a tenant behaves exactly as before: levels stored on its tasks are ignored and
 never shown. Turning it off again keeps every level and ceiling, so turning it back on returns the same
 visibility. [access-levels.md](access-levels.md) covers the levels, the ceilings and the commands that set
 them.
+
+With `agent-visibility` off every agent and token sees what its grants and ceilings allow, whatever mode is
+stored on it. [agents.md](agents.md#visibility-modes) covers the modes.
 
 ## Where a value comes from
 

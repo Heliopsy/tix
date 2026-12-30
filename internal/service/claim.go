@@ -266,6 +266,7 @@ func (l *Local) claimNextOnce(ctx context.Context, m *mutation, actor *core.Acto
 		ProjectIDs:       projectIDs,
 		HiddenProjectIDs: excluded,
 		Ceilings:         ceilings,
+		Sight:            actor.Sight,
 		Tags:             in.Tags,
 		Statuses:         statuses,
 		Terminal:         terminal,
@@ -661,6 +662,7 @@ func (l *Local) claimTarget(ctx context.Context, tx store.Tx, ref core.TaskRef) 
 		ProjectID: task.ProjectID,
 		OwnerID:   task.CreatorActorID,
 		Level:     task.Level,
+		Facts:     l.factsOf(task),
 	}); err != nil {
 		noteDenied(ctx, actor, err)
 		return nil, l.unseenTask(ctx, task, err)
