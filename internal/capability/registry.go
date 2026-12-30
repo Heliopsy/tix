@@ -45,7 +45,7 @@ func off(s Surface, reason string) Exemption { return Exemption{Surface: s, Reas
 
 // gap records a binding that ought to exist and does not. None stands today;
 // the next operation that arrives without a binding records it here.
-func gap(s Surface, reason string) Exemption {
+func gap(s Surface, reason string) Exemption { //nolint:unused // kept for the next recorded gap
 	return Exemption{Surface: s, Reason: reason, Gap: true}
 }
 
@@ -80,9 +80,6 @@ const ssoInTUI = "a provider is a dozen protocol settings and a client secret pa
 // instanceSSOInTUI is why instance providers and a tenant's opt-ins are
 // configured outside the terminal interface, as tenant providers are.
 const instanceSSOInTUI = "an instance provider is a dozen protocol settings and a client secret, and an opt-in a group mapping typed as GROUP=ROLE lines; tix global-admin sso and tix tenant sso instance, on the same terminal, configure them"
-
-// instanceSSOWebGap is the browser binding the instance providers wait for.
-const instanceSSOWebGap = "GAP: the global admin screen's instance providers and the single sign-on screen's opt-ins land in the follow-up change"
 
 // featuresInTUI is why feature flags are changed outside the terminal
 // interface, which reads whoami's features to hide what is off.
@@ -1768,8 +1765,8 @@ var registry = []Operation{
 		Scope: core.ScopeGlobalAdmin,
 		CLI:   "tix global-admin sso ls",
 		HTTP:  apiGet(wire.RouteInstanceSSOProviders),
+		Web:   webGet(web.RouteGlobal, tplGlobal),
 		Exempt: []Exemption{
-			gap(SurfaceWeb, instanceSSOWebGap),
 			off(SurfaceTUI, instanceSSOInTUI),
 		},
 	},
@@ -1779,7 +1776,7 @@ var registry = []Operation{
 		CLI:   "tix global-admin sso show",
 		HTTP:  apiGet(wire.RouteInstanceSSOProvider),
 		Exempt: []Exemption{
-			gap(SurfaceWeb, instanceSSOWebGap),
+			off(SurfaceWeb, "the global admin screen already shows every setting of every instance provider, and its edit dialog each one"),
 			off(SurfaceTUI, instanceSSOInTUI),
 		},
 	},
@@ -1788,8 +1785,8 @@ var registry = []Operation{
 		Scope: core.ScopeGlobalAdmin,
 		CLI:   "tix global-admin sso add",
 		HTTP:  apiPost(wire.RouteInstanceSSOProviders),
+		Web:   webPost(web.RouteGlobalSSO),
 		Exempt: []Exemption{
-			gap(SurfaceWeb, instanceSSOWebGap),
 			off(SurfaceTUI, instanceSSOInTUI),
 		},
 	},
@@ -1798,8 +1795,8 @@ var registry = []Operation{
 		Scope: core.ScopeGlobalAdmin,
 		CLI:   "tix global-admin sso edit",
 		HTTP:  apiPatch(wire.RouteInstanceSSOProvider),
+		Web:   webPost(web.RouteGlobalSSOUpdate),
 		Exempt: []Exemption{
-			gap(SurfaceWeb, instanceSSOWebGap),
 			off(SurfaceTUI, instanceSSOInTUI),
 		},
 	},
@@ -1808,8 +1805,8 @@ var registry = []Operation{
 		Scope: core.ScopeGlobalAdmin,
 		CLI:   "tix global-admin sso rm",
 		HTTP:  apiDelete(wire.RouteInstanceSSOProvider),
+		Web:   webPost(web.RouteGlobalSSODelete),
 		Exempt: []Exemption{
-			gap(SurfaceWeb, instanceSSOWebGap),
 			off(SurfaceTUI, instanceSSOInTUI),
 		},
 	},
@@ -1818,8 +1815,8 @@ var registry = []Operation{
 		Scope: core.ScopeSSOAdmin,
 		CLI:   "tix tenant sso instance ls",
 		HTTP:  apiGet(wire.RouteSSOOptIns),
+		Web:   webGet(web.RouteSSO, tplSSO),
 		Exempt: []Exemption{
-			gap(SurfaceWeb, instanceSSOWebGap),
 			off(SurfaceTUI, instanceSSOInTUI),
 		},
 	},
@@ -1828,8 +1825,8 @@ var registry = []Operation{
 		Scope: core.ScopeSSOAdmin,
 		CLI:   "tix tenant sso instance opt-in",
 		HTTP:  apiPut(wire.RouteSSOOptIn),
+		Web:   webPost(web.RouteSSOOptIn),
 		Exempt: []Exemption{
-			gap(SurfaceWeb, instanceSSOWebGap),
 			off(SurfaceTUI, instanceSSOInTUI),
 		},
 	},
@@ -1838,8 +1835,8 @@ var registry = []Operation{
 		Scope: core.ScopeSSOAdmin,
 		CLI:   "tix tenant sso instance opt-out",
 		HTTP:  apiDelete(wire.RouteSSOOptIn),
+		Web:   webPost(web.RouteSSOOptOut),
 		Exempt: []Exemption{
-			gap(SurfaceWeb, instanceSSOWebGap),
 			off(SurfaceTUI, instanceSSOInTUI),
 		},
 	},

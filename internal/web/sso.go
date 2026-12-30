@@ -24,12 +24,14 @@ func (h *handler) ssoRoutes() []route {
 		crossSite(public(post(RouteSAMLACS, h.finishSAML, "CompleteSSOLogin"))),
 		public(post(RouteSSOApp, h.openApp, "Login")),
 		public(getFile(RouteSAMLMetadata, h.samlMetadata, "SAMLMetadata")),
-		get(RouteSSO, ssoTemplate, h.showSSO, "ListSSOProviders", "SignInOptions"),
+		get(RouteSSO, ssoTemplate, h.showSSO, "ListSSOProviders", "SignInOptions", "ListSSOOptIns"),
 		post(RouteSSO, h.createSSO, "CreateSSOProvider"),
 		post(RouteSSOUpdate, h.updateSSO, "UpdateSSOProvider"),
 		post(RouteSSODelete, h.deleteSSO, "DeleteSSOProvider"),
 		post(RouteSSORefresh, h.refreshSSO, "RefreshSAMLMetadata"),
 		post(RouteSSOPassword, h.setPasswordLogin, "UpdateTenant"),
+		post(RouteSSOOptIn, h.setSSOOptIn, "SetSSOOptIn"),
+		post(RouteSSOOptOut, h.optOutSSO, "DeleteSSOOptIn"),
 	}
 }
 
@@ -278,6 +280,10 @@ type ssoView struct {
 	RedirectURL string
 	Roles       []core.Role
 	Kinds       []core.SSOKind
+	// InstanceOn draws the instance providers while the tenant has the
+	// instance-sso flag on; OptIns are they, each with this tenant's opt-in.
+	InstanceOn bool
+	OptIns     []optInRow
 }
 
 // ssoRow is one provider with its settings as the screen lists them.
@@ -325,6 +331,9 @@ func (h *handler) showSSO(w http.ResponseWriter, r *http.Request) error {
 			row.Certificates = strings.Join(p.IdPCertificates, "\n")
 		}
 		v.Providers = append(v.Providers, row)
+	}
+	if err := h.withOptIns(r, &v); err != nil {
+		return err
 	}
 	return h.render(w, r, ssoTemplate, "Single sign-on", v)
 }

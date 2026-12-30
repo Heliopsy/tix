@@ -24,10 +24,10 @@
 
 - [x] 4.1 Registry entries, HTTP routes, client methods, openapi
 - [x] 4.2 CLI `tix global-admin sso` and `tix tenant sso instance`
-- [ ] 4.3 Web: global admin section and Single sign-on section
+- [x] 4.3 Web: global admin section and Single sign-on section
 - [x] 4.4 Terminal exemption recorded
 
 ## 5. Docs and tests
 
-- [ ] 5.1 docs/sso.md, access-explain, feature flags, the skill
+- [x] 5.1 docs/sso.md, access-explain, feature flags, the skill
 - [x] 5.2 Store and service tests on both engines: opt-in, opt-out, per-tenant mapping, cross-tenant isolation, the flag

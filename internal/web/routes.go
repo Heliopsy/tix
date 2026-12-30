@@ -48,14 +48,7 @@ func Bindings() []Binding {
 // each with the justification for its absence.
 func Exemptions() []Exemption {
 	return []Exemption{
-		{"ListInstanceSSOProviders", "the instance provider screens land in the follow-up change; tix global-admin sso, tix tenant sso instance and the API serve it now"},
-		{"GetInstanceSSOProvider", "the instance provider screens land in the follow-up change; tix global-admin sso, tix tenant sso instance and the API serve it now"},
-		{"CreateInstanceSSOProvider", "the instance provider screens land in the follow-up change; tix global-admin sso, tix tenant sso instance and the API serve it now"},
-		{"UpdateInstanceSSOProvider", "the instance provider screens land in the follow-up change; tix global-admin sso, tix tenant sso instance and the API serve it now"},
-		{"DeleteInstanceSSOProvider", "the instance provider screens land in the follow-up change; tix global-admin sso, tix tenant sso instance and the API serve it now"},
-		{"ListSSOOptIns", "the instance provider screens land in the follow-up change; tix global-admin sso, tix tenant sso instance and the API serve it now"},
-		{"SetSSOOptIn", "the instance provider screens land in the follow-up change; tix global-admin sso, tix tenant sso instance and the API serve it now"},
-		{"DeleteSSOOptIn", "the instance provider screens land in the follow-up change; tix global-admin sso, tix tenant sso instance and the API serve it now"},
+		{"GetInstanceSSOProvider", "the global admin screen already shows every setting of every instance provider, and its edit dialog each one"},
 		{"ResolveDomain", "hostname resolution runs in the request path before any screen is chosen and is not an operator action"},
 		{"GetUser", "the user administration list already shows every field a single user screen would show"},
 		{"ExchangeSSOCode", "the browser's own provider sign-in sets its session at the callback; the exchange is for the app the browser hands a code to"},
@@ -283,6 +276,10 @@ const (
 	RouteSSORefresh = "/admin/sso/refresh"
 	// RouteSSOPassword saves whether the tenant takes passwords at all.
 	RouteSSOPassword = "/admin/sso/password" // #nosec G101 -- a url path, not a credential
+	// RouteSSOOptIn opts the tenant in to an instance provider or saves its
+	// mapping; RouteSSOOptOut opts it out.
+	RouteSSOOptIn  = "/admin/sso/instance"
+	RouteSSOOptOut = "/admin/sso/instance/opt-out"
 	// RouteSSOStart sends a browser to a provider, and RouteSSOCallback is
 	// where every provider sends it back.
 	RouteSSOStart    = "/login/sso/{key}"
@@ -323,6 +320,11 @@ const (
 	RouteGlobalUserUpdate   = "/admin/global/users/update"
 	RouteGlobalUserDelete   = "/admin/global/users/delete"
 	RouteGlobalDomain       = "/admin/global/domains"
+	// RouteGlobalSSO adds an instance sign-in provider; RouteGlobalSSOUpdate
+	// and RouteGlobalSSODelete change and remove one.
+	RouteGlobalSSO       = "/admin/global/sso"
+	RouteGlobalSSOUpdate = "/admin/global/sso/update"
+	RouteGlobalSSODelete = "/admin/global/sso/delete"
 
 	RouteUsers      = "/admin/users"
 	RouteUserUpdate = "/admin/users/update"

@@ -123,6 +123,13 @@ tix tenant sso instance opt-out corp
 
 The same operations are `/api/v1/instance/sso/providers` and `/api/v1/sso/instance` in the [HTTP API](api.md).
 
+In the browser a global admin finds **Instance sign-in providers** on the **Global admin** screen: **Add an
+instance provider** opens the form, and each provider has an **Edit** dialog, where a blank secret keeps the
+stored one, and a red **Delete** that asks first. While the flag is on, a tenant's **Single sign-on** screen
+has an **Instance providers** section listing each provider with whether the tenant opted in and its mapping:
+**Opt in** opens the mapping dialog, which **Edit** opens again later, and a red **Opt out** asks first. The
+terminal interface leaves both to the commands above, over the same connection.
+
 **What a tenant sets.** Opting in makes the provider one of the tenant's sign-in providers under the instance
 key, so it is a **Sign in with** button, `/login/sso/KEY` and `tix login --sso=KEY` like any other. A key the
 tenant's own provider already holds cannot be opted in to, and a tenant provider cannot take the key of an
