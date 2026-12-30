@@ -91,6 +91,9 @@ var subjectScope = map[string]core.Scope{
 	// person, their email and which tenant's provider vouched for them.
 	"sso_provider": core.ScopeSSOAdmin,
 	"sso_identity": core.ScopeSSOAdmin,
+	// An instance provider event carries the operator's settings, and is
+	// recorded in the operator's own tenant.
+	subjectSSOInstance: core.ScopeTenantAdmin,
 	// SCIM settings name the provisioning agent, and a SCIM group lists people.
 	subjectSCIM:      core.ScopeTenantAdmin,
 	subjectSCIMGroup: core.ScopeUserAdmin,

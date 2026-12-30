@@ -54,6 +54,10 @@ const FeatureTaskAccessLevels Feature = "task-access-levels"
 // keep them to the tasks they could claim or were assigned.
 const FeatureAgentVisibility Feature = "agent-visibility"
 
+// FeatureInstanceSSO gates opting a tenant in to sign-in providers the
+// instance operator defines, each tenant keeping its own group mapping.
+const FeatureInstanceSSO Feature = "instance-sso"
+
 // Features is every flag the product declares. A step that puts a feature
 // behind a flag adds its entry here, with a Feature constant beside it.
 var Features = MustFeatureRegistry(
@@ -68,6 +72,13 @@ var Features = MustFeatureRegistry(
 		Name: FeatureAgentVisibility,
 		Description: "Visibility modes: an agent or a token can be held to the tasks it could claim right now, " +
 			"or to the tasks assigned to it, beside those it holds a claim on or created.",
+		Default: false,
+		Stage:   FeatureExperimental,
+	},
+	FeatureFlag{
+		Name: FeatureInstanceSSO,
+		Description: "Instance sign-in providers: a tenant opts in to a provider the instance operator defines " +
+			"and maps its groups to the tenant's roles, ceilings and project grants.",
 		Default: false,
 		Stage:   FeatureExperimental,
 	},

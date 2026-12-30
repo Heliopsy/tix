@@ -40,7 +40,8 @@ func (l *Local) ListSSOProviders(ctx context.Context) ([]core.SSOProvider, error
 	}
 	var out []core.SSOProvider
 	if err := l.read(ctx, actor, func(tx store.Tx) error {
-		out, err = tx.ListSSOProviders(ctx)
+		all, err := tx.ListSSOProviders(ctx)
+		out = ownProviders(all)
 		return err
 	}); err != nil {
 		return nil, err
@@ -75,9 +76,24 @@ func lookupSSOProvider(ctx context.Context, tx store.Tx, ref string) (*core.SSOP
 	}
 	p, err := tx.GetSSOProvider(ctx, ref)
 	if core.IsKind(err, core.KindNotFound) && strings.ToLower(ref) != ref {
-		return tx.GetSSOProvider(ctx, strings.ToLower(ref))
+		p, err = tx.GetSSOProvider(ctx, strings.ToLower(ref))
+	}
+	if err == nil && p.Instance != nil {
+		return nil, core.NotFound("provider %q is an instance provider this tenant opted in to; change the tenant's "+
+			"mapping with tix tenant sso instance opt-in %s", p.Key, p.Key)
 	}
 	return p, err
+}
+
+// ownProviders are the tenant's own providers, its opt-ins left out.
+func ownProviders(all []core.SSOProvider) []core.SSOProvider {
+	out := []core.SSOProvider{}
+	for _, p := range all {
+		if p.Instance == nil {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // CreateSSOProvider adds a sign-in provider.
@@ -126,7 +142,10 @@ func (l *Local) CreateSSOProvider(ctx context.Context, in core.CreateSSOProvider
 		return nil, err
 	}
 	err = l.write(ctx, actor, func(m *mutation) error {
-		switch _, err := m.tx.GetSSOProvider(ctx, p.Key); {
+		switch held, err := m.tx.GetSSOProvider(ctx, p.Key); {
+		case err == nil && held.Instance != nil:
+			return core.OnField(core.Conflict("this tenant has opted in to the instance provider %q; pick another key",
+				p.Key), "key")
 		case err == nil:
 			return core.OnField(core.Conflict("this tenant already has a provider %q", p.Key), "key")
 		case !core.IsKind(err, core.KindNotFound):
@@ -207,7 +226,7 @@ func (l *Local) UpdateSSOProvider(ctx context.Context, ref string, in core.Updat
 			}
 		}
 		if existing.Enabled && !next.Enabled {
-			if err := keepAProvider(ctx, m.tx, existing.ID); err != nil {
+			if err := l.keepAProvider(ctx, m.tx, existing.ID); err != nil {
 				return err
 			}
 		}
@@ -239,7 +258,7 @@ func (l *Local) DeleteSSOProvider(ctx context.Context, ref string) error {
 			return err
 		}
 		if existing.Enabled {
-			if err := keepAProvider(ctx, m.tx, existing.ID); err != nil {
+			if err := l.keepAProvider(ctx, m.tx, existing.ID); err != nil {
 				return err
 			}
 		}
@@ -254,7 +273,7 @@ func (l *Local) DeleteSSOProvider(ctx context.Context, ref string) error {
 // keepAProvider refuses taking the provider leaving out of service while
 // password sign-in is off and it is the tenant's last enabled one: nobody
 // but a global admin could sign in afterwards.
-func keepAProvider(ctx context.Context, tx store.Tx, leaving string) error {
+func (l *Local) keepAProvider(ctx context.Context, tx store.Tx, leaving string) error {
 	tenant, err := tx.GetTenant(ctx)
 	if err != nil {
 		return err
@@ -262,7 +281,7 @@ func keepAProvider(ctx context.Context, tx store.Tx, leaving string) error {
 	if !tenant.PasswordLogin.Disabled() {
 		return nil
 	}
-	n, err := enabledProviders(ctx, tx, leaving)
+	n, err := l.enabledProviders(ctx, tx, leaving)
 	if err != nil || n > 0 {
 		return err
 	}
@@ -270,9 +289,10 @@ func keepAProvider(ctx context.Context, tx store.Tx, leaving string) error {
 		"allow password sign-in first (tix tenant edit --password-login allowed)")
 }
 
-// enabledProviders counts the tenant's enabled providers other than except.
-func enabledProviders(ctx context.Context, tx store.Tx, except string) (int, error) {
-	all, err := tx.ListSSOProviders(ctx)
+// enabledProviders counts the tenant's enabled providers other than except,
+// its opt-ins only while the instance-sso flag is on.
+func (l *Local) enabledProviders(ctx context.Context, tx store.Tx, except string) (int, error) {
+	all, err := l.usableProviders(ctx, tx)
 	if err != nil {
 		return 0, err
 	}
@@ -323,6 +343,15 @@ func (l *Local) openSSOSecret(tenantID string, p core.SSOProvider) (string, erro
 	if err := l.requireSSOKey(); err != nil {
 		return "", err
 	}
+	if p.Instance != nil {
+		secret, err := l.totpSealer.Open(ssoInstanceSealContext(p.Instance.ID), p.SealedSecret, p.SecretNonce)
+		if err != nil {
+			return "", core.Precondition("the client secret of instance provider %q does not open with the server's "+
+				"sealing key; a global admin stores it again with tix global-admin sso edit %s --client-secret -",
+				p.Key, p.Key)
+		}
+		return secret, nil
+	}
 	secret, err := l.totpSealer.Open(ssoSealContext(tenantID, p.ID), p.SealedSecret, p.SecretNonce)
 	if err != nil {
 		return "", core.Precondition("the client secret of provider %q does not open with the server's sealing key; "+
@@ -371,7 +400,7 @@ func (l *Local) passwordPolicyAllowed(ctx context.Context, actor *core.Actor, re
 	n := 0
 	if err := l.read(ctx, core.SystemActor(target), func(tx store.Tx) error {
 		var err error
-		n, err = enabledProviders(ctx, tx, "")
+		n, err = l.enabledProviders(ctx, tx, "")
 		return err
 	}); err != nil {
 		return err

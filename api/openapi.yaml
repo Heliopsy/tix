@@ -6026,6 +6026,308 @@ paths:
         - inbox
       x-tix-openspec:
         - http-api
+  /api/v1/instance/sso/providers:
+    get:
+      description: |-
+        ListInstanceSSOProviders lists the instance sign-in providers, defined once for the installation, that tenants may opt in to. Global admins only.
+
+        Command line: `tix global-admin sso ls`.
+      operationId: sso.instance.list
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  items:
+                    items:
+                      $ref: '#/components/schemas/InstanceSSOProvider'
+                    type:
+                      - array
+                      - "null"
+                  next_cursor:
+                    type: string
+                  page:
+                    type: integer
+                  tally:
+                    $ref: '#/components/schemas/TaskTally'
+                  total:
+                    type:
+                      - "null"
+                      - integer
+                  total_capped:
+                    type: boolean
+                type: object
+            application/x-ndjson:
+              schema:
+                $ref: '#/components/schemas/InstanceSSOProvider'
+              x-tix-stream: one item per line, no envelope and no cursor
+          description: OK
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - global:admin
+        - session:
+            - global:admin
+      summary: ListInstanceSSOProviders lists the instance sign-in providers, defined
+        once for the installation, that tenants may opt in to
+      tags:
+        - sso
+    post:
+      description: |-
+        CreateInstanceSSOProvider adds an instance sign-in provider, an OIDC or GitHub client that tenants opt in to. Global admins only. The client secret is sealed and never returned.
+
+        Command line: `tix global-admin sso add`.
+      operationId: sso.instance.create
+      parameters:
+        - description: 'Client-chosen key, such as a UUID, that makes retrying this
+            write safe: a repeat of the same request replays the first answer. See
+            Retrying safely in docs/api.md.'
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 200
+            minLength: 1
+            pattern: ^[ -~]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInstanceSSOProviderInput'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstanceSSOProvider'
+          description: InstanceSSOProvider is a sign-in provider the instance operator
+            defines once and tenants opt into. It holds the protocol and the client;
+            what the provider's groups mean stays with each tenant.
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - global:admin
+        - session:
+            - global:admin
+      summary: CreateInstanceSSOProvider adds an instance sign-in provider, an OIDC
+        or GitHub client that tenants opt in to
+      tags:
+        - sso
+  /api/v1/instance/sso/providers/{id}:
+    delete:
+      description: |-
+        DeleteInstanceSSOProvider removes an instance sign-in provider, opting every tenant out of it first. Global admins only.
+
+        Command line: `tix global-admin sso rm`.
+      operationId: sso.instance.delete
+      parameters:
+        - description: Single sign-on provider key, such as kc, or its ID.
+          in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: 'Client-chosen key, such as a UUID, that makes retrying this
+            write safe: a repeat of the same request replays the first answer. See
+            Retrying safely in docs/api.md.'
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 200
+            minLength: 1
+            pattern: ^[ -~]+$
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - global:admin
+        - session:
+            - global:admin
+      summary: DeleteInstanceSSOProvider removes an instance sign-in provider, opting
+        every tenant out of it first
+      tags:
+        - sso
+    get:
+      description: |-
+        GetInstanceSSOProvider returns one instance sign-in provider by key or identifier. Global admins only.
+
+        Command line: `tix global-admin sso show`.
+      operationId: sso.instance.show
+      parameters:
+        - description: Single sign-on provider key, such as kc, or its ID.
+          in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstanceSSOProvider'
+          description: InstanceSSOProvider is a sign-in provider the instance operator
+            defines once and tenants opt into. It holds the protocol and the client;
+            what the provider's groups mean stays with each tenant.
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - global:admin
+        - session:
+            - global:admin
+      summary: GetInstanceSSOProvider returns one instance sign-in provider by key
+        or identifier
+      tags:
+        - sso
+    patch:
+      description: |-
+        UpdateInstanceSSOProvider changes an instance sign-in provider for every tenant that opted in to it. Global admins only.
+
+        Command line: `tix global-admin sso edit`.
+      operationId: sso.instance.update
+      parameters:
+        - description: Single sign-on provider key, such as kc, or its ID.
+          in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: 'Client-chosen key, such as a UUID, that makes retrying this
+            write safe: a repeat of the same request replays the first answer. See
+            Retrying safely in docs/api.md.'
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 200
+            minLength: 1
+            pattern: ^[ -~]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateInstanceSSOProviderInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstanceSSOProvider'
+          description: InstanceSSOProvider is a sign-in provider the instance operator
+            defines once and tenants opt into. It holds the protocol and the client;
+            what the provider's groups mean stays with each tenant.
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - global:admin
+        - session:
+            - global:admin
+      summary: UpdateInstanceSSOProvider changes an instance sign-in provider for
+        every tenant that opted in to it
+      tags:
+        - sso
   /api/v1/invites:
     get:
       description: |-
@@ -8871,6 +9173,203 @@ paths:
       summary: RevokeSSHKey stops a key authenticating
       tags:
         - sshkey
+  /api/v1/sso/instance:
+    get:
+      description: |-
+        ListSSOOptIns lists the instance sign-in providers this tenant may opt in to, each with the tenant's own opt-in and group mapping and nothing about any other tenant. Needs the instance-sso flag.
+
+        Command line: `tix tenant sso instance ls`.
+      operationId: sso.optin.list
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  items:
+                    items:
+                      $ref: '#/components/schemas/SSOOptIn'
+                    type:
+                      - array
+                      - "null"
+                  next_cursor:
+                    type: string
+                  page:
+                    type: integer
+                  tally:
+                    $ref: '#/components/schemas/TaskTally'
+                  total:
+                    type:
+                      - "null"
+                      - integer
+                  total_capped:
+                    type: boolean
+                type: object
+            application/x-ndjson:
+              schema:
+                $ref: '#/components/schemas/SSOOptIn'
+              x-tix-stream: one item per line, no envelope and no cursor
+          description: OK
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - sso:admin
+        - session:
+            - sso:admin
+      summary: ListSSOOptIns lists the instance sign-in providers this tenant may
+        opt in to, each with the tenant's own opt-in and group mapping and nothing
+        about any other tenant
+      tags:
+        - sso
+  /api/v1/sso/instance/{id}:
+    delete:
+      description: |-
+        DeleteSSOOptIn opts this tenant out of an instance sign-in provider: sign-ins through it stop, and the roles, ceilings and project grants its mapping wrote are put back or cleared. The answer counts them.
+
+        Command line: `tix tenant sso instance opt-out`.
+      operationId: sso.optin.delete
+      parameters:
+        - description: Instance sign-in provider key, such as corp, or its ID.
+          in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: 'Client-chosen key, such as a UUID, that makes retrying this
+            write safe: a repeat of the same request replays the first answer. See
+            Retrying safely in docs/api.md.'
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 200
+            minLength: 1
+            pattern: ^[ -~]+$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SSOOptOut'
+          description: SSOOptOut reports what opting out of an instance provider cleared.
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - sso:admin
+        - session:
+            - sso:admin
+      summary: 'DeleteSSOOptIn opts this tenant out of an instance sign-in provider:
+        sign-ins through it stop, and the roles, ceilings and project grants its mapping
+        wrote are put back or cleared'
+      tags:
+        - sso
+    put:
+      description: |-
+        SetSSOOptIn opts this tenant in to an instance sign-in provider, or changes its opt-in: whether it is offered, just-in-time creation, the default role, trusting the second factor, allowed domains, and the mapping of its groups to the tenant role, a ceiling and project grants. An omitted field keeps its value. Needs the instance-sso flag.
+
+        Command line: `tix tenant sso instance opt-in`.
+      operationId: sso.optin.set
+      parameters:
+        - description: Instance sign-in provider key, such as corp, or its ID.
+          in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: 'Client-chosen key, such as a UUID, that makes retrying this
+            write safe: a repeat of the same request replays the first answer. See
+            Retrying safely in docs/api.md.'
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 200
+            minLength: 1
+            pattern: ^[ -~]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetSSOOptInInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SSOOptIn'
+          description: 'SSOOptIn is one instance provider as a tenant sees it: what
+            the operator set that the tenant needs to know, and the tenant''s own
+            opt-in and mapping.'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - sso:admin
+        - session:
+            - sso:admin
+      summary: 'SetSSOOptIn opts this tenant in to an instance sign-in provider, or
+        changes its opt-in: whether it is offered, just-in-time creation, the default
+        role, trusting the second factor, allowed domains, and the mapping of its
+        groups to the tenant role, a ceiling and project grants'
+      tags:
+        - sso
   /api/v1/sso/providers:
     get:
       description: |-
@@ -17543,6 +18042,73 @@ components:
             role allows.
           type: boolean
       type: object
+    CreateInstanceSSOProviderInput:
+      description: CreateInstanceSSOProviderInput configures a new instance provider.
+      properties:
+        allowed_domains:
+          description: AllowedDomains restricts sign-in to emails at these domains.
+          items:
+            type: string
+          type: array
+        allowed_orgs:
+          description: AllowedOrgs restricts a GitHub provider to these organisations.
+          items:
+            type: string
+          type: array
+        api_url:
+          description: APIURL is a GitHub Enterprise Server API address.
+          type: string
+        client_id:
+          description: ClientID is the client registered with the provider.
+          type: string
+        client_secret:
+          description: ClientSecret is the client's secret. It is sealed and never
+            returned.
+          type: string
+        disabled:
+          description: Disabled creates the provider switched off.
+          type: boolean
+        display_name:
+          description: DisplayName is the name on the sign-in button; empty is the
+            key.
+          type: string
+        email_claim:
+          description: EmailClaim names the claim read as the email.
+          type: string
+        groups_claim:
+          description: GroupsClaim names the claim read as the groups.
+          type: string
+        issuer:
+          description: Issuer is the OIDC issuer.
+          type: string
+        key:
+          description: 'Key is the provider''s short name: lowercase letters, digits
+            and dashes.'
+          type: string
+        kind:
+          description: SSOKind is the protocol a sign-in provider speaks.
+          type: string
+        mfa_values:
+          description: MFAValues are the amr or acr values that count as a second
+            factor.
+          items:
+            type: string
+          type: array
+        name_claim:
+          description: NameClaim names the claim read as the display name.
+          type: string
+        scopes:
+          description: Scopes are the OAuth scopes requested.
+          items:
+            type: string
+          type: array
+        username_claim:
+          description: UsernameClaim names the claim read as the handle.
+          type: string
+        web_url:
+          description: WebURL is a GitHub Enterprise Server address.
+          type: string
+      type: object
     CreateInviteInput:
       description: CreateInviteInput invites an email address to this tenant.
       properties:
@@ -19076,6 +19642,91 @@ components:
           description: Version is the tix version that produced the report.
           type: string
       type: object
+    InstanceSSOProvider:
+      description: InstanceSSOProvider is a sign-in provider the instance operator
+        defines once and tenants opt into. It holds the protocol and the client; what
+        the provider's groups mean stays with each tenant.
+      properties:
+        allowed_domains:
+          description: AllowedDomains restricts sign-in to emails at these domains
+            in every tenant; empty is any.
+          items:
+            type: string
+          type: array
+        allowed_orgs:
+          description: AllowedOrgs restricts a GitHub provider to members of these
+            organisations.
+          items:
+            type: string
+          type: array
+        api_url:
+          type: string
+        client_id:
+          description: ClientID is the client registered with the provider.
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        display_name:
+          description: DisplayName is the name on the "Sign in with" button.
+          type: string
+        email_claim:
+          description: EmailClaim, NameClaim, UsernameClaim and GroupsClaim name the
+            ID token claims read; empty is email, name, preferred_username and groups.
+          type: string
+        enabled:
+          description: Enabled reports whether tenants may opt in and sign in through
+            it.
+          type: boolean
+        groups_claim:
+          type: string
+        id:
+          description: ID is the instance provider's identifier.
+          type: string
+        issuer:
+          description: Issuer is the OIDC issuer, whose discovery document is read.
+          type: string
+        key:
+          description: Key is the provider's short name, used as its key in every
+            tenant that opts in.
+          type: string
+        kind:
+          description: SSOKind is the protocol a sign-in provider speaks.
+          type: string
+        mfa_values:
+          description: MFAValues are the amr or acr values a tenant trusting the provider's
+            second factor accepts.
+          items:
+            type: string
+          type: array
+        name_claim:
+          type: string
+        redirect_url:
+          description: RedirectURL is the address to register with the provider, when
+            the server knows its public address.
+          type: string
+        scopes:
+          description: Scopes are the OAuth scopes requested.
+          items:
+            type: string
+          type: array
+        secret_hint:
+          description: SecretHint is the stored secret's last four characters, for
+            a long one.
+          type: string
+        secret_set:
+          description: SecretSet reports that a client secret is stored.
+          type: boolean
+        updated_at:
+          format: date-time
+          type: string
+        username_claim:
+          type: string
+        web_url:
+          description: WebURL and APIURL point a GitHub provider at GitHub Enterprise
+            Server.
+          type: string
+      type: object
     Invite:
       description: 'Invite is a pending or finished invitation to sign in to this
         tenant. The secret that accepts it is never part of it: only IssuedInvite
@@ -20009,6 +20660,11 @@ components:
         role:
           description: ProjectRole is what a grant lets its subject do in one project.
           type: string
+        source:
+          description: 'Source is what wrote the grant: empty when it was put by hand,
+            else sso:<provider id> for one a provider''s project mapping wrote at
+            sign-in.'
+          type: string
         subject:
           description: 'Subject names who the grant is for: an actor''s handle, or
             group:NAME.'
@@ -20653,6 +21309,138 @@ components:
             the sign-in.
           type: string
       type: object
+    SSOInstanceLink:
+      description: SSOInstanceLink names the instance provider a tenant's provider
+        row opted in to.
+      properties:
+        allowed_domains:
+          description: AllowedDomains are the instance's own allowed domains, which
+            apply beside the tenant's.
+          items:
+            type: string
+          type: array
+        id:
+          description: ID is the instance provider's identifier.
+          type: string
+        key:
+          description: Key is the instance provider's key.
+          type: string
+        tenant_enabled:
+          description: TenantEnabled is the tenant's own switch; the provider is on
+            only while the instance operator's is on too.
+          type: boolean
+      type: object
+    SSOOptIn:
+      description: 'SSOOptIn is one instance provider as a tenant sees it: what the
+        operator set that the tenant needs to know, and the tenant''s own opt-in and
+        mapping.'
+      properties:
+        allowed_domains:
+          description: AllowedDomains are the tenant's own allowed domains, beside
+            the instance's.
+          items:
+            type: string
+          type: array
+        auto_create:
+          description: AutoCreate creates an account for a verified email nobody holds.
+          type: boolean
+        ceiling_mapping:
+          additionalProperties:
+            description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+              a reader whose ceiling is a level reads every task at or below it.'
+            type: string
+          description: CeilingMapping maps a group to a member ceiling.
+          type: object
+        default_role:
+          $ref: '#/components/schemas/Role'
+          description: DefaultRole is the role a created person gets when no group
+            maps.
+        display_name:
+          description: DisplayName is the name on the sign-in button.
+          type: string
+        enabled:
+          description: Enabled reports whether the tenant offers the provider at sign-in.
+          type: boolean
+        instance_domains:
+          description: InstanceDomains are the domains the operator admits; empty
+            is any.
+          items:
+            type: string
+          type: array
+        issuer:
+          description: Issuer is the OIDC issuer.
+          type: string
+        key:
+          description: Key is the instance provider's key, also its key in the tenant.
+          type: string
+        kind:
+          description: SSOKind is the protocol a sign-in provider speaks.
+          type: string
+        opted_in:
+          description: OptedIn reports whether the tenant has opted in.
+          type: boolean
+        project_mapping:
+          description: ProjectMapping maps a group to direct project grants.
+          items:
+            $ref: '#/components/schemas/SSOProjectMapping'
+          type: array
+        provider_id:
+          description: ProviderID is the tenant's provider row for the opt-in, the
+            source its mapping writes as sso:ID.
+          type: string
+        redirect_url:
+          description: RedirectURL is the address to register with the provider for
+            this tenant, when the server knows it.
+          type: string
+        role_mapping:
+          additionalProperties:
+            $ref: '#/components/schemas/Role'
+          description: RoleMapping maps a group to a tenant role.
+          type: object
+        trust_mfa:
+          description: TrustMFA skips the tenant's second factor when the provider
+            asserts one.
+          type: boolean
+      type: object
+    SSOOptOut:
+      description: SSOOptOut reports what opting out of an instance provider cleared.
+      properties:
+        ceilings_cleared:
+          description: CeilingsCleared counts the member ceilings the mapping wrote.
+          type: integer
+        grants_removed:
+          description: GrantsRemoved counts the project grants the mapping wrote.
+          type: integer
+        key:
+          description: Key is the provider opted out of.
+          type: string
+        roles_restored:
+          description: RolesRestored counts the members whose mapped role went back
+            to the one they held before.
+          type: integer
+      type: object
+    SSOProjectMapping:
+      description: SSOProjectMapping gives the people in a group a direct grant on
+        a project at every sign-in through the provider.
+      properties:
+        ceiling:
+          description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+            a reader whose ceiling is a level reads every task at or below it.'
+          type: string
+        group:
+          description: Group is the group, matched ignoring case.
+          type: string
+        project:
+          description: Project is the project's key.
+          type: string
+        project_id:
+          description: ProjectID is the project's identifier, which the mapping is
+            kept by.
+          type: string
+        role:
+          description: ProjectRole is what a grant lets its subject do in one project.
+          type: string
+      type: object
     SSOProvider:
       description: 'SSOProvider is a tenant''s sign-in provider. The client secret
         is never part of it once stored: SecretSet and SecretHint say what a screen
@@ -20740,6 +21528,10 @@ components:
         idp_sso_url:
           description: IdPSSOURL is the SAML IdP's HTTP-Redirect sign-in address.
           type: string
+        instance:
+          $ref: '#/components/schemas/SSOInstanceLink'
+          description: Instance names the instance provider this row opted in to,
+            whose settings fill it. Nil for the tenant's own provider.
         issuer:
           description: Issuer is the OIDC issuer, whose discovery document is read.
           type: string
@@ -20768,6 +21560,12 @@ components:
           description: NameIDFormat is the NameID format requested; empty lets the
             IdP choose.
           type: string
+        project_mapping:
+          description: ProjectMapping gives the people in a mapped group direct project
+            grants, written at sign-in with the provider as their source.
+          items:
+            $ref: '#/components/schemas/SSOProjectMapping'
+          type: array
         redirect_url:
           description: RedirectURL is the address to register with the provider, when
             the server knows its public address. For a SAML provider it is the assertion
@@ -21164,6 +21962,60 @@ components:
           description: VisibilityMode narrows which tasks an agent or a token sees,
             inside what its grants and ceilings already allow.
           type: string
+      type: object
+    SetSSOOptInInput:
+      description: SetSSOOptInInput opts a tenant in to an instance provider, or changes
+        its opt-in; an omitted field keeps its value, or its default on opting in.
+      properties:
+        allowed_domains:
+          description: AllowedDomains replaces the tenant's own allowed domains.
+          items:
+            type: string
+          type:
+            - "null"
+            - array
+        auto_create:
+          description: AutoCreate creates an account for a verified email nobody holds.
+          type:
+            - "null"
+            - boolean
+        ceiling_mapping:
+          additionalProperties:
+            description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+              a reader whose ceiling is a level reads every task at or below it.'
+            type: string
+          description: CeilingMapping replaces the group to ceiling mapping.
+          type:
+            - "null"
+            - object
+        default_role:
+          $ref: '#/components/schemas/Role'
+          description: DefaultRole is the role a created person gets; member by default.
+        enabled:
+          description: Enabled offers the provider at sign-in; on by default.
+          type:
+            - "null"
+            - boolean
+        project_mapping:
+          description: ProjectMapping replaces the group to project grant mapping.
+          items:
+            $ref: '#/components/schemas/SSOProjectMapping'
+          type:
+            - "null"
+            - array
+        role_mapping:
+          additionalProperties:
+            $ref: '#/components/schemas/Role'
+          description: RoleMapping replaces the group to role mapping.
+          type:
+            - "null"
+            - object
+        trust_mfa:
+          description: TrustMFA skips the tenant's second factor when the provider
+            asserts one.
+          type:
+            - "null"
+            - boolean
       type: object
     SetTenantFeatureInput:
       description: SetTenantFeatureInput turns a flag on or off for a tenant.
@@ -23047,6 +23899,96 @@ components:
           type:
             - "null"
             - boolean
+      type: object
+    UpdateInstanceSSOProviderInput:
+      description: UpdateInstanceSSOProviderInput changes an instance provider; an
+        omitted field is unchanged.
+      properties:
+        allowed_domains:
+          description: AllowedDomains replaces the allowed email domains; empty clears
+            them.
+          items:
+            type: string
+          type:
+            - "null"
+            - array
+        allowed_orgs:
+          description: AllowedOrgs replaces the allowed GitHub organisations.
+          items:
+            type: string
+          type:
+            - "null"
+            - array
+        api_url:
+          description: APIURL is a GitHub Enterprise Server API address.
+          type:
+            - "null"
+            - string
+        client_id:
+          description: ClientID is the client registered with the provider.
+          type:
+            - "null"
+            - string
+        client_secret:
+          description: ClientSecret replaces the stored secret; empty clears it.
+          type:
+            - "null"
+            - string
+        display_name:
+          description: DisplayName is the name on the sign-in button.
+          type:
+            - "null"
+            - string
+        email_claim:
+          description: EmailClaim names the claim read as the email.
+          type:
+            - "null"
+            - string
+        enabled:
+          description: Enabled switches the provider on or off in every tenant.
+          type:
+            - "null"
+            - boolean
+        groups_claim:
+          description: GroupsClaim names the claim read as the groups.
+          type:
+            - "null"
+            - string
+        issuer:
+          description: Issuer is the OIDC issuer.
+          type:
+            - "null"
+            - string
+        mfa_values:
+          description: MFAValues replaces the amr or acr values that count as a second
+            factor.
+          items:
+            type: string
+          type:
+            - "null"
+            - array
+        name_claim:
+          description: NameClaim names the claim read as the display name.
+          type:
+            - "null"
+            - string
+        scopes:
+          description: Scopes replaces the requested scopes; empty is the default.
+          items:
+            type: string
+          type:
+            - "null"
+            - array
+        username_claim:
+          description: UsernameClaim names the claim read as the handle.
+          type:
+            - "null"
+            - string
+        web_url:
+          description: WebURL is a GitHub Enterprise Server address.
+          type:
+            - "null"
+            - string
       type: object
     UpdateProjectInput:
       description: UpdateProjectInput changes a project. A pointer to an empty colour

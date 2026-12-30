@@ -53,7 +53,7 @@ func (l *Local) ssoSwitch(ctx context.Context, from, to, method string, user *co
 	}
 	var route *ssoRoute
 	err = l.read(ctx, core.SystemActor(to), func(tx store.Tx) error {
-		providers, err := tx.ListSSOProviders(ctx)
+		providers, err := l.usableProviders(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -96,6 +96,13 @@ func (l *Local) ssoOrigin(ctx context.Context, tenantID, key, userID string) (*c
 		if err != nil {
 			return err
 		}
+		if p.Instance != nil {
+			on, err := l.instanceOn(ctx, tx)
+			if err != nil {
+				return err
+			}
+			p.Enabled = p.Enabled && on
+		}
 		provider, ident = p, i
 		return nil
 	})
@@ -113,6 +120,9 @@ func (l *Local) ssoOrigin(ctx context.Context, tenantID, key, userID string) (*c
 // or the same SAML IdP and service provider entity id. A GitHub provider
 // names no issuer and never matches.
 func sameIdentityProvider(a, b core.SSOProvider) bool {
+	if a.Instance != nil && b.Instance != nil && a.Instance.ID == b.Instance.ID {
+		return true
+	}
 	if a.Kind != b.Kind {
 		return false
 	}

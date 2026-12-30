@@ -45,8 +45,8 @@ context that decides nothing alone, and `off` for a factor whose flag is off.
 | --- | --- |
 | `feature` | whether `task-access-levels` and `agent-visibility` are on, so which of the rest apply |
 | `standing`, `token` | a disabled subject, a revoked or expired token; the token's scopes after its people's roles narrow them, its pin, the people it answers to |
-| `tenant_role` | the subject's role in the tenant, and whether they are an admin nothing narrows |
-| `restricted`, `grant` | whether the project is restricted, and the grant that decides the subject's role there: their own, or which group's, and whether the group came from SCIM or which SSO provider named it |
+| `tenant_role` | the subject's role in the tenant, whether they are an admin nothing narrows, and the provider whose group mapping set it, an instance provider named as such |
+| `restricted`, `grant` | whether the project is restricted, and the grant that decides the subject's role there: their own, or which group's, and whether the group came from SCIM or which SSO provider named it; an instance provider reads `instance provider KEY`, also for a direct grant its project mapping wrote |
 | `ceiling`, `level` | the ceiling on the project and where it came from (a member ceiling set by hand or mapped from SCIM or a provider, a role default, a grant, the people a token answers to, the token's own cap), and the task's level |
 | `visibility_mode`, `visibility` | the agent's and the token's modes, and which condition admits or hides the task: held, created, open to a claim, assigned |
 | `token_project`, `every_project`, `project`, `project_role`, `scope` | the policy's own checks, exactly as it makes them |

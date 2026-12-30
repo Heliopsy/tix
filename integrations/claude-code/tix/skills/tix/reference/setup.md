@@ -397,6 +397,13 @@ pin, a missing scope, `require_claim`) and what would change it. Tell the
 person you work for the `refusal.fix` rather than retrying. A task you cannot
 read answers not found here too. `docs/access-explain.md` owns the details.
 
+With `instance-sso` on, a tenant may sign people in through a provider the
+instance operator defines (`tix global-admin sso`, global admins only) and
+map its groups to roles, ceilings and project grants with `tix tenant sso
+instance opt-in KEY`. A role or grant such a mapping wrote is put back when
+the tenant opts out, so do not set one by hand to work around it; ask the
+person you work for. `docs/sso.md` owns the details.
+
 ## Workflows and custom fields
 
 A workflow is the state machine a project's tasks move through. Read one

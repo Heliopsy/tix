@@ -79,6 +79,10 @@ var auditKinds = []AuditKind{
 	{"sso_identity", "Single sign-on identities", "a single sign-on identity", []string{"sso.login", "sso.link"}},
 	{"sso_provider", "Single sign-on providers", "a single sign-on provider", []string{
 		"sso.provider.create", "sso.provider.update", "sso.provider.refresh", "sso.provider.delete", "sso.denied",
+		"sso.instance.opt_in", "sso.instance.mapping", "sso.instance.opt_out",
+	}},
+	{"sso_instance_provider", "Instance sign-in providers", "an instance sign-in provider", []string{
+		"sso.instance.create", "sso.instance.update", "sso.instance.delete",
 	}},
 	{"scim", "SCIM settings", "the SCIM settings", []string{
 		"scim.enable", "scim.disable", "scim.token", "scim.map", "scim.unmap",

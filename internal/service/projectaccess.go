@@ -119,6 +119,10 @@ func (l *Local) accessIn(ctx context.Context, tx store.Tx, actor *core.Actor) (a
 // accessWith reads what narrows the actor through tx, the token it presented
 // read through tok.
 func (l *Local) accessWith(ctx context.Context, tx store.Tx, actor *core.Actor, tok *presented) (access, error) {
+	ctx, err := l.instanceGroupsIn(ctx, tx)
+	if err != nil {
+		return access{}, err
+	}
 	scopes, err := projectScopesWith(ctx, tx, actor, tok)
 	if err != nil {
 		return access{}, err

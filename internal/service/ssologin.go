@@ -65,7 +65,7 @@ func (l *Local) SignInOptions(ctx context.Context) (*core.SignInOptions, error) 
 			out.PasswordLogin = core.PasswordLoginDisabled
 		}
 		out.SignUp = l.signUpOffer(*tenant)
-		all, err := tx.ListSSOProviders(ctx)
+		all, err := l.usableProviders(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -190,6 +190,14 @@ func (l *Local) liveProvider(ctx context.Context, scope core.TenantScope, ref, f
 	var out *core.SSOProvider
 	err := l.read(ctx, core.SystemActor(scope.TenantID), func(tx store.Tx) error {
 		p, err := tx.GetSSOProvider(ctx, ref)
+		if err != nil || p.Instance == nil {
+			out = p
+			return err
+		}
+		on, err := l.instanceOn(ctx, tx)
+		if err == nil && !on {
+			p.Enabled = false
+		}
 		out = p
 		return err
 	})

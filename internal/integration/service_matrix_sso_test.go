@@ -15,6 +15,60 @@ import (
 // the provider operations are held to the same equivalence as every other.
 func init() {
 	serviceScenarios = append(serviceScenarios, svcScenario{
+		name: "an instance provider, a tenant opting in with a mapping and opting out, and the provider removed",
+		covers: []string{"CreateInstanceSSOProvider", "GetInstanceSSOProvider", "UpdateInstanceSSOProvider",
+			"ListInstanceSSOProviders", "ListSSOOptIns", "SetSSOOptIn", "DeleteSSOOptIn", "DeleteInstanceSSOProvider"},
+		run: func(t *testing.T, tg target, _ *matrixHarness) (sig, error) {
+			idp := ssotest.NewOIDC(t, time.Now)
+			key := "corp-" + strings.ToLower(randSuffix())
+			created, err := tg.svc.CreateInstanceSSOProvider(tg.ctx, core.CreateInstanceSSOProviderInput{Key: key,
+				Kind: core.SSOKindOIDC, DisplayName: "Corp", Issuer: idp.Issuer(), ClientID: idp.ClientID,
+				ClientSecret: idp.ClientSecret})
+			if err != nil {
+				return nil, err
+			}
+			shown, err := tg.svc.GetInstanceSSOProvider(tg.ctx, key)
+			mustf(t, tg, err, "showing the instance provider")
+			name := "Corp ID"
+			updated, err := tg.svc.UpdateInstanceSSOProvider(tg.ctx, key, core.UpdateInstanceSSOProviderInput{DisplayName: &name})
+			mustf(t, tg, err, "renaming the instance provider")
+			listed, err := tg.svc.ListInstanceSSOProviders(tg.ctx)
+			mustf(t, tg, err, "listing the instance providers")
+			_, offErr := tg.svc.ListSSOOptIns(tg.ctx)
+			_, err = tg.svc.SetTenantFeature(tg.ctx, "", core.FeatureInstanceSSO, core.SetTenantFeatureInput{Enabled: true})
+			mustf(t, tg, err, "turning instance providers on")
+			optIn, err := tg.svc.SetSSOOptIn(tg.ctx, key, core.SetSSOOptInInput{
+				RoleMapping: &map[string]core.Role{"eng": core.RoleMember}})
+			mustf(t, tg, err, "opting in")
+			catalog, err := tg.svc.ListSSOOptIns(tg.ctx)
+			mustf(t, tg, err, "listing the catalog")
+			optedIn := 0
+			for _, c := range catalog {
+				if c.OptedIn {
+					optedIn++
+				}
+			}
+			out, err := tg.svc.DeleteSSOOptIn(tg.ctx, key)
+			mustf(t, tg, err, "opting out")
+			mustf(t, tg, tg.svc.UnsetTenantFeature(tg.ctx, "", core.FeatureInstanceSSO), "clearing the flag")
+			if err := tg.svc.DeleteInstanceSSOProvider(tg.ctx, key); err != nil {
+				return nil, err
+			}
+			_, gone := tg.svc.GetInstanceSSOProvider(tg.ctx, key)
+			return sig{
+				"key":        created.Key == key,
+				"secret_set": shown.SecretSet,
+				"renamed":    updated.DisplayName,
+				"listed":     len(listed) > 0,
+				"off":        string(core.KindOf(offErr)),
+				"mapped":     string(optIn.RoleMapping["eng"]),
+				"opted_in":   optedIn,
+				"restored":   out.RolesRestored,
+				"gone":       string(core.KindOf(gone)),
+			}, nil
+		},
+	})
+	serviceScenarios = append(serviceScenarios, svcScenario{
 		name: "single sign-on providers and a sign-in that comes back with the wrong state",
 		covers: []string{"CreateSSOProvider", "GetSSOProvider", "UpdateSSOProvider", "ListSSOProviders",
 			"SignInOptions", "BeginSSOLogin", "CompleteSSOLogin", "ExchangeSSOCode", "DeleteSSOProvider"},

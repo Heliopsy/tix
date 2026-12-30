@@ -179,7 +179,7 @@ the routes the server registers. The areas are the first segment of each operati
 | session | `GET /account/sessions`, `DELETE /account/sessions/{id}`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/session-policy`, `POST /auth/signup`, `POST /auth/ssh/challenge`, `POST /auth/ssh/verify`, `POST /auth/switch` |
 | snapshot | `POST /export`, `POST /import` |
 | sshkey | `GET /ssh-keys`, `POST /ssh-keys`, `DELETE /ssh-keys/{id}` |
-| sso | `POST /auth/sso/begin`, `POST /auth/sso/complete`, `POST /auth/sso/exchange`, `GET /auth/sso/options`, `GET /auth/sso/providers/{id}/saml-metadata`, `GET /sso/providers`, `POST /sso/providers`, `GET /sso/providers/{id}`, `PATCH /sso/providers/{id}`, `DELETE /sso/providers/{id}`, `POST /sso/providers/{id}/refresh` |
+| sso | `POST /auth/sso/begin`, `POST /auth/sso/complete`, `POST /auth/sso/exchange`, `GET /auth/sso/options`, `GET /auth/sso/providers/{id}/saml-metadata`, `GET /instance/sso/providers`, `POST /instance/sso/providers`, `GET /instance/sso/providers/{id}`, `PATCH /instance/sso/providers/{id}`, `DELETE /instance/sso/providers/{id}`, `GET /sso/instance`, `PUT /sso/instance/{id}`, `DELETE /sso/instance/{id}`, `GET /sso/providers`, `POST /sso/providers`, `GET /sso/providers/{id}`, `PATCH /sso/providers/{id}`, `DELETE /sso/providers/{id}`, `POST /sso/providers/{id}/refresh` |
 | stats | `GET /stats` |
 | status | `GET /status` |
 | sync | `POST /sync/run`, `GET /sync/sources`, `PUT /sync/sources`, `DELETE /sync/sources/{id}` |

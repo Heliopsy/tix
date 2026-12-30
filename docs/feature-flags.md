@@ -3,12 +3,13 @@
 Some parts of tix are switched on per tenant. A feature flag decides whether one of them is on for a tenant,
 so an operator can roll a newer part of tix out to the tenants that want it and keep it away from the rest.
 
-This version declares two flags:
+This version declares three flags:
 
 | Flag | Stage | Default | Turns on |
 | --- | --- | --- | --- |
 | `task-access-levels` | experimental | off | task access levels and the ceilings that keep a task above them out of sight |
 | `agent-visibility` | experimental | off | visibility modes that hold an agent or a token to the tasks it could claim, or to those assigned to it |
+| `instance-sso` | experimental | off | instance sign-in providers a tenant opts in to, mapping their groups to its own roles, ceilings and project grants |
 
 With `task-access-levels` off a tenant behaves exactly as before: levels stored on its tasks are ignored and
 never shown. Turning it off again keeps every level and ceiling, so turning it back on returns the same
@@ -17,6 +18,10 @@ them.
 
 With `agent-visibility` off every agent and token sees what its grants and ceilings allow, whatever mode is
 stored on it. [agents.md](agents.md#visibility-modes) covers the modes.
+
+With `instance-sso` off a tenant's opt-ins to instance providers are not offered, signed in through or switched
+to, and the groups they recorded reach no grant. Roles, ceilings and grants their mappings already wrote stay
+until the tenant opts out. [sso.md](sso.md#instance-providers) covers them.
 
 ## Where a value comes from
 

@@ -78,6 +78,13 @@ func (l *Local) signInIdentity(ctx context.Context, scope core.TenantScope, p co
 
 // domainRefusal applies the provider's allowed domains.
 func domainRefusal(p core.SSOProvider, ident sso.Identity) (string, string) {
+	if p.Instance != nil && len(p.Instance.AllowedDomains) > 0 {
+		narrowed := p
+		narrowed.Instance, narrowed.AllowedDomains = nil, p.Instance.AllowedDomains
+		if reason, msg := domainRefusal(narrowed, ident); reason != "" {
+			return reason, msg
+		}
+	}
 	if len(p.AllowedDomains) == 0 {
 		return "", ""
 	}
@@ -269,10 +276,17 @@ func (l *Local) linkIdentity(ctx context.Context, scope core.TenantScope, p core
 		}
 		before := out.role
 		if mapped != "" && mapped != out.role && !found.create {
-			if err := setUserRole(ctx, m.tx, out.actor.ID, mapped); err != nil {
+			if err := setMappedRole(ctx, m.tx, out.actor.ID, out.role, mapped, ssoCeilingSource(p)); err != nil {
 				return err
 			}
 			out.role = mapped
+		}
+		var granted, ungranted []string
+		if out.actor != nil {
+			var err error
+			if granted, ungranted, err = applyProjectMapping(ctx, m.tx, out.actor.ID, p, ident.Groups); err != nil {
+				return err
+			}
 		}
 		if out.actor != nil {
 			if err := followMapping(ctx, m.tx, out.actor.ID, mappedSSOCeiling(p, ident.Groups),
@@ -289,6 +303,12 @@ func (l *Local) linkIdentity(ctx context.Context, scope core.TenantScope, p core
 		trail["role"] = string(out.role)
 		trail["created"], trail["linked"] = out.created, out.linked
 		trail["mfa_asserted"] = ident.MFA
+		if len(granted) > 0 {
+			trail["grants_mapped"] = granted
+		}
+		if len(ungranted) > 0 {
+			trail["grants_unmapped"] = ungranted
+		}
 		var prior map[string]any
 		if before != out.role {
 			prior = map[string]any{"role": string(before)}
@@ -403,6 +423,11 @@ func (l *Local) createSSOAccount(ctx context.Context, m *mutation, p core.SSOPro
 	}
 	if err := setUserRole(ctx, m.tx, actor.ID, role); err != nil {
 		return err
+	}
+	if mapped != "" {
+		if err := m.tx.SetMemberRoleSource(ctx, actor.ID, ssoCeilingSource(p), p.DefaultRole); err != nil {
+			return err
+		}
 	}
 	if err := m.logAccount(ctx, userID, core.AccountCreated, map[string]any{"role": string(role), "via": p.Key}); err != nil {
 		return err
