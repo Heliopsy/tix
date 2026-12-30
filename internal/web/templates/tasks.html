@@ -287,6 +287,7 @@
           {{if $showPrio}}<a class="prio p-{{prio .Task.Priority}}" href="/tasks?q=priority:{{prio .Task.Priority}}" title="{{t "Only %s priority tasks" (t (prio .Task.Priority))}}"><span class="caret" aria-hidden="true"></span>{{t (prio .Task.Priority)}}</a>{{end}}
           {{if $showRepeat}}{{template "repeatmark" .Task.Recurrence}}{{end}}
           {{with .Task.Checklist}}{{template "checkmark" .}}{{end}}
+          {{template "levelbadge" .Task.Level}}
           {{if snoozed .Task}}<span class="snoozemark" title="{{t "Snoozed until %s" (stamp .Task.SnoozedUntil)}}">{{tt "until %s" (when .Task.SnoozedUntil)}}</span>{{end}}
           {{if $showTags}}{{range .Task.Tags}}<a class="tagref" href="/tasks?q=tag:{{.}}" title="{{t "Only tasks tagged %s" .}}"><span class="hash" aria-hidden="true">#</span>{{.}}</a>{{end}}{{end}}
         </div>
@@ -477,6 +478,7 @@
           {{with .Task.Checklist}}{{template "checkmark" .}}{{end}}
           {{if $.Columns.Show "tasks" "tags"}}{{range .Task.Tags}}<a class="tagref" href="/tasks?q=tag:{{.}}" title="{{t "Only tasks tagged %s" .}}"><span class="hash" aria-hidden="true">#</span>{{.}}</a>{{end}}{{end}}
           {{if $.Columns.Show "tasks" "ref"}}<span class="ref mono">{{ref .Task.Ref}}</span>{{end}}
+          {{template "levelbadge" .Task.Level}}
           {{if snoozed .Task}}<span class="snoozemark" title="{{t "Snoozed until %s" (stamp .Task.SnoozedUntil)}}">{{tt "until %s" (when .Task.SnoozedUntil)}}</span>{{end}}
         </div>
       </div>
@@ -822,6 +824,7 @@
       {{template "waitmark" .}}
       {{if and .Recurrence ($r.Columns.Show "tasks" "repeat")}}{{template "repeatmark" .Recurrence}}{{end}}
       {{with .Checklist}}{{template "checkmark" .}}{{end}}
+      {{template "levelbadge" .Level}}
       {{if snoozed .}}<a class="snoozemark" href="/tasks?q=is:snoozed" title="{{t "Snoozed until %s" (stamp .SnoozedUntil)}}{{with $r.Data.Names.Label .SnoozedByActorID}}, {{t "snoozed by %s" .}}{{end}}">{{t "until %s" (stamp .SnoozedUntil)}}</a>{{end}}
       </span>
       {{if $r.Columns.Show "tasks" "updated"}}<span class="tm tm-when"><span class="when"><span class="when-label">{{t "updated"}}</span> {{when .UpdatedAt}}</span></span>{{end}}

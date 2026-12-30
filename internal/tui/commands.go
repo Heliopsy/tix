@@ -387,6 +387,18 @@ func (m Model) updateTask(task core.Task, in core.UpdateTaskInput) tea.Cmd {
 	}
 }
 
+// setLevel changes the task's access level.
+func (m Model) setLevel(task core.Task, level core.AccessLevel) tea.Cmd {
+	if m.svc == nil {
+		return nil
+	}
+	svc, ctx, ref, label := m.svc, m.ctx, core.TaskRef{ID: task.ID}, output.ShowRef(task.Ref)
+	return func() tea.Msg {
+		_, err := svc.SetTaskLevel(ctx, ref, core.TaskLevelInput{Level: level})
+		return actionMsg{kind: actionUpdate, ref: ref, label: label, sentence: label + " is now " + string(level), err: err}
+	}
+}
+
 // updatedFields names the UpdateTaskInput fields this edit set, in a fixed
 // order, using the same keys internal/output.FieldLabel knows so the status
 // bar and the CLI's own event line never name a field two different ways.

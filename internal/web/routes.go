@@ -192,7 +192,9 @@ const (
 	RouteProjectHousekeeping    = "/projects/{key}/housekeeping"
 	RouteProjectHousekeepingRun = "/projects/{key}/housekeeping/run"
 	// RouteProjectLease saves how long claims on a project's tasks hold.
-	RouteProjectLease    = "/projects/{key}/lease"
+	RouteProjectLease = "/projects/{key}/lease"
+	// RouteProjectLevel saves the access level a project gives new tasks.
+	RouteProjectLevel    = "/projects/{key}/level"
 	RouteBoardMove       = "/projects/{key}/move"
 	RouteBoardLive       = "/projects/{key}/live"
 	RouteFields          = "/projects/{key}/fields"
@@ -287,8 +289,10 @@ const (
 	RouteMemberRemove = "/admin/tenant/members/remove"
 	// RouteMemberCeiling sets or clears one member's task access level ceiling.
 	RouteMemberCeiling = "/admin/tenant/members/ceiling"
-	RouteRetention     = "/admin/tenant/retention"
-	RoutePrune         = "/admin/tenant/prune"
+	// RouteRoleCeilings saves the ceilings of the viewer and member roles.
+	RouteRoleCeilings = "/admin/tenant/ceilings"
+	RouteRetention    = "/admin/tenant/retention"
+	RoutePrune        = "/admin/tenant/prune"
 	// RouteHousekeeping saves the tenant's cleanup rules and
 	// RouteHousekeepingRun applies them once.
 	RouteHousekeeping    = "/admin/tenant/housekeeping"
@@ -332,7 +336,9 @@ const (
 	RouteWebhooks      = "/admin/webhooks"
 	RouteWebhookDelete = "/admin/webhooks/delete"
 	RouteWebhookPing   = "/admin/webhooks/ping"
-	RouteRedeliver     = "/admin/webhooks/deliveries/redeliver"
+	// RouteWebhookOwner gives an endpoint an owner.
+	RouteWebhookOwner = "/admin/webhooks/owner"
+	RouteRedeliver    = "/admin/webhooks/deliveries/redeliver"
 
 	RouteTransfer = "/transfer"
 	RouteExport   = "/transfer/export"

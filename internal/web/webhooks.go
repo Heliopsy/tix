@@ -4,6 +4,7 @@ package web
 
 import (
 	"net/http"
+	"slices"
 
 	"github.com/heliopsy/tix/internal/core"
 )
@@ -15,6 +16,7 @@ func (h *handler) webhookRoutes() []route {
 		post(RouteWebhooks, h.putWebhook, "PutWebhook"),
 		post(RouteWebhookDelete, h.deleteWebhook, "DeleteWebhook"),
 		post(RouteWebhookPing, h.pingWebhook, "PingWebhook"),
+		post(RouteWebhookOwner, h.setWebhookOwner, "ListWebhooks", "PutWebhook"),
 		post(RouteRedeliver, h.redeliver, "RedeliverWebhook"),
 	}
 }
@@ -25,6 +27,8 @@ func (h *handler) webhookRoutes() []route {
 type webhooksView struct {
 	Endpoints  []core.WebhookEndpoint
 	Deliveries []core.WebhookDelivery
+	// Names label each endpoint's owner.
+	Names actorNames
 
 	// Secret is a signing secret tix generated for an endpoint just saved,
 	// shown once because nothing can read it back afterwards. It is nil
@@ -44,8 +48,10 @@ func (h *handler) showWebhooks(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	owners := make([]string, 0, len(endpoints))
 	for i := range endpoints {
 		endpoints[i].Secret = ""
+		owners = append(owners, endpoints[i].CreatedBy)
 	}
 	size := h.rowsPerPage(r)
 	read := func(cursor string, limit int) ([]core.WebhookDelivery, string, error) {
@@ -60,7 +66,7 @@ func (h *handler) showWebhooks(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return h.render(w, r, "webhooks.html", "Webhooks",
-		webhooksView{Endpoints: endpoints, Deliveries: deliveries,
+		webhooksView{Endpoints: endpoints, Deliveries: deliveries, Names: h.resolveActors(r, owners...),
 			Secret: generatedWebhookSecret(generatedSecret(w, r)),
 			Pager:  newPager(r, RouteWebhooks, next, len(deliveries), "deliveries", SizeParam).counted(pos, size)})
 }
@@ -78,6 +84,8 @@ func generatedSecret(w http.ResponseWriter, r *http.Request) string {
 
 // putWebhook registers or updates a delivery endpoint, and carries a secret
 // tix generated to the screen that shows it once.
+//
+// An owner is named only on the owner form, setWebhookOwner.
 //
 // The service returns a secret only when it minted one, which is only when the
 // operator left the field blank. An operator who supplied their own is shown
@@ -143,4 +151,25 @@ func pingFlash(s core.DeliveryStatus) string {
 	default:
 		return "ping queued"
 	}
+}
+
+// setWebhookOwner gives an endpoint the owner whose sight decides which task
+// events it is sent, keeping everything else it holds.
+func (h *handler) setWebhookOwner(w http.ResponseWriter, r *http.Request) error {
+	endpoints, err := h.svc.ListWebhooks(r.Context())
+	if err != nil {
+		return err
+	}
+	id := field(r, "id")
+	i := slices.IndexFunc(endpoints, func(e core.WebhookEndpoint) bool { return e.ID == id })
+	if i < 0 {
+		return core.NotFound("webhook %q", id)
+	}
+	e := endpoints[i]
+	in := core.WebhookInput{ID: e.ID, URL: e.URL, EventTypes: e.EventTypes, Active: e.Active, Owner: field(r, "owner")}
+	if _, err := h.svc.PutWebhook(r.Context(), in); err != nil {
+		return err
+	}
+	redirect(w, r, RouteWebhooks, "owner saved")
+	return nil
 }

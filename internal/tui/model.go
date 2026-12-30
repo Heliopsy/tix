@@ -1425,6 +1425,8 @@ func (m Model) performTaskAction(id actionID) (Model, tea.Cmd, bool) {
 	case doSnooze:
 		next, cmd := m.snoozeTask()
 		return next, cmd, true
+	case doLevel:
+		return m.startChoosing(choiceLevel), nil, true
 	case doCopy:
 		next, cmd := m.openCopyForm()
 		return next, cmd, true
@@ -1715,6 +1717,9 @@ func (m Model) runChoice(kind choiceKind, picked Choice) tea.Cmd {
 	if !ok {
 		return nil
 	}
+	if kind == choiceLevel {
+		return m.setLevel(task, core.AccessLevel(picked.Value))
+	}
 	value, err := strconv.Atoi(picked.Value)
 	if err != nil {
 		return nil
@@ -1766,6 +1771,13 @@ func (m Model) startChoosing(kind choiceKind) Model {
 		return m
 	}
 	choices := PriorityChoices()
+	if kind == choiceLevel {
+		if task.Level == "" {
+			m.err = "task access levels are off for this tenant"
+			return m
+		}
+		choices = LevelChoices()
+	}
 	if kind == choiceTransition {
 		choices = TransitionChoices(m.workflow, task.Status)
 		if len(choices) == 0 {

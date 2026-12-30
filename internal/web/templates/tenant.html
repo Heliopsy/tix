@@ -193,7 +193,7 @@
 
 <div class="sechead"><div class="headtip"><h2>{{t "Members"}}</h2>{{template "tip" (tip "Members and roles" "A member is a person or agent with a role in this tenant. viewer reads, member also writes, claims and moves tasks, and admin may do everything, this screen included." "docs/tenancy.md")}}</div>{{template "dlg-open" (opener "member-new" (t "Add a member") "plus" "" .Here)}}</div>
 <table class="rows">
-  <thead><tr><th>{{t "Member"}}</th><th>{{t "Role"}}</th><th></th></tr></thead>
+  <thead><tr><th>{{t "Member"}}</th><th>{{t "Role"}}</th>{{if $.Ceilings}}<th>{{t "Ceiling"}}</th>{{end}}<th></th></tr></thead>
   <tbody>
   {{$names := .Data.Names}}
   {{range .Data.Members}}
@@ -202,6 +202,18 @@
            on this product does, so the row is readable without losing the
            value somebody occasionally needs to paste. */}}
       <td><span title="{{.ActorID}}">{{$names.Label .ActorID}}</span></td><td>{{.Role}}</td>
+      {{if $.Ceilings}}<td>
+        <form method="post" action="/admin/tenant/members/ceiling" class="ceilingform">
+          {{template "csrf" $.CSRF}}
+          <input type="hidden" name="actor_id" value="{{.ActorID}}">
+          <label class="sr-only" for="ceiling-{{.ActorID}}">{{t "Ceiling of %s" ($names.Label .ActorID)}}</label>
+          <select id="ceiling-{{.ActorID}}" name="ceiling">
+            <option value="none">{{t "the role's"}}</option>
+            {{$c := .Ceiling}}{{range levels $.Ceilings ""}}<option value="{{.}}"{{if eq . $c}} selected{{end}}>{{t (print .)}}</option>{{end}}
+          </select>
+          <button class="secondary" type="submit">{{t "Set"}}</button>
+        </form>
+      </td>{{end}}
       <td>
         <form method="post" action="/admin/tenant/members/remove">
           {{template "csrf" $.CSRF}}
@@ -211,7 +223,7 @@
       </td>
     </tr>
   {{else}}
-    <tr><td colspan="3"><div class="empty-action"><span>{{t "No members."}}</span>{{template "dlg-open" (opener "member-new" (t "Add a member") "plus" "" $.Here)}}</div></td></tr>
+    <tr><td colspan="{{if $.Ceilings}}4{{else}}3{{end}}"><div class="empty-action"><span>{{t "No members."}}</span>{{template "dlg-open" (opener "member-new" (t "Add a member") "plus" "" $.Here)}}</div></td></tr>
   {{end}}
   </tbody>
 </table>
@@ -236,6 +248,26 @@
   <div class="actiondlg-foot">{{template "dlg-cancel" $sh.Back}}<button type="submit">{{t "Add member"}}</button></div>
 </form>
 {{template "dlg-end"}}
+
+{{/* The role ceilings, drawn only while the tenant has access levels on,
+     which is when the tenant answers them. */}}
+{{with .Data.Tenant.RoleCeilings}}
+<div class="headtip"><h2 id="access-levels">{{t "Access levels"}}</h2>{{template "tip" (tip "Access levels" "The highest task access level each role reaches. A member's own ceiling, set in the Members table, replaces their role's, and a project grant can set another in one project. Admins reach every level." "docs/access-levels.md")}}</div>
+<form method="post" action="/admin/tenant/ceilings" class="cform">
+  {{template "csrf" $.CSRF}}
+  <div class="cform-pair">
+    {{range $role := roleNames "viewer" "member"}}
+    <div class="cfield">
+      <div class="cfield-label"><label for="ceiling-role-{{$role}}">{{t "Ceiling of the %s role" $role}}</label></div>
+      <select id="ceiling-role-{{$role}}" name="{{$role}}_ceiling">
+        {{$have := index $.Data.Tenant.RoleCeilings $role}}{{range levels $.Ceilings ""}}<option value="{{.}}"{{if eq . $have}} selected{{end}}>{{t (print .)}}</option>{{end}}
+      </select>
+    </div>
+    {{end}}
+  </div>
+  <div class="cform-foot"><div class="cform-actions"><button type="submit">{{t "Save ceilings"}}</button></div></div>
+</form>
+{{end}}
 
 <div class="headtip"><h2>{{t "Retention"}}</h2>{{template "tip" (tip "Retention" "How long old history is kept. Prune deletes events, audit entries and webhook deliveries older than these windows; tix serve also runs it on its own, hourly by default. Tasks, projects and comments are never pruned." "docs/configuration.md")}}</div>
 <form method="post" action="/admin/tenant/retention">

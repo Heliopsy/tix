@@ -229,3 +229,19 @@ func (c *LevelCeilings) Report() *LevelCeilingReport {
 	}
 	return out
 }
+
+// For is the ceiling the report gives in one project.
+func (r *LevelCeilingReport) For(projectID string) AccessLevel {
+	if r == nil {
+		return LevelRestricted
+	}
+	if l, ok := r.Projects[projectID]; ok {
+		return l
+	}
+	return r.Default
+}
+
+// LevelsUpTo lists the levels at or below a ceiling, least sensitive first.
+func LevelsUpTo(ceiling AccessLevel) []AccessLevel {
+	return AccessLevels[:ceiling.Rank()+1]
+}

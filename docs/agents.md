@@ -733,6 +733,15 @@ also gives the command that starts Claude Code, Codex, OpenCode, Gemini CLI, Cur
 and a variant for an agent holding the [MCP tools](mcp.md). It never contains a token: the agent brings its
 own, through its configuration or `TIX_TOKEN`. See [web-ui.md](web-ui.md#handing-a-task-to-an-agent).
 
+## Access levels
+
+With the `task-access-levels` flag on, a task above an agent's ceiling is missing for it everywhere,
+including `tix claim next`, and naming it answers like an unknown reference (exit 3). An agent never reads a
+level its owner cannot, and a token reads no more than the person who minted it. Narrow an agent further with
+`tix member ceiling AGENT LEVEL` or `tix token create NAME --actor AGENT --ceiling LEVEL`. An agent may lower a
+task's level with `tix task level REF LEVEL`, never raise one; `tix whoami -o json` reports its `ceilings`.
+See [access-levels.md](access-levels.md).
+
 ## Related
 
 - [scripting.md](scripting.md) for output formats, piping and NDJSON

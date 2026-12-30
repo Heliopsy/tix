@@ -304,6 +304,17 @@ Grant changes are audited as `project.grant`, `project.ungrant` and `project.res
 [HTTP API](api.md), the People and access section of a project's settings in the browser, and the project
 screen of the terminal interface.
 
+### Access levels and ceilings
+
+With the `task-access-levels` [feature flag](feature-flags.md) on, every task also carries an access level,
+and every way of reaching a project carries a ceiling: the tenant role (`viewer` reaches `internal` and
+`member` `confidential` unless `tix tenant edit ~ --viewer-ceiling` or `--member-ceiling` says otherwise), a
+member's own ceiling (`tix member ceiling`), a grant (`tix project grant ... --ceiling`) and a token. A task
+above the reader's ceiling in its project is missing for them, the way a task in a hidden project is.
+Granting again keeps a grant's ceiling unless `--ceiling` names another, and changing somebody's role keeps
+their own ceiling. [access-levels.md](access-levels.md) covers the scale, how ceilings combine and who may set
+what.
+
 User accounts are the one exception to "belongs to exactly one tenant": an account is global, with one email,
 one password and one second factor, and a person has an actor in each tenant they belong to, linked to the
 account. Listing users therefore filters by actor rather than by a `tenant_id` column. The listing pages the

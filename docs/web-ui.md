@@ -958,6 +958,17 @@ until ..." in the Snoozed row of its own screen, where hovering names who snooze
 `/tasks/REF/snooze/remove` and the task is back at once. Snoozing and unsnoozing need `task:write`, and
 a reader without it is offered neither. See [filtering.md](filtering.md#snoozed-tasks).
 
+## Access levels
+
+While the tenant has [access levels](access-levels.md) on, a task above `public` carries a badge with its
+level on its row and card, which links to every task at that level. A task's screen has an Access level row;
+a project manager or a tenant admin gets a picker there offering the levels up to their own ceiling. A
+project's settings gain an Access level section for the level new tasks get, and the Add access dialog a
+Ceiling choice. The tenant screen gains the viewer and member role ceilings and a Ceiling column on its
+members, the token form a ceiling, the SCIM Map a group dialog a ceiling, and SSO's Groups to roles box takes
+`group=role:level`. The webhook screen names each endpoint's owner, lets an admin set one, and marks an
+endpoint without one, which is sent events about public tasks only. With the flag off none of it is drawn.
+
 ## Moving a task through its workflow
 
 The status pill on a row is a control. Opening it lists the states that row's own workflow can reach
