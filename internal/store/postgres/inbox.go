@@ -82,7 +82,7 @@ func (t *tx) ListInbox(ctx context.Context, recipientID string, f core.InboxFilt
 		}
 		b.WhereIn("inbox_items.kind", kinds)
 	}
-	inboxOutside(b, f.HiddenProjectIDs)
+	inboxOutside(b, f.HiddenProjectIDs, f.Ceilings)
 	rows, err := t.query(ctx, spec.apply(b, "inbox_items.id"), "listing inbox")
 	if err != nil {
 		return nil, err
@@ -100,11 +100,11 @@ func (t *tx) ListInbox(ctx context.Context, recipientID string, f core.InboxFilt
 }
 
 // CountUnreadInbox counts a recipient's unread items.
-func (t *tx) CountUnreadInbox(ctx context.Context, recipientID string, hidden []string) (int, error) {
+func (t *tx) CountUnreadInbox(ctx context.Context, recipientID string, hidden []string, ceilings *core.LevelCeilings) (int, error) {
 	b := t.builder("inbox_items").
 		Where("inbox_items.recipient_id = ?", recipientID).
 		Where("inbox_items.read_at IS NULL")
-	inboxOutside(b, hidden)
+	inboxOutside(b, hidden, ceilings)
 	return t.count(ctx, b, "counting unread inbox items")
 }
 
@@ -194,12 +194,16 @@ func (t *tx) inboxRow(recipientID, itemID string) *sqlb.Builder {
 		Where("inbox_items.id = ?", itemID)
 }
 
-// inboxOutside leaves out the items about a task in one of the hidden projects.
-func inboxOutside(b *sqlb.Builder, hidden []string) {
-	if len(hidden) == 0 {
-		return
+// inboxOutside leaves out the items about a task in one of the hidden
+// projects, or above the reader's ceiling in its project.
+func inboxOutside(b *sqlb.Builder, hidden []string, ceilings *core.LevelCeilings) {
+	if len(hidden) > 0 {
+		b.Where("NOT EXISTS (SELECT 1 FROM tasks hidden_task WHERE hidden_task.tenant_id = inbox_items.tenant_id"+
+			" AND hidden_task.id = inbox_items.task_id AND hidden_task.project_id IN ("+marksFor(hidden)+"))",
+			argsFor(hidden)...)
 	}
-	b.Where("NOT EXISTS (SELECT 1 FROM tasks hidden_task WHERE hidden_task.tenant_id = inbox_items.tenant_id"+
-		" AND hidden_task.id = inbox_items.task_id AND hidden_task.project_id IN ("+marksFor(hidden)+"))",
-		argsFor(hidden)...)
+	if cond, args := sqlb.CeilingsPredicate("above.access_level", "above.project_id", ceilings); cond != "" {
+		b.Where("NOT EXISTS (SELECT 1 FROM tasks above WHERE above.tenant_id = inbox_items.tenant_id"+
+			" AND above.id = inbox_items.task_id AND NOT ("+cond+"))", args...)
+	}
 }

@@ -59,6 +59,7 @@ func (t *tx) ClaimNextTask(ctx context.Context, in store.ClaimNextRow) (string, 
 		pick.WhereIn("tasks.project_id", in.ProjectIDs)
 	}
 	pick.WhereNotIn("tasks.project_id", in.HiddenProjectIDs)
+	pick.WhereWithinCeilings("tasks.access_level", "tasks.project_id", in.Ceilings)
 	if len(in.Statuses) > 0 {
 		pick.WhereIn("tasks.status", in.Statuses)
 	}

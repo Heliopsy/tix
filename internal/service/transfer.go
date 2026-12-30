@@ -73,7 +73,7 @@ func (l *Local) exportSnapshot(ctx context.Context, actor *core.Actor, in core.E
 		if err := writeTags(ctx, tx, enc, actor.Projects); err != nil {
 			return err
 		}
-		return writeTasks(ctx, tx, enc, projects, in)
+		return writeTasks(ctx, tx, enc, projects, actor.Levels, in)
 	})
 }
 
@@ -203,8 +203,12 @@ func writeTags(ctx context.Context, tx store.Tx, enc *transfer.Encoder, seen cor
 // comments and artifacts do not travel; they are of no use once the task is
 // dead, and the deleted task itself is out of scope for a live task's own
 // references (see taskInScope).
-func writeTasks(ctx context.Context, tx store.Tx, enc *transfer.Encoder, projects []core.Project, in core.ExportInput) error {
-	scope := projectIDSet(projects)
+func writeTasks(ctx context.Context, tx store.Tx, enc *transfer.Encoder, projects []core.Project,
+	ceilings *core.LevelCeilings, in core.ExportInput) error {
+	scope := exportScope{projects: projectIDSet(projects), ceilings: ceilings}
+	eachTask := func(ctx context.Context, tx store.Tx, projectID string, includeDeleted bool, fn func(core.Task) error) error {
+		return eachTaskWithin(ctx, tx, projectID, includeDeleted, ceilings, fn)
+	}
 	for _, p := range projects {
 		if err := eachTask(ctx, tx, p.ID, true, func(t core.Task) error {
 			out, err := exportTask(ctx, tx, t, scope)
@@ -245,11 +249,29 @@ func writeTasks(ctx context.Context, tx store.Tx, enc *transfer.Encoder, project
 	return nil
 }
 
+// exportScope is what a snapshot carries: the tasks of its projects at or
+// below the exporter's ceilings.
+type exportScope struct {
+	projects map[string]bool
+	ceilings *core.LevelCeilings
+}
+
+func (s exportScope) has(t *core.Task) bool {
+	return s.projects[t.ProjectID] && !s.ceilings.Hides(t.ProjectID, t.Level)
+}
+
 // eachTask streams one project's tasks in sequence order, including
 // soft-deleted tasks when includeDeleted is set.
 func eachTask(ctx context.Context, tx store.Tx, projectID string, includeDeleted bool, fn func(core.Task) error) error {
+	return eachTaskWithin(ctx, tx, projectID, includeDeleted, nil, fn)
+}
+
+// eachTaskWithin is eachTask holding to a reader's level ceilings.
+func eachTaskWithin(ctx context.Context, tx store.Tx, projectID string, includeDeleted bool,
+	ceilings *core.LevelCeilings, fn func(core.Task) error) error {
 	f := core.TaskFilter{
 		ProjectIDs:     []string{projectID},
+		Ceilings:       ceilings,
 		IncludeDeleted: includeDeleted,
 		Page:           core.Page{Limit: transferPage, Sort: core.SortSeq, Direction: core.Ascending},
 	}
@@ -280,7 +302,7 @@ func eachTask(ctx context.Context, tx store.Tx, projectID string, includeDeleted
 // exported scope, so a filtered snapshot never names a row it does not carry.
 // The recurrence successor link is the exception and travels as it is: it is
 // the guard against spawning twice rather than a reference to follow.
-func exportTask(ctx context.Context, tx store.Tx, t core.Task, scope map[string]bool) (*core.Task, error) {
+func exportTask(ctx context.Context, tx store.Tx, t core.Task, scope exportScope) (*core.Task, error) {
 	t.TenantID = ""
 	t.DependsOn = nil
 	t.Blocked = false
@@ -301,7 +323,7 @@ func exportTask(ctx context.Context, tx store.Tx, t core.Task, scope map[string]
 }
 
 // taskInScope reports whether a referenced task is part of this export.
-func taskInScope(ctx context.Context, tx store.Tx, taskID string, scope map[string]bool) (bool, error) {
+func taskInScope(ctx context.Context, tx store.Tx, taskID string, scope exportScope) (bool, error) {
 	other, err := tx.GetTask(ctx, core.TaskRef{ID: taskID})
 	if core.IsKind(err, core.KindNotFound) {
 		return false, nil
@@ -309,11 +331,11 @@ func taskInScope(ctx context.Context, tx store.Tx, taskID string, scope map[stri
 	if err != nil {
 		return false, err
 	}
-	return !other.Deleted() && scope[other.ProjectID], nil
+	return !other.Deleted() && scope.has(other), nil
 }
 
 // writeDependencies emits a task's edges whose other end is also exported.
-func writeDependencies(ctx context.Context, tx store.Tx, enc *transfer.Encoder, t core.Task, scope map[string]bool) error {
+func writeDependencies(ctx context.Context, tx store.Tx, enc *transfer.Encoder, t core.Task, scope exportScope) error {
 	deps, err := tx.ListDependencies(ctx, t.ID)
 	if err != nil {
 		return err

@@ -175,6 +175,7 @@ func (l *Local) PutWebhook(ctx context.Context, in core.WebhookInput) (*core.Iss
 			Secret:     secret,
 			EventTypes: in.EventTypes,
 			Active:     in.Active,
+			CreatedBy:  actor.ID,
 		}
 		if err := webhook.ValidateEndpoint(l.webhookGuard(), e); err != nil {
 			return err
@@ -396,6 +397,63 @@ type hookQueue struct {
 	store.Tx
 	endpoints []core.WebhookEndpoint
 	loaded    bool
+
+	local  *Local
+	sights map[string]*core.LevelCeilings
+}
+
+// sightedQueue is the queue one event fans out through: the endpoints whose
+// creator may see the event's task.
+type sightedQueue struct {
+	*hookQueue
+	event core.Event
+}
+
+// ListWebhooks returns the endpoints this event may be sent to.
+func (q sightedQueue) ListWebhooks(ctx context.Context) ([]core.WebhookEndpoint, error) {
+	all, err := q.hookQueue.ListWebhooks(ctx)
+	if err != nil || q.event.TaskID == "" || q.event.Level.Rank() == 0 || q.local == nil {
+		return all, err
+	}
+	out := make([]core.WebhookEndpoint, 0, len(all))
+	for _, ep := range all {
+		hidden, err := q.hides(ctx, ep.CreatedBy, q.event)
+		if err != nil {
+			return nil, err
+		}
+		if !hidden {
+			out = append(out, ep)
+		}
+	}
+	return out, nil
+}
+
+// hides reports whether the creator of an endpoint may not see the task an
+// event is about. An endpoint with no recorded creator predates the record
+// and was registered by somebody who read every project, so it hides nothing.
+func (q *hookQueue) hides(ctx context.Context, creatorID string, e core.Event) (bool, error) {
+	if creatorID == "" {
+		return false, nil
+	}
+	sight, ok := q.sights[creatorID]
+	if !ok {
+		creator, err := q.GetActor(ctx, creatorID)
+		switch {
+		case core.IsKind(err, core.KindNotFound):
+			sight = &core.LevelCeilings{Default: core.LevelPublic}
+		case err != nil:
+			return false, err
+		default:
+			if sight, _, err = q.local.levelsIn(ctx, q.Tx, creator); err != nil {
+				return false, err
+			}
+		}
+		if q.sights == nil {
+			q.sights = map[string]*core.LevelCeilings{}
+		}
+		q.sights[creatorID] = sight
+	}
+	return sight.Hides(e.ProjectID, e.Level), nil
 }
 
 // ListWebhooks returns this transaction's endpoints, reading them once.

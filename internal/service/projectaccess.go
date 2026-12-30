@@ -30,21 +30,36 @@ type accessMemo struct {
 }
 
 type accessEntry struct {
-	scopes core.ProjectScopes
-	at     time.Time
+	access
+	at time.Time
 }
 
-func (m *accessMemo) recall(a *core.Actor, now time.Time) (core.ProjectScopes, bool) {
+// access is what narrows one actor: its project scopes and its access level
+// ceilings, with whether the tenant has levels on.
+type access struct {
+	scopes   core.ProjectScopes
+	levels   *core.LevelCeilings
+	levelsOn bool
+}
+
+// on returns a copy of the actor carrying the access.
+func (a access) on(actor *core.Actor) *core.Actor {
+	out := *actor
+	out.Projects, out.Levels, out.LevelsOn = a.scopes, a.levels, a.levelsOn
+	return &out
+}
+
+func (m *accessMemo) recall(a *core.Actor, now time.Time) (access, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	e, ok := m.memo[a]
 	if !ok || now.Sub(e.at) >= accessMemoFor || now.Before(e.at) {
-		return nil, false
+		return access{}, false
 	}
-	return e.scopes, true
+	return e.access, true
 }
 
-func (m *accessMemo) remember(a *core.Actor, s core.ProjectScopes, now time.Time) {
+func (m *accessMemo) remember(a *core.Actor, s access, now time.Time) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.memo == nil {
@@ -60,7 +75,7 @@ func (m *accessMemo) remember(a *core.Actor, s core.ProjectScopes, now time.Time
 			clear(m.memo)
 		}
 	}
-	m.memo[a] = accessEntry{scopes: s, at: now}
+	m.memo[a] = accessEntry{access: s, at: now}
 }
 
 func (m *accessMemo) forget() {
@@ -69,51 +84,62 @@ func (m *accessMemo) forget() {
 	clear(m.memo)
 }
 
-// projectScopesOf is the actor's project scopes, from the memo when it was
-// read a moment ago and otherwise from the store, outside any transaction.
-func (l *Local) projectScopesOf(ctx context.Context, actor *core.Actor) (core.ProjectScopes, error) {
-	if !mayBeNarrowed(actor) {
-		return nil, nil
+// accessOf is what narrows the actor, from the memo when it was read a
+// moment ago and otherwise from the store, outside any transaction.
+func (l *Local) accessOf(ctx context.Context, actor *core.Actor) (access, error) {
+	if actor == nil || actor.Kind == core.ActorSystem || actor.TenantID == "" {
+		return access{}, nil
 	}
 	now := l.clock.Now()
 	if s, ok := l.access.recall(actor, now); ok {
 		return s, nil
 	}
-	var out core.ProjectScopes
+	var out access
 	err := l.store.View(ctx, core.TenantScope{TenantID: actor.TenantID}, func(tx store.Tx) error {
 		var err error
-		out, err = projectScopesIn(ctx, tx, actor)
+		out, err = l.accessIn(ctx, tx, actor)
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return access{}, err
 	}
 	l.access.remember(actor, out, now)
 	return out, nil
+}
+
+// accessIn reads what narrows the actor through tx.
+func (l *Local) accessIn(ctx context.Context, tx store.Tx, actor *core.Actor) (access, error) {
+	scopes, err := projectScopesIn(ctx, tx, actor)
+	if err != nil {
+		return access{}, err
+	}
+	levels, on, err := l.levelsIn(ctx, tx, actor)
+	if err != nil {
+		return access{}, err
+	}
+	return access{scopes: scopes, levels: levels, levelsOn: on}, nil
 }
 
 // warmAccess reads the project scopes of the actor and of the one the
 // context carries before a transaction opens, so the policy asked inside it
 // answers from memory.
 func (l *Local) warmAccess(ctx context.Context, actor *core.Actor) {
-	if actor != nil && actor.Projects == nil {
-		_, _ = l.projectScopesOf(ctx, actor)
+	if actor != nil && actor.Projects == nil && actor.Levels == nil {
+		_, _ = l.accessOf(ctx, actor)
 	}
 	if inCtx, ok := core.ActorFrom(ctx); ok && inCtx != actor {
-		_, _ = l.projectScopesOf(ctx, inCtx)
+		_, _ = l.accessOf(ctx, inCtx)
 	}
 }
 
-// withProjects returns a copy of the actor carrying its project scopes, or
-// the actor itself when nothing narrows it.
+// withProjects returns a copy of the actor carrying its project scopes and
+// level ceilings, or the actor itself when nothing narrows it.
 func (l *Local) withProjects(ctx context.Context, actor *core.Actor) (*core.Actor, error) {
-	scopes, err := l.projectScopesOf(ctx, actor)
-	if err != nil || scopes == nil {
+	got, err := l.accessOf(ctx, actor)
+	if err != nil || got.scopes == nil && got.levels == nil && !got.levelsOn {
 		return actor, err
 	}
-	out := *actor
-	out.Projects = scopes
-	return &out, nil
+	return got.on(actor), nil
 }
 
 // ActorWithProjects returns the actor carrying what its grants and the
@@ -124,13 +150,11 @@ func (l *Local) ActorWithProjects(ctx context.Context, actor *core.Actor) (*core
 	if actor == nil {
 		return nil, core.Unauthenticated("no authenticated actor")
 	}
-	scopes, err := l.projectScopesOf(ctx, actor)
+	got, err := l.accessOf(ctx, actor)
 	if err != nil {
 		return nil, err
 	}
-	out := *actor
-	out.Projects = scopes
-	return &out, nil
+	return got.on(actor), nil
 }
 
 // refreshProjects re-reads the project scopes of a long-lived subscriber from
@@ -139,18 +163,20 @@ func (l *Local) ActorWithProjects(ctx context.Context, actor *core.Actor) (*core
 // it did.
 func (l *Local) refreshProjects(ctx context.Context, actor *core.Actor) *core.Actor {
 	out := *actor
-	if !mayBeNarrowed(actor) {
+	if actor.Kind == core.ActorSystem || actor.TenantID == "" {
 		return &out
 	}
+	var got access
 	err := l.store.View(ctx, core.TenantScope{TenantID: actor.TenantID}, func(tx store.Tx) error {
 		var err error
-		out.Projects, err = projectScopesIn(ctx, tx, actor)
+		got, err = l.accessIn(ctx, tx, actor)
 		return err
 	})
 	if err != nil {
 		out.ProjectID = hiddenEverywhere
+		return &out
 	}
-	return &out
+	return got.on(actor)
 }
 
 // hiddenEverywhere pins an actor whose project scopes could not be read to

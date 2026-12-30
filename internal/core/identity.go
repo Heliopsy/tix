@@ -222,6 +222,12 @@ type Actor struct {
 	// restriction replaces its tenant authority. Only the service sets it,
 	// from the store, on every call; it is never serialised.
 	Projects ProjectScopes `json:"-" yaml:"-"`
+	// Levels are the highest task access levels the actor reads, per
+	// project. Nil reads every level. Only the service sets it.
+	Levels *LevelCeilings `json:"-" yaml:"-"`
+	// LevelsOn is true when the tenant has task access levels on, so the
+	// service shows a task's level. Never serialised.
+	LevelsOn bool `json:"-" yaml:"-"`
 	// GlobalAdmin reports, on the answer to WhoAmI, that the actor may act as a
 	// global admin right now. It is a report for interfaces deciding what to
 	// offer; authorization never reads it, and asks the store instead.
@@ -304,10 +310,16 @@ func (a *Actor) HidesProject(projectID string) bool {
 	return (a.ScopedToProject() && a.ProjectID != projectID) || a.Projects.Hides(projectID)
 }
 
-// ReadsEveryProject reports whether no pin, grant or restriction keeps any
-// project of the tenant from the actor.
+// HidesTask reports whether the actor may not see a task at level in the
+// project: the project is hidden, or the level is above its ceiling there.
+func (a *Actor) HidesTask(projectID string, level AccessLevel) bool {
+	return a != nil && (a.HidesProject(projectID) || a.Levels.Hides(projectID, level))
+}
+
+// ReadsEveryProject reports whether no pin, grant, restriction or level
+// ceiling keeps any task of the tenant from the actor.
 func (a *Actor) ReadsEveryProject() bool {
-	return a != nil && !a.ScopedToProject() && len(a.Projects.Hidden()) == 0
+	return a != nil && !a.ScopedToProject() && len(a.Projects.Hidden()) == 0 && a.Levels.Unbounded()
 }
 
 // SystemActor builds the actor that imports, sweeps and pruning act as.
@@ -498,6 +510,9 @@ type Membership struct {
 	ActorID string `json:"actor_id" yaml:"actor_id"`
 	// Role is the role granted, which decides the member's scopes.
 	Role Role `json:"role" yaml:"role"`
+	// Ceiling is the highest task access level the member reaches, in place
+	// of the role's. Empty means the role's.
+	Ceiling AccessLevel `json:"-" yaml:"-"`
 	// CreatedAt is when the membership was granted, RFC 3339.
 	CreatedAt time.Time `json:"created_at" yaml:"created_at"`
 }

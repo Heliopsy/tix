@@ -57,7 +57,7 @@ type Hub struct {
 // EventHomeReader resolves the projects of the tasks events name beyond their
 // subjects, keyed as the payloads name them.
 type EventHomeReader interface {
-	EventHomes(ctx context.Context, tenantID string, events []core.Event) (map[string]string, error)
+	EventHomes(ctx context.Context, tenantID string, events []core.Event) (map[string]service.EventHome, error)
 }
 
 // resolveTimeout bounds the one read a live event may cost its fan-out.
@@ -200,7 +200,7 @@ func (h *Hub) Len() int {
 // An event naming a second task is resolved at most once, however many
 // confined connections receive it.
 func (h *Hub) Broadcast(e core.Event) {
-	var homes map[string]string
+	var homes map[string]service.EventHome
 	resolved := false
 	for _, c := range h.snapshot() {
 		if e.Type == core.EventProjectAccessChanged && c.actor.TenantID == e.TenantID {
@@ -215,7 +215,7 @@ func (h *Hub) Broadcast(e core.Event) {
 
 // resolve reads where the tasks e names live, or nothing when it cannot, which
 // leaves every far-end field out for a confined connection.
-func (h *Hub) resolve(e core.Event) map[string]string {
+func (h *Hub) resolve(e core.Event) map[string]service.EventHome {
 	h.mu.RLock()
 	r := h.homes
 	h.mu.RUnlock()
@@ -298,7 +298,7 @@ func (c *wsConn) entitled(e core.Event) bool { return service.MayReceiveEvent(c.
 
 // route offers an event to every matching subscription on the connection,
 // without the fields naming tasks the connection may not see.
-func (c *wsConn) route(e core.Event, homes map[string]string) {
+func (c *wsConn) route(e core.Event, homes map[string]service.EventHome) {
 	if !c.entitled(e) {
 		return
 	}

@@ -225,6 +225,10 @@ type TaskFilter struct {
 	// whose parent lies in one counts as a root. The service sets it from the
 	// reader's grants, never from the wire.
 	HiddenProjectIDs []string `json:"-" yaml:"-"`
+	// Ceilings are the highest access levels the reader reads, per project.
+	// The store leaves tasks above them out like a hidden project's. The
+	// service sets it, never the wire.
+	Ceilings *LevelCeilings `json:"-" yaml:"-"`
 
 	Claimed TriState `json:"claimed,omitempty" yaml:"claimed,omitempty"`
 	Blocked TriState `json:"blocked,omitempty" yaml:"blocked,omitempty"`
@@ -503,6 +507,9 @@ type AuditFilter struct {
 	// HiddenProjectIDs are projects whose entries the reader may not see.
 	// The service sets it from the reader's grants, never from the wire.
 	HiddenProjectIDs []string `json:"-" yaml:"-"`
+	// Ceilings leave out entries about a task above the reader's ceiling.
+	// The service sets it, never the wire.
+	Ceilings *LevelCeilings `json:"-" yaml:"-"`
 }
 
 // ProjectFilter selects projects.

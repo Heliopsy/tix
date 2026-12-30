@@ -12,8 +12,8 @@ import (
 func TestTenantFeatureCommands(t *testing.T) {
 	c := newCLI(t)
 	c.mustRun("whoami")
-	if got := c.mustRun("tenant", "feature", "ls", "~", "-o", "json"); strings.TrimSpace(got.out) != "[]" {
-		t.Errorf("a server that declares no flags lists %q, want []", got.out)
+	if got := c.mustRun("tenant", "feature", "ls", "~", "-o", "json"); !strings.Contains(got.out, string(core.FeatureTaskAccessLevels)) {
+		t.Errorf("the product's flags are not listed: %q", got.out)
 	}
 	if got := c.mustRun("tenant", "flags", "ls", "default"); !strings.Contains(got.out, "SERVER DEFAULT") {
 		t.Errorf("the table has no header:\n%s", got.out)

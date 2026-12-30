@@ -14,6 +14,7 @@ import (
 var projectGrantColumns = []string{
 	"project_grants.project_id", "project_grants.subject_kind", "project_grants.subject_key",
 	"project_grants.group_name", "project_grants.role", "project_grants.created_by", "project_grants.updated_at",
+	"project_grants.ceiling",
 }
 
 func scanProjectGrant(s scanner) (core.ProjectGrant, error) {
@@ -21,14 +22,16 @@ func scanProjectGrant(s scanner) (core.ProjectGrant, error) {
 		g       core.ProjectGrant
 		kind    string
 		key     string
+		ceiling int
 		updated sql.NullString
 	)
-	if err := s.Scan(&g.ProjectID, &kind, &key, &g.Group, &g.Role, &g.CreatedBy, &updated); err != nil {
+	if err := s.Scan(&g.ProjectID, &kind, &key, &g.Group, &g.Role, &g.CreatedBy, &updated, &ceiling); err != nil {
 		return core.ProjectGrant{}, mapErr(err, "scanning project grant")
 	}
 	if kind == store.GrantActor {
 		g.ActorID, g.Group = key, ""
 	}
+	g.Ceiling = sqlb.CeilingOf(ceiling)
 	var err error
 	if g.UpdatedAt, err = sqlb.ScanTime(updated); err != nil {
 		return core.ProjectGrant{}, err
@@ -85,6 +88,7 @@ func (t *tx) PutProjectGrant(ctx context.Context, g *core.ProjectGrant) error {
 	if n > 0 {
 		b := t.grantRow(g.ProjectID, subject).
 			Set("role", string(g.Role)).
+			Set("ceiling", sqlb.CeilingRank(g.Ceiling)).
 			Set("group_name", g.Group).
 			Set("created_by", g.CreatedBy).
 			Set("updated_at", sqlb.TimeText(g.UpdatedAt))
@@ -98,6 +102,7 @@ func (t *tx) PutProjectGrant(ctx context.Context, g *core.ProjectGrant) error {
 		Set("actor_id", sqlb.NullText(g.ActorID)).
 		Set("group_name", g.Group).
 		Set("role", string(g.Role)).
+		Set("ceiling", sqlb.CeilingRank(g.Ceiling)).
 		Set("created_by", g.CreatedBy).
 		Set("updated_at", sqlb.TimeText(g.UpdatedAt))
 	_, err = t.execInsert(ctx, ins, "granting on project %q", g.ProjectID)
@@ -112,7 +117,9 @@ func (t *tx) DeleteProjectGrant(ctx context.Context, projectID string, subject s
 
 // ProjectStanding returns the restricted projects and the actor's grants.
 func (t *tx) ProjectStanding(ctx context.Context, actorID string) (*store.ProjectStanding, error) {
-	out := &store.ProjectStanding{Direct: map[string]core.ProjectRole{}, Groups: map[string]core.ProjectRole{}}
+	out := &store.ProjectStanding{Direct: map[string]core.ProjectRole{}, Groups: map[string]core.ProjectRole{},
+		DirectCeilings: map[string]core.AccessLevel{}, GroupCeilings: map[string]core.AccessLevel{},
+		GroupInherits: map[string]bool{}}
 	restricted := t.builder("projects").Select("projects.id", "projects.key").Where("projects.restricted = 1")
 	if err := t.eachPair(ctx, restricted, "reading restricted projects", func(id, _ string) {
 		out.Restricted = append(out.Restricted, id)
@@ -120,7 +127,8 @@ func (t *tx) ProjectStanding(ctx context.Context, actorID string) (*store.Projec
 		return nil, err
 	}
 	grants := t.builder("project_grants").
-		Select("project_grants.project_id", "project_grants.subject_kind", "project_grants.subject_key", "project_grants.role").
+		Select("project_grants.project_id", "project_grants.subject_kind", "project_grants.subject_key", "project_grants.role",
+			"project_grants.ceiling").
 		Where("((project_grants.subject_kind = ? AND project_grants.subject_key = ?) OR project_grants.subject_kind = ?)",
 			store.GrantActor, actorID, store.GrantGroup)
 	rows, err := t.query(ctx, grants, "reading grants of actor %q", actorID)
@@ -130,19 +138,25 @@ func (t *tx) ProjectStanding(ctx context.Context, actorID string) (*store.Projec
 	type groupGrant struct {
 		project, key string
 		role         core.ProjectRole
+		ceiling      core.AccessLevel
 	}
 	var byGroup []groupGrant
 	for rows.Next() {
 		var project, kind, key, role string
-		if err := rows.Scan(&project, &kind, &key, &role); err != nil {
+		var ceiling int
+		if err := rows.Scan(&project, &kind, &key, &role, &ceiling); err != nil {
 			_ = rows.Close()
 			return nil, mapErr(err, "scanning grant")
 		}
 		if kind == store.GrantActor {
 			out.Direct[project] = core.ProjectRole(role)
+			if c := sqlb.CeilingOf(ceiling); c != "" {
+				out.DirectCeilings[project] = c
+			}
 			continue
 		}
-		byGroup = append(byGroup, groupGrant{project: project, key: key, role: core.ProjectRole(role)})
+		byGroup = append(byGroup, groupGrant{project: project, key: key, role: core.ProjectRole(role),
+			ceiling: sqlb.CeilingOf(ceiling)})
 	}
 	if err := mapRowsErr(rows, "reading grants"); err != nil {
 		_ = rows.Close()
@@ -162,6 +176,12 @@ func (t *tx) ProjectStanding(ctx context.Context, actorID string) (*store.Projec
 		}
 		if have, ok := out.Groups[g.project]; !ok || g.role.Rank() > have.Rank() {
 			out.Groups[g.project] = g.role
+		}
+		switch have, ok := out.GroupCeilings[g.project]; {
+		case g.ceiling == "":
+			out.GroupInherits[g.project] = true
+		case !ok || g.ceiling.Rank() > have.Rank():
+			out.GroupCeilings[g.project] = g.ceiling
 		}
 	}
 	return out, nil

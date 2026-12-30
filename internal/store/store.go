@@ -74,9 +74,34 @@ type Tx interface {
 	SSOTx
 	SCIMTx
 	PairingTx
+	LevelTx
 
 	Commit() error
 	Rollback() error
+}
+
+// LevelTx covers task access levels and the ceilings that decide who reads
+// them. An empty level passed as a ceiling clears it.
+type LevelTx interface {
+	// SetTaskLevel changes a task's level, and the level kept with every
+	// audit entry and event about it.
+	SetTaskLevel(ctx context.Context, taskID string, level core.AccessLevel) error
+	// ProjectDefaultLevel returns the level a project gives a new task.
+	ProjectDefaultLevel(ctx context.Context, projectID string) (core.AccessLevel, error)
+	// SetProjectDefaultLevel changes the level a project gives a new task.
+	SetProjectDefaultLevel(ctx context.Context, projectID string, level core.AccessLevel) error
+	// RoleCeilings returns the ceilings the tenant set for its roles.
+	RoleCeilings(ctx context.Context) (map[core.Role]core.AccessLevel, error)
+	// SetRoleCeiling sets or clears the tenant's ceiling for a role.
+	SetRoleCeiling(ctx context.Context, role core.Role, level core.AccessLevel, by string) error
+	// MemberCeiling returns a member's own ceiling, empty when unset.
+	MemberCeiling(ctx context.Context, actorID string) (core.AccessLevel, error)
+	// SetMemberCeiling sets or clears a member's own ceiling.
+	SetMemberCeiling(ctx context.Context, actorID string, level core.AccessLevel) error
+	// TokenCeiling returns a token's own ceiling, empty when unset.
+	TokenCeiling(ctx context.Context, tokenID string) (core.AccessLevel, error)
+	// SetTokenCeiling sets or clears a token's own ceiling.
+	SetTokenCeiling(ctx context.Context, tokenID string, level core.AccessLevel) error
 }
 
 // UnscopedTx reaches across tenants. It exists only for resolving a hostname to
@@ -312,6 +337,7 @@ type TaskTx interface {
 type TaskHome struct {
 	ProjectID string
 	Ref       string
+	Level     core.AccessLevel
 }
 
 // ViewTx covers each actor's own arrangement of the groups a view draws.
@@ -501,7 +527,7 @@ type InboxTx interface {
 	// ListInbox returns one page of a recipient's items, newest first.
 	ListInbox(ctx context.Context, recipientID string, f core.InboxFilter) ([]core.InboxItem, error)
 	// CountUnreadInbox counts a recipient's unread items.
-	CountUnreadInbox(ctx context.Context, recipientID string, hidden []string) (int, error)
+	CountUnreadInbox(ctx context.Context, recipientID string, hidden []string, ceilings *core.LevelCeilings) (int, error)
 	// GetInboxItem returns one of a recipient's items.
 	GetInboxItem(ctx context.Context, recipientID, id string) (*core.InboxItem, error)
 	// SetInboxRead sets or clears when an item was read, reporting whether
@@ -617,8 +643,10 @@ type ClaimNextRow struct {
 	ProjectIDs []string
 	// HiddenProjectIDs are projects the claimer may not claim from.
 	HiddenProjectIDs []string
-	Tags             []string
-	Statuses         []string
+	// Ceilings leave out tasks above the claimer's access level ceiling.
+	Ceilings *core.LevelCeilings
+	Tags     []string
+	Statuses []string
 	// Terminal names the finished states of every workflow a judged row may
 	// belong to. A dependency may live in any project under any workflow, so
 	// the query resolves each row's own workflow rather than matching a state
@@ -812,7 +840,7 @@ type EventTx interface {
 	// ListAuditValues lists the distinct non-empty values of one audit column,
 	// actor_id or via_token, over the entries outside the hidden projects,
 	// sorted and at most limit of them.
-	ListAuditValues(ctx context.Context, column string, hiddenProjectIDs []string, limit int) ([]string, error)
+	ListAuditValues(ctx context.Context, column string, hiddenProjectIDs []string, ceilings *core.LevelCeilings, limit int) ([]string, error)
 
 	// ListFeatureOverrides returns the tenant's feature flag overrides, by
 	// name, including any for a flag the code no longer declares.
@@ -914,7 +942,7 @@ type StatsTx interface {
 	WorkCounts(ctx context.Context, now time.Time) (WorkCounts, error)
 	// CountTrashed counts the soft-deleted tasks, in one project when
 	// projectID is set.
-	CountTrashed(ctx context.Context, projectID string, hidden []string) (int, error)
+	CountTrashed(ctx context.Context, projectID string, hidden []string, ceilings *core.LevelCeilings) (int, error)
 	// NumberingBehind lists the projects, by key, whose task number counter
 	// reads below the highest number one of their tasks holds.
 	NumberingBehind(ctx context.Context) ([]core.NumberingLag, error)
@@ -940,10 +968,12 @@ type StatsQuery struct {
 	ProjectID string
 	// HiddenProjectIDs are projects the reader may not see, left out.
 	HiddenProjectIDs []string
-	Since            time.Time
-	Until            time.Time
-	Statuses         []string
-	Oldest           int
+	// Ceilings leave out tasks above the reader's access level ceiling.
+	Ceilings *core.LevelCeilings
+	Since    time.Time
+	Until    time.Time
+	Statuses []string
+	Oldest   int
 }
 
 // CompletedTask is one task that reached a terminal state inside the window.
@@ -1149,4 +1179,13 @@ type ProjectStanding struct {
 	// Groups are the highest roles granted to a group the actor is in, by
 	// project.
 	Groups map[string]core.ProjectRole
+	// DirectCeilings are the ceilings set on the actor's own grants, by
+	// project. A grant without one is absent.
+	DirectCeilings map[string]core.AccessLevel
+	// GroupCeilings are the highest ceilings set on grants to the actor's
+	// groups, by project.
+	GroupCeilings map[string]core.AccessLevel
+	// GroupInherits marks the projects where a grant to one of the actor's
+	// groups sets no ceiling, so the actor's own ceiling counts among them.
+	GroupInherits map[string]bool
 }

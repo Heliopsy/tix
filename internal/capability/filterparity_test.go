@@ -86,6 +86,8 @@ var filterExempt = map[string]string{
 		"It is json:\"-\" so it cannot survive the wire, which is the point.",
 	"HiddenProjectIDs": "the projects the reader's grants and the tenant's restrictions keep from it, " +
 		"which the service sets from the caller. A caller never names it, and it is json:\"-\" like StarredBy.",
+	"Ceilings": "the highest access levels the reader reads per project, which the service sets from the " +
+		"caller's role, grants and token. A caller never names it, and it is json:\"-\" like HiddenProjectIDs.",
 	"RootWithin": "the reader's pin, which the service sets from the caller so a task under a parent " +
 		"it cannot see counts as a root. A caller never names it, and it is json:\"-\" like StarredBy.",
 	"OmitBody": "not a set of tasks but what each one carries, for the browser's overdue badge, " +

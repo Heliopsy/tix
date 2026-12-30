@@ -13,6 +13,9 @@ type Resource struct {
 	TenantID  string
 	ProjectID string
 	OwnerID   string
+	// Level is the access level of the task acted on, empty for anything
+	// that is not a task.
+	Level core.AccessLevel
 }
 
 // Policy answers authorization questions. It holds no state and is safe to share.
@@ -49,6 +52,9 @@ func (p Policy) Can(actor *core.Actor, action Action, res Resource) error {
 	}
 	if everyProject[action] && !actor.ReadsEveryProject() {
 		return p.deny(action, Resource{TenantID: res.TenantID}, "this reaches every project of the tenant, and some are not visible to this actor")
+	}
+	if res.Level != "" && actor.Levels.Hides(res.ProjectID, res.Level) {
+		return p.deny(action, Resource{TenantID: res.TenantID}, "the task is not visible to this actor")
 	}
 	if held, granted := actor.Projects[res.ProjectID]; granted && res.ProjectID != "" {
 		if actor.Projects.Hides(res.ProjectID) {

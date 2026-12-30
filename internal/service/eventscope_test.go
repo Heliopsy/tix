@@ -149,7 +149,7 @@ func TestConfineEventLeavesTheSharedPayloadAlone(t *testing.T) {
 	pinned := &core.Actor{TenantID: "t", ProjectID: "fin"}
 	e := core.Event{Type: core.EventDependencyAdded, ProjectID: "fin",
 		Payload: map[string]any{"ref": "fin-1", "depends_on": "secret-1"}}
-	got := ConfineEvent(pinned, e, map[string]string{"secret-1": "secret"})
+	got := ConfineEvent(pinned, e, map[string]EventHome{"secret-1": {ProjectID: "secret"}})
 	if _, ok := got.Payload["depends_on"]; ok {
 		t.Errorf("confined payload = %v, want no depends_on", got.Payload)
 	}

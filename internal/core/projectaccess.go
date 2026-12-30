@@ -103,6 +103,9 @@ type ProjectGrant struct {
 	Group string `json:"group,omitempty" yaml:"group,omitempty"`
 	// Role is what the grant lets its subject do in the project.
 	Role ProjectRole `json:"role" yaml:"role"`
+	// Ceiling is the highest task access level the grant reaches. Empty
+	// keeps the subject's own ceiling.
+	Ceiling AccessLevel `json:"-" yaml:"-"`
 	// CreatedBy is the actor who last set the grant.
 	CreatedBy string `json:"created_by,omitempty" yaml:"created_by,omitempty"`
 	// UpdatedAt is when the grant was last set, RFC 3339.

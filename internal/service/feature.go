@@ -157,6 +157,7 @@ func (l *Local) SetTenantFeature(ctx context.Context, ref string, name core.Feat
 	if err != nil {
 		return nil, err
 	}
+	defer l.access.forget()
 	var out core.TenantFeature
 	err = l.write(inner, actor, func(m *mutation) error {
 		before, err := l.tenantFeature(inner, m.tx, flag.Name)
@@ -189,6 +190,7 @@ func (l *Local) UnsetTenantFeature(ctx context.Context, ref string, name core.Fe
 	}
 	name = core.Feature(strings.TrimSpace(string(name)))
 	_, declared := l.features.Lookup(name)
+	defer l.access.forget()
 	return l.write(inner, actor, func(m *mutation) error {
 		var before, after any
 		if declared {

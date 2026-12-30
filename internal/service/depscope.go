@@ -46,16 +46,16 @@ func (l *Local) hideUnreadableNames(ctx context.Context, tasks ...*core.Task) er
 	}); err != nil {
 		return err
 	}
-	readable := projectReader(l.policy, actor)
+	readable := taskReader(l.policy, actor)
 	visible := map[string]bool{}
 	for _, home := range homes {
-		if readable(home.ProjectID) {
+		if readable(home.ProjectID, home.Level) {
 			visible[home.Ref] = true
 		}
 	}
 	readableID := func(id string) bool {
 		home, ok := homes[id]
-		return ok && readable(home.ProjectID)
+		return ok && readable(home.ProjectID, home.Level)
 	}
 	named := func(id string) string {
 		if id == "" || readableID(id) {
@@ -85,11 +85,11 @@ func (l *Local) readableTree(ctx context.Context, tree []core.Task) ([]core.Task
 	if err != nil || l.policy.ReadsEveryProject(actor) || len(tree) == 0 {
 		return tree, err
 	}
-	readable := projectReader(l.policy, actor)
+	readable := taskReader(l.policy, actor)
 	kept := map[string]bool{tree[0].ID: true}
 	out := tree[:1]
 	for _, t := range tree[1:] {
-		if kept[t.ParentID] && readable(t.ProjectID) {
+		if kept[t.ParentID] && readable(t.ProjectID, t.Level) {
 			kept[t.ID] = true
 			out = append(out, t)
 		}
@@ -97,18 +97,19 @@ func (l *Local) readableTree(ctx context.Context, tree []core.Task) ([]core.Task
 	return out, nil
 }
 
-// projectReader answers whether the actor may read a project's tasks, asking
-// the policy once per project.
-func projectReader(policy authz.Policy, actor *core.Actor) func(projectID string) bool {
+// taskReader answers whether the actor may read a task in a project at a
+// level, asking the policy once per project and holding the level to the
+// actor's ceiling there.
+func taskReader(policy authz.Policy, actor *core.Actor) func(projectID string, level core.AccessLevel) bool {
 	answers := map[string]bool{}
-	return func(projectID string) bool {
+	return func(projectID string, level core.AccessLevel) bool {
 		can, known := answers[projectID]
 		if !known {
 			can = policy.Allowed(actor, authz.ActionTaskRead,
 				authz.Resource{TenantID: actor.TenantID, ProjectID: projectID})
 			answers[projectID] = can
 		}
-		return can
+		return can && !actor.Levels.Hides(projectID, level)
 	}
 }
 
@@ -131,7 +132,7 @@ func withinPin(actor *core.Actor, tasks []core.Task) []core.Task {
 	}
 	var out []core.Task
 	for _, t := range tasks {
-		if !actor.HidesProject(t.ProjectID) {
+		if !actor.HidesTask(t.ProjectID, t.Level) {
 			out = append(out, t)
 		}
 	}

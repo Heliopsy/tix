@@ -28,8 +28,8 @@ func TestTaskHomesNamesEachTasksProjectInsideTheTenant(t *testing.T) {
 		t.Fatalf("TaskHomes: %v", err)
 	}
 	want := map[string]store.TaskHome{
-		here.ID: {ProjectID: f.project.ID, Ref: here.Ref},
-		gone.ID: {ProjectID: f.project.ID, Ref: gone.Ref},
+		here.ID: {ProjectID: f.project.ID, Ref: here.Ref, Level: core.LevelPublic},
+		gone.ID: {ProjectID: f.project.ID, Ref: gone.Ref, Level: core.LevelPublic},
 	}
 	if len(homes) != len(want) {
 		t.Fatalf("homes = %v, want %v: another tenant's task or an unknown ID must not answer", homes, want)

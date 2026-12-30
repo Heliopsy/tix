@@ -3,8 +3,16 @@
 Some parts of tix are switched on per tenant. A feature flag decides whether one of them is on for a tenant,
 so an operator can roll a newer part of tix out to the tenants that want it and keep it away from the rest.
 
-This version declares no flags yet. The commands, routes and screen below work, and answer with an empty
-list, so a later release can add a flag without anything else changing.
+This version declares one flag:
+
+| Flag | Stage | Default | Turns on |
+| --- | --- | --- | --- |
+| `task-access-levels` | experimental | off | task access levels and the ceilings that keep a task above them out of sight |
+
+With `task-access-levels` off a tenant behaves exactly as before: levels stored on its tasks are ignored and
+never shown. Turning it off again keeps every level and ceiling, so turning it back on returns the same
+visibility. The commands and screens that set levels and ceilings ship in a later release; until then the
+flag turns on the enforcement alone.
 
 ## Where a value comes from
 
