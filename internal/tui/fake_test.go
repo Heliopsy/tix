@@ -48,6 +48,7 @@ type fakeService struct {
 	// projectStars names every project StarProject or UnstarProject reached.
 	projectStars []string
 	snoozes      []core.SnoozeInput
+	levels       []core.TaskLevelInput
 	unsnooze     []core.TaskRef
 	unstars      []core.TaskRef
 	checks       []core.CheckItemInput
@@ -600,6 +601,18 @@ func (f *fakeService) SnoozeTask(_ context.Context, ref core.TaskRef, in core.Sn
 	f.snoozes = append(f.snoozes, in)
 	until := in.Until
 	return &core.Task{ID: ref.ID, SnoozedUntil: &until}, nil
+}
+
+func (f *fakeService) SetTaskLevel(_ context.Context, ref core.TaskRef, in core.TaskLevelInput) (*core.Task, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.levels = append(f.levels, in)
+	return &core.Task{ID: ref.ID, Level: in.Level}, nil
+}
+
+// SetMemberCeiling refuses: the terminal leaves member ceilings to tix member ceiling.
+func (f *fakeService) SetMemberCeiling(context.Context, string, core.MemberCeilingInput) (*core.Membership, error) {
+	return nil, core.Internal("the terminal interface set a member ceiling")
 }
 
 func (f *fakeService) UnsnoozeTask(_ context.Context, ref core.TaskRef) (*core.Task, error) {

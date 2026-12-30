@@ -151,6 +151,7 @@ func (l *Local) PutWebhook(ctx context.Context, in core.WebhookInput) (*core.Iss
 	err = l.write(ctx, actor, func(m *mutation) error {
 		var before any
 		secret := strings.TrimSpace(in.Secret)
+		owner := actor.ID
 		if in.ID != "" {
 			existing, err := m.tx.GetWebhook(ctx, in.ID)
 			if err != nil {
@@ -160,6 +161,17 @@ func (l *Local) PutWebhook(ctx context.Context, in core.WebhookInput) (*core.Iss
 			if secret == "" {
 				secret = existing.Secret
 			}
+			owner = existing.CreatedBy
+		}
+		if strings.TrimSpace(in.Owner) != "" {
+			named, err := lookupActor(ctx, m.tx, in.Owner)
+			if err != nil {
+				return core.OnField(err, "owner")
+			}
+			if _, err := m.tx.GetMember(ctx, named.ID); err != nil {
+				return core.OnField(err, "owner")
+			}
+			owner = named.ID
 		}
 		if secret == "" {
 			secret, err = newWebhookSecret()
@@ -175,7 +187,7 @@ func (l *Local) PutWebhook(ctx context.Context, in core.WebhookInput) (*core.Iss
 			Secret:     secret,
 			EventTypes: in.EventTypes,
 			Active:     in.Active,
-			CreatedBy:  actor.ID,
+			CreatedBy:  owner,
 		}
 		if err := webhook.ValidateEndpoint(l.webhookGuard(), e); err != nil {
 			return err
@@ -195,6 +207,7 @@ func (l *Local) PutWebhook(ctx context.Context, in core.WebhookInput) (*core.Iss
 	}
 
 	result := core.IssuedWebhook{WebhookEndpoint: webhook.Redact(out)}
+	capOwnerless(actor, &result.WebhookEndpoint)
 	if generated {
 		withholdReplay(ctx)
 		result.SigningSecret = out.Secret
@@ -219,7 +232,18 @@ func (l *Local) ListWebhooks(ctx context.Context) ([]core.WebhookEndpoint, error
 	}); err != nil {
 		return nil, err
 	}
+	for i := range out {
+		capOwnerless(actor, &out[i])
+	}
 	return out, nil
+}
+
+// capOwnerless marks, while levels are on, an endpoint with no owner as sent
+// public tasks only, which is what the queue holds it to.
+func capOwnerless(actor *core.Actor, e *core.WebhookEndpoint) {
+	if actor.LevelsOn && e.CreatedBy == "" {
+		e.Ceiling = core.LevelPublic
+	}
 }
 
 // DeleteWebhook removes a delivery endpoint and its queue.
@@ -428,12 +452,17 @@ func (q sightedQueue) ListWebhooks(ctx context.Context) ([]core.WebhookEndpoint,
 	return out, nil
 }
 
-// hides reports whether the creator of an endpoint may not see the task an
-// event is about. An endpoint with no recorded creator predates the record
-// and was registered by somebody who read every project, so it hides nothing.
+// hides reports whether the owner of an endpoint may not see the task an
+// event is about. An endpoint with no recorded owner predates the record, so
+// nobody's sight bounds it: while levels are on it is sent public tasks
+// only, until a tenant admin gives it an owner.
 func (q *hookQueue) hides(ctx context.Context, creatorID string, e core.Event) (bool, error) {
 	if creatorID == "" {
-		return false, nil
+		on, err := q.local.featureOn(ctx, q.Tx, core.FeatureTaskAccessLevels)
+		if err != nil || !on {
+			return false, err
+		}
+		return ownerlessSight.Hides(e.ProjectID, e.Level), nil
 	}
 	sight, ok := q.sights[creatorID]
 	if !ok {
@@ -455,6 +484,10 @@ func (q *hookQueue) hides(ctx context.Context, creatorID string, e core.Event) (
 	}
 	return sight.Hides(e.ProjectID, e.Level), nil
 }
+
+// ownerlessSight is what an endpoint with no owner is sent while levels are
+// on: public tasks only.
+var ownerlessSight = &core.LevelCeilings{Default: core.LevelPublic}
 
 // ListWebhooks returns this transaction's endpoints, reading them once.
 func (q *hookQueue) ListWebhooks(ctx context.Context) ([]core.WebhookEndpoint, error) {

@@ -310,10 +310,23 @@ type UpdateTenantInput struct {
 	// they chose their own. "" returns it to the deployment default; nil
 	// leaves it.
 	Timezone *string `json:"timezone,omitempty" yaml:"timezone,omitempty"`
+	// RoleCeilings sets the task access level ceiling of the viewer or member
+	// role; an empty level returns the role to its default, and a role left
+	// out keeps its own. Refused while task access levels are off.
+	RoleCeilings map[Role]AccessLevel `json:"role_ceilings,omitempty" yaml:"role_ceilings,omitempty"`
 }
 
 // Validate checks the input.
 func (in UpdateTenantInput) Validate() error {
+	for role, level := range in.RoleCeilings {
+		if role != RoleViewer && role != RoleMember {
+			return Invalid("a role ceiling is set for viewer or member, not %q", role).
+				WithDetail(DetailField, "role_ceilings")
+		}
+		if err := validCeiling(&level); err != nil {
+			return OnField(err, "role_ceilings")
+		}
+	}
 	if err := ValidateTimePrefs(in.TimeFormat, in.Timezone); err != nil {
 		return err
 	}
@@ -496,6 +509,9 @@ type UpdateProjectInput struct {
 	// ceiling, a duration such as "4h"; zero inherits the tenant's again and
 	// omitted leaves it.
 	LeaseMax *Duration `json:"lease_max,omitempty" yaml:"lease_max,omitempty"`
+	// DefaultLevel is the access level a new task in the project gets;
+	// omitted leaves it. Refused while task access levels are off.
+	DefaultLevel *AccessLevel `json:"default_level,omitempty" yaml:"default_level,omitempty"`
 }
 
 // IconChanged reports whether the update names the tenant's icon at all.
@@ -744,10 +760,18 @@ type CreateTaskInput struct {
 	DependsOn []string `json:"depends_on,omitempty" yaml:"depends_on,omitempty"`
 	// Lease is how long a claim on the task holds; zero inherits the project's.
 	Lease Duration `json:"lease,omitempty" yaml:"lease,omitempty"`
+	// Level is the task's access level; empty takes the project's default,
+	// lowered to the creator's ceiling. One above the creator's ceiling is
+	// refused, and so is any level while task access levels are off.
+	Level AccessLevel `json:"level,omitempty" yaml:"level,omitempty"`
 }
 
 // Validate checks the input.
 func (in CreateTaskInput) Validate() error {
+	if in.Level != "" && !in.Level.Valid() {
+		return Invalid("level %q is not one of public, internal, confidential, restricted", in.Level).
+			WithDetail(DetailField, "level")
+	}
 	if in.Title == "" {
 		return Invalid("task title is required").WithDetail(DetailField, "title")
 	}
@@ -1115,6 +1139,9 @@ type CreateTokenInput struct {
 	// holds a live claim on it: moves, edits, project moves and deletes are
 	// refused otherwise. Claiming, creating, commenting and reading are not.
 	RequireClaim bool `json:"require_claim,omitempty" yaml:"require_claim,omitempty"`
+	// Ceiling caps the task access level the token reaches, below whatever
+	// its actor reaches; omitted sets no cap. Refused while levels are off.
+	Ceiling AccessLevel `json:"ceiling,omitempty" yaml:"ceiling,omitempty"`
 }
 
 // Validate checks the input.
@@ -1123,6 +1150,9 @@ type CreateTokenInput struct {
 // put the message beside the control that caused it rather than on a page of
 // its own.
 func (in CreateTokenInput) Validate() error {
+	if in.Ceiling != "" && !in.Ceiling.Valid() {
+		return validCeiling(&in.Ceiling)
+	}
 	if in.Name == "" {
 		return Invalid("token name is required").WithDetail(DetailField, "name")
 	}
@@ -1177,6 +1207,10 @@ type WebhookInput struct {
 	EventTypes []string `json:"event_types,omitempty" yaml:"event_types,omitempty"`
 	// Active turns delivery on; an inactive endpoint receives nothing.
 	Active bool `json:"active" yaml:"active"`
+	// Owner is the actor, by handle or identifier, whose sight decides which
+	// task events the endpoint is sent. Empty keeps an existing endpoint's
+	// owner and makes the caller the owner of a new one.
+	Owner string `json:"owner,omitempty" yaml:"owner,omitempty"`
 }
 
 // Validate checks the input.

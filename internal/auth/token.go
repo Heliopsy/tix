@@ -73,6 +73,7 @@ func MintAPIToken(clk clock.Clock, tenantID string, in core.CreateTokenInput) (*
 				Scopes:       slices.Clone(in.Scopes),
 				ProjectID:    in.ProjectID,
 				RequireClaim: in.RequireClaim,
+				Ceiling:      in.Ceiling,
 				CreatedAt:    now,
 				ExpiresAt:    in.ExpiresAt,
 			},

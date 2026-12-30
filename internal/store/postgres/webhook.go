@@ -53,7 +53,8 @@ func (t *tx) PutWebhook(ctx context.Context, e *core.WebhookEndpoint) error {
 			Set("url", e.URL).
 			Set("secret", secret).
 			Set("event_types", types).
-			Set("active", e.Active)
+			Set("active", e.Active).
+			Set("created_by", e.CreatedBy)
 		n, err := t.execUpdate(ctx, upd, "updating webhook %q", e.ID)
 		if err != nil {
 			return err

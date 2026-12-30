@@ -57,6 +57,16 @@ func (l *Local) scimSettings(ctx context.Context, tx store.Tx) (*core.SCIMSettin
 	if out.GroupRoles, err = tx.SCIMGroupRoles(ctx); err != nil {
 		return nil, err
 	}
+	on, err := l.featureOn(ctx, tx, core.FeatureTaskAccessLevels)
+	if err != nil {
+		return nil, err
+	}
+	if !on {
+		for i := range out.GroupRoles {
+			out.GroupRoles[i].Ceiling = ""
+		}
+		blankTokenCeilings(nil, out.Tokens)
+	}
 	return out, nil
 }
 
@@ -266,7 +276,15 @@ func (l *Local) MapSCIMGroup(ctx context.Context, in core.SCIMGroupRoleInput) (*
 	if err := l.roleCeiling(ctx, actor, in.Role); err != nil {
 		return nil, core.OnField(err, "role")
 	}
-	out := &core.SCIMGroupRole{Group: strings.TrimSpace(in.Group), Role: in.Role}
+	if in.Ceiling != "" {
+		if err := levelsOnFor(actor, "ceiling"); err != nil {
+			return nil, err
+		}
+		if err := withinTenantCeiling(actor, in.Ceiling, "ceiling"); err != nil {
+			return nil, err
+		}
+	}
+	out := &core.SCIMGroupRole{Group: strings.TrimSpace(in.Group), Role: in.Role, Ceiling: in.Ceiling}
 	err = l.write(ctx, actor, func(m *mutation) error {
 		ids, err := groupMembersNamed(ctx, m.tx, out.Group)
 		if err != nil {
@@ -292,12 +310,16 @@ func (l *Local) MapSCIMGroup(ctx context.Context, in core.SCIMGroupRoleInput) (*
 		if err := applyMappedRoles(ctx, m, ids, mapped); err != nil {
 			return err
 		}
-		return m.Record(auditSCIMMap, eventSCIMUpdated, subjectSCIM, actor.TenantID, "", nil, out,
-			map[string]any{"group": out.Group, "role": string(out.Role)})
+		payload := map[string]any{"group": out.Group, "role": string(out.Role)}
+		if out.Ceiling != "" {
+			payload["ceiling"] = string(out.Ceiling)
+		}
+		return m.Record(auditSCIMMap, eventSCIMUpdated, subjectSCIM, actor.TenantID, "", nil, out, payload)
 	})
 	if err != nil {
 		return nil, err
 	}
+	l.access.forget()
 	return out, nil
 }
 

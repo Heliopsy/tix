@@ -210,6 +210,9 @@ type TaskFilter struct {
 	CreatorIDs  []string `json:"creator_ids,omitempty" yaml:"creator_ids,omitempty"`
 
 	Priorities []Priority `json:"priorities,omitempty" yaml:"priorities,omitempty"`
+	// Levels keeps tasks at these access levels. It is ignored while the
+	// tenant has task access levels off.
+	Levels []AccessLevel `json:"levels,omitempty" yaml:"levels,omitempty"`
 
 	DueBefore *time.Time `json:"due_before,omitempty" yaml:"due_before,omitempty"`
 	DueAfter  *time.Time `json:"due_after,omitempty" yaml:"due_after,omitempty"`
@@ -338,6 +341,9 @@ func (f TaskFilter) Validate() (TaskFilter, error) {
 		if !p.Valid() {
 			return f, Invalid("priority %d is out of range", p)
 		}
+	}
+	if err := validLevels(f.Levels); err != nil {
+		return f, err
 	}
 	if err := f.Exclude.Validate(); err != nil {
 		return f, err

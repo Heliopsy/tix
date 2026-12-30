@@ -1852,6 +1852,61 @@ var serviceScenarios = []svcScenario{
 		},
 	},
 	{
+		name: "access levels and ceilings round-trip",
+		covers: []string{"SetTenantFeature", "SetTaskLevel", "SetMemberCeiling", "CreateTask", "ListTasks",
+			"UpdateProject", "PutProjectGrant", "UpdateTenant", "CreateToken", "PutWebhook", "WhoAmI"},
+		run: func(t *testing.T, tg target, h *matrixHarness) (sig, error) {
+			p := h.newProject(t, tg)
+			first, err := tg.svc.CreateTask(tg.ctx, core.CreateTaskInput{ProjectRef: p.Key, Title: "before"})
+			mustf(t, tg, err, "creating a task before levels")
+			_, offErr := tg.svc.SetTaskLevel(tg.ctx, core.TaskRef{ID: first.ID}, core.TaskLevelInput{Level: core.LevelPublic})
+			_, err = tg.svc.SetTenantFeature(tg.ctx, "", core.FeatureTaskAccessLevels, core.SetTenantFeatureInput{Enabled: true})
+			mustf(t, tg, err, "turning levels on")
+			a, err := tg.svc.CreateTask(tg.ctx, core.CreateTaskInput{ProjectRef: p.Key, Title: "a", Level: core.LevelConfidential})
+			mustf(t, tg, err, "creating a")
+			b, err := tg.svc.CreateTask(tg.ctx, core.CreateTaskInput{ProjectRef: p.Key, Title: "b"})
+			mustf(t, tg, err, "creating b")
+			raised, err := tg.svc.SetTaskLevel(tg.ctx, core.TaskRef{ID: b.ID}, core.TaskLevelInput{Level: core.LevelRestricted})
+			mustf(t, tg, err, "raising b")
+			_, badLevel := tg.svc.SetTaskLevel(tg.ctx, core.TaskRef{ID: b.ID}, core.TaskLevelInput{Level: "secret"})
+			page, err := tg.svc.ListTasks(tg.ctx, core.TaskFilter{ProjectKeys: []string{p.Key},
+				Levels: []core.AccessLevel{core.LevelRestricted}})
+			mustf(t, tg, err, "listing restricted")
+			public := core.LevelPublic
+			proj, err := tg.svc.UpdateProject(tg.ctx, p.Key, core.UpdateProjectInput{DefaultLevel: &public})
+			mustf(t, tg, err, "setting the default level")
+			who, err := tg.svc.WhoAmI(tg.ctx)
+			mustf(t, tg, err, "whoami")
+			member, err := tg.svc.SetMemberCeiling(tg.ctx, who.ID, core.MemberCeilingInput{Ceiling: core.LevelRestricted})
+			mustf(t, tg, err, "setting a member ceiling")
+			grant, err := tg.svc.PutProjectGrant(tg.ctx, p.Key, core.ProjectGrantInput{Subject: "group:eng",
+				Role: core.ProjectRoleViewer, Ceiling: &public})
+			mustf(t, tg, err, "granting with a ceiling")
+			tenant, err := tg.svc.UpdateTenant(tg.ctx, "", core.UpdateTenantInput{
+				RoleCeilings: map[core.Role]core.AccessLevel{core.RoleViewer: core.LevelPublic}})
+			mustf(t, tg, err, "setting a role ceiling")
+			tok, err := tg.svc.CreateToken(tg.ctx, core.CreateTokenInput{Name: "capped",
+				Scopes: []core.Scope{core.ScopeTaskRead}, Ceiling: core.LevelInternal})
+			mustf(t, tg, err, "minting a capped token")
+			hook, err := tg.svc.PutWebhook(tg.ctx, core.WebhookInput{URL: "https://hooks.example.com/levels", Active: true})
+			mustf(t, tg, err, "registering a webhook")
+			return sig{
+				"off":        core.KindOf(offErr),
+				"a":          string(a.Level),
+				"raised":     string(raised.Level),
+				"bad":        core.KindOf(badLevel),
+				"listed":     len(page.Tasks),
+				"default":    string(proj.DefaultLevel),
+				"whoami":     string(who.Ceilings.Default),
+				"member":     string(member.Ceiling),
+				"grant":      string(grant.Ceiling),
+				"roles":      fmt.Sprint(tenant.RoleCeilings),
+				"token":      string(tok.Ceiling),
+				"hook_owner": hook.CreatedBy == who.ID,
+			}, nil
+		},
+	},
+	{
 		name:   "snooze hides a task until it wakes",
 		covers: []string{"CreateProject", "CreateTask", "SnoozeTask", "UnsnoozeTask", "WakeSnoozed", "ListTasks", "ClaimTask"},
 		run: func(t *testing.T, tg target, h *matrixHarness) (sig, error) {

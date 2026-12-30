@@ -223,6 +223,17 @@ func mappedRole(p core.SSOProvider, groups []string) core.Role {
 	return core.Roles[best]
 }
 
+// mappedSSOCeiling is the highest ceiling the person's groups map to, or "".
+func mappedSSOCeiling(p core.SSOProvider, groups []string) core.AccessLevel {
+	var levels []core.AccessLevel
+	for group, level := range p.CeilingMapping {
+		if slices.ContainsFunc(groups, func(g string) bool { return strings.EqualFold(g, group) }) {
+			levels = append(levels, level)
+		}
+	}
+	return mappedCeiling(levels)
+}
+
 // linkIdentity writes what the sign-in resolved, in one transaction: the
 // account a just-in-time sign-in creates, the identity a first sign-in links,
 // the role the groups map to, the identity's last sign-in, and the audit
@@ -262,6 +273,11 @@ func (l *Local) linkIdentity(ctx context.Context, scope core.TenantScope, p core
 				return err
 			}
 			out.role = mapped
+		}
+		if ceiling := mappedSSOCeiling(p, ident.Groups); ceiling != "" && out.actor != nil {
+			if err := m.tx.SetMemberCeiling(ctx, out.actor.ID, ceiling); err != nil {
+				return err
+			}
 		}
 		if out.actor != nil {
 			if err := m.tx.SetSSOGroups(ctx, out.actor.ID, p.ID, groupKeys(ident.Groups)); err != nil {

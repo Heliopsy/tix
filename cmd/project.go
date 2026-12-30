@@ -225,7 +225,7 @@ func projectShowCmd(g *globals) *cobra.Command {
 }
 
 func projectEditCmd(g *globals) *cobra.Command {
-	var key, name, description, workflow, color, icon, iconName, iconFile, leaseDefault, leaseMax string
+	var key, name, description, workflow, color, icon, iconName, iconFile, leaseDefault, leaseMax, level string
 	var dryRun bool
 	cmd := &cobra.Command{
 		Use:   "edit KEY",
@@ -290,6 +290,13 @@ func projectEditCmd(g *globals) *cobra.Command {
 			if in.LeaseMax, err = leaseFlag(cmd, "lease-max", leaseMax); err != nil {
 				return err
 			}
+			if cmd.Flags().Changed("default-level") {
+				l, err := core.ParseAccessLevel(level)
+				if err != nil {
+					return usagef(cmd, "--default-level: %v", err)
+				}
+				in.DefaultLevel = &l
+			}
 			conn, ctx, err := g.dial(cmd)
 			if err != nil {
 				return err
@@ -320,6 +327,8 @@ func projectEditCmd(g *globals) *cobra.Command {
 		"how long a claim on this project's tasks holds, such as 2h, or \"\" to inherit the tenant's")
 	cmd.Flags().StringVar(&leaseMax, "lease-max", "",
 		"the longest lease a claim here may take, only lower than the tenant's, or \"\" to inherit it")
+	cmd.Flags().StringVar(&level, "default-level", "",
+		"access level a new task gets: public, internal, confidential or restricted; needs the task-access-levels flag")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "report what would change without writing")
 	return cmd
 }

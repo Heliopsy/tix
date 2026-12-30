@@ -125,6 +125,8 @@ func init() {
 		"Task release":             "Задача: освобождаване",
 		"Task restore":             "Задача: възстановяване",
 		"Task snooze":              "Задача: отлагане",
+		"Task level":               "Задача: ниво на достъп",
+		"Member ceiling":           "Член: таван на достъп",
 		"Task star":                "Задача: звезда",
 		"Task template":            "Задача: шаблон",
 		"Task transition":          "Задача: преход",

@@ -260,6 +260,8 @@ func init() {
 		"Task release":             "Aufgabe: freigeben",
 		"Task restore":             "Aufgabe: wiederherstellen",
 		"Task snooze":              "Aufgabe: zurückstellen",
+		"Task level":               "Aufgabe: Zugriffsstufe",
+		"Member ceiling":           "Mitglied: Zugriffsobergrenze",
 		"Task star":                "Aufgabe: zu Favoriten hinzufügen",
 		"Task template":            "Aufgabe: als Vorlage speichern",
 		"Task transition":          "Aufgabe: Status ändern",

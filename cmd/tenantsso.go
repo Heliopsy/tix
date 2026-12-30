@@ -61,7 +61,8 @@ func (s *ssoFlags) bind(cmd *cobra.Command) {
 	f.StringVar(&s.usernameClaim, "username-claim", "", "claim or SAML attribute read as the handle (default preferred_username)")
 	f.StringVar(&s.groupsClaim, "groups-claim", "", "claim or SAML attribute read as the groups (default groups)")
 	f.StringSliceVar(&s.domains, "allowed-domain", nil, "admit only emails at this domain, repeatable")
-	f.StringSliceVar(&s.roleMap, "role-map", nil, "GROUP=ROLE: people in GROUP get ROLE at sign-in, repeatable")
+	f.StringSliceVar(&s.roleMap, "role-map", nil,
+		"GROUP=ROLE or GROUP=ROLE:LEVEL: people in GROUP get ROLE at sign-in, and LEVEL as their access level ceiling, repeatable")
 	f.StringVar(&s.defaultRole, "default-role", "", "role of an account auto-create makes when no group maps (default member)")
 	f.BoolVar(&s.autoCreate, "auto-create", false, "create an account for a verified email nobody holds")
 	f.BoolVar(&s.trustMFA, "trust-mfa", false, "skip the tenant's second factor when the provider reports one (OIDC, SAML)")
@@ -111,17 +112,26 @@ func samlFiles(cmd *cobra.Command, s *ssoFlags) (metadata string, certs []string
 	return metadata, certs, nil
 }
 
-// roleMapping parses the --role-map values.
-func roleMapping(cmd *cobra.Command, values []string) (map[string]core.Role, error) {
-	out := map[string]core.Role{}
+// roleMapping parses the --role-map values into the role mapping and the
+// ceiling mapping a GROUP=ROLE:LEVEL entry adds.
+func roleMapping(cmd *cobra.Command, values []string) (map[string]core.Role, map[string]core.AccessLevel, error) {
+	out, ceilings := map[string]core.Role{}, map[string]core.AccessLevel{}
 	for _, v := range values {
 		group, role, ok := strings.Cut(v, "=")
 		if !ok || strings.TrimSpace(group) == "" {
-			return nil, usagef(cmd, "--role-map takes GROUP=ROLE, not %q", v)
+			return nil, nil, usagef(cmd, "--role-map takes GROUP=ROLE or GROUP=ROLE:LEVEL, not %q", v)
 		}
-		out[strings.TrimSpace(group)] = core.Role(strings.TrimSpace(role))
+		group = strings.TrimSpace(group)
+		if r, level, leveled := strings.Cut(role, ":"); leveled {
+			l, err := core.ParseAccessLevel(level)
+			if err != nil {
+				return nil, nil, usagef(cmd, "--role-map %q: %v", v, err)
+			}
+			ceilings[group], role = l, r
+		}
+		out[group] = core.Role(strings.TrimSpace(role))
 	}
-	return out, nil
+	return out, ceilings, nil
 }
 
 // clientSecret reads --client-secret, from standard input for -.
@@ -160,7 +170,7 @@ func ssoAddCmd(g *globals) *cobra.Command {
 			"      --idp-metadata-url https://acme.okta.com/app/exk1/sso/saml/metadata --auto-create",
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			mapping, err := roleMapping(cmd, s.roleMap)
+			mapping, ceilings, err := roleMapping(cmd, s.roleMap)
 			if err != nil {
 				return err
 			}
@@ -175,7 +185,7 @@ func ssoAddCmd(g *globals) *cobra.Command {
 			in := core.CreateSSOProviderInput{
 				Key: args[0], Kind: core.SSOKind(kind), DisplayName: s.name, Disabled: disabled,
 				AutoCreate: s.autoCreate, DefaultRole: core.Role(s.defaultRole), TrustMFA: s.trustMFA,
-				AllowedDomains: s.domains, RoleMapping: mapping, Issuer: s.issuer, ClientID: s.clientID,
+				AllowedDomains: s.domains, RoleMapping: mapping, CeilingMapping: ceilings, Issuer: s.issuer, ClientID: s.clientID,
 				ClientSecret: secret, Scopes: s.scopes, EmailClaim: s.emailClaim, NameClaim: s.nameClaim,
 				UsernameClaim: s.usernameClaim, GroupsClaim: s.groupsClaim, MFAValues: s.mfaValues,
 				AllowedOrgs: s.orgs, WebURL: s.webURL, APIURL: s.apiURL,
@@ -340,11 +350,11 @@ func ssoEditInput(cmd *cobra.Command, s *ssoFlags, enabled bool) (core.UpdateSSO
 				values = append(values, v)
 			}
 		}
-		mapping, err := roleMapping(cmd, values)
+		mapping, ceilings, err := roleMapping(cmd, values)
 		if err != nil {
 			return in, err
 		}
-		in.RoleMapping = &mapping
+		in.RoleMapping, in.CeilingMapping = &mapping, &ceilings
 	}
 	metadata, certs, err := samlFiles(cmd, s)
 	if err != nil {

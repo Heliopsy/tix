@@ -375,6 +375,14 @@ lists and changes them with `tix tenant feature ls ~` and `tix tenant feature
 set ~ NAME on|off`. Do not turn a flag on for a tenant unless the person you
 work for asked; `docs/feature-flags.md` owns the details.
 
+With `task-access-levels` on, every task has a level (`public`, `internal`,
+`confidential`, `restricted`) and you read only the tasks at or below your
+ceiling, which `tix whoami -o json` reports under `ceilings`. A task above it
+answers exactly like an unknown reference, so a missing task is not proof it
+does not exist; ask the person you work for. An agent may lower a task's
+level with `tix task level REF LEVEL` but never raise one, and nobody sets a
+level above their own ceiling. `docs/access-levels.md` owns the details.
+
 ## Workflows and custom fields
 
 A workflow is the state machine a project's tasks move through. Read one

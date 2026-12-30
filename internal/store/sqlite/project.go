@@ -14,7 +14,7 @@ import (
 var projectColumns = []string{
 	"id", "tenant_id", "key", "name", "description", "workflow_id",
 	"color", "icon", "icon_name", "icon_image", "lease_default", "lease_max", "archived_at", "created_at", "updated_at",
-	"restricted",
+	"restricted", "default_level",
 }
 
 var projectSortColumns = map[string]string{
@@ -25,6 +25,7 @@ var projectSortColumns = map[string]string{
 }
 
 func scanProject(s scanner) (core.Project, error) {
+	var level int
 	var (
 		p        core.Project
 		archived sql.NullString
@@ -35,9 +36,10 @@ func scanProject(s scanner) (core.Project, error) {
 		limited  int64
 	)
 	if err := s.Scan(&p.ID, &p.TenantID, &p.Key, &p.Name, &p.Description, &p.WorkflowID,
-		&p.Color, &p.Icon, &p.IconName, &p.IconImage, &leaseDef, &leaseMax, &archived, &created, &updated, &limited); err != nil {
+		&p.Color, &p.Icon, &p.IconName, &p.IconImage, &leaseDef, &leaseMax, &archived, &created, &updated, &limited, &level); err != nil {
 		return core.Project{}, mapErr(err, "scanning project")
 	}
+	p.DefaultLevel = core.LevelAt(level)
 	p.Restricted = sqlb.Bool(limited)
 	var err error
 	if p.LeaseDefault, err = sqlb.ScanDuration(leaseDef, "project lease default"); err != nil {
@@ -80,6 +82,7 @@ func (t *tx) CreateProject(ctx context.Context, p *core.Project) error {
 		Set("icon_name", p.IconName).
 		Set("icon_image", p.IconImage).
 		Set("lease_default", sqlb.DurationText(p.LeaseDefault)).
+		Set("default_level", projectDefaultLevel(p)).
 		Set("lease_max", sqlb.DurationText(p.LeaseMax)).
 		Set("archived_at", sqlb.NullTimeText(p.ArchivedAt)).
 		Set("restricted", sqlb.BoolInt(p.Restricted)).
@@ -166,6 +169,7 @@ func (t *tx) UpdateProject(ctx context.Context, p *core.Project) error {
 		Set("icon_name", p.IconName).
 		Set("icon_image", p.IconImage).
 		Set("lease_default", sqlb.DurationText(p.LeaseDefault)).
+		Set("default_level", projectDefaultLevel(p)).
 		Set("lease_max", sqlb.DurationText(p.LeaseMax)).
 		Set("archived_at", sqlb.NullTimeText(p.ArchivedAt)).
 		Set("restricted", sqlb.BoolInt(p.Restricted)).
@@ -328,4 +332,13 @@ func (t *tx) DeleteFieldDef(ctx context.Context, projectID, key string) error {
 		return core.NotFound("field %q on project %q", key, projectID)
 	}
 	return nil
+}
+
+// projectDefaultLevel is the rank a new project stores as its default level,
+// internal unless the project names one.
+func projectDefaultLevel(p *core.Project) int {
+	if p.DefaultLevel == "" {
+		p.DefaultLevel = core.DefaultProjectLevel
+	}
+	return p.DefaultLevel.Rank()
 }

@@ -104,8 +104,9 @@ type ProjectGrant struct {
 	// Role is what the grant lets its subject do in the project.
 	Role ProjectRole `json:"role" yaml:"role"`
 	// Ceiling is the highest task access level the grant reaches. Empty
-	// keeps the subject's own ceiling.
-	Ceiling AccessLevel `json:"-" yaml:"-"`
+	// keeps the subject's own ceiling, and it is left out while the tenant
+	// has task access levels off.
+	Ceiling AccessLevel `json:"ceiling,omitempty" yaml:"ceiling,omitempty"`
 	// CreatedBy is the actor who last set the grant.
 	CreatedBy string `json:"created_by,omitempty" yaml:"created_by,omitempty"`
 	// UpdatedAt is when the grant was last set, RFC 3339.
@@ -131,11 +132,18 @@ type ProjectGrantInput struct {
 	// Role is the project role to give. none keeps the project out of the
 	// subject's sight. Required.
 	Role ProjectRole `json:"role" yaml:"role"`
+	// Ceiling sets the highest task access level the grant reaches. Omitted
+	// keeps the ceiling an existing grant holds, and an empty value clears
+	// it, so the subject keeps its own. Refused while levels are off.
+	Ceiling *AccessLevel `json:"ceiling,omitempty" yaml:"ceiling,omitempty"`
 }
 
 // Validate checks the input's shape.
 func (in ProjectGrantInput) Validate() error {
 	if _, _, err := ParseGrantSubject(in.Subject); err != nil {
+		return err
+	}
+	if err := validCeiling(in.Ceiling); err != nil {
 		return err
 	}
 	if !in.Role.Valid() {

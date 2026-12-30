@@ -11,8 +11,8 @@ This version declares one flag:
 
 With `task-access-levels` off a tenant behaves exactly as before: levels stored on its tasks are ignored and
 never shown. Turning it off again keeps every level and ceiling, so turning it back on returns the same
-visibility. The commands and screens that set levels and ceilings ship in a later release; until then the
-flag turns on the enforcement alone.
+visibility. [access-levels.md](access-levels.md) covers the levels, the ceilings and the commands that set
+them.
 
 ## Where a value comes from
 

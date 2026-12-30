@@ -108,6 +108,9 @@ func (l *Local) CreateSSOProvider(ctx context.Context, in core.CreateSSOProvider
 	if err := p.Validate(); err != nil {
 		return nil, err
 	}
+	if err := ssoCeilingsAllowed(actor, len(in.CeilingMapping) > 0); err != nil {
+		return nil, err
+	}
 	if err := l.ssoRoleCeiling(ctx, actor, p); err != nil {
 		return nil, err
 	}
@@ -178,6 +181,9 @@ func (l *Local) UpdateSSOProvider(ctx context.Context, ref string, in core.Updat
 		applyIdPMetadata(&next, md, entity, ssoURL, certs)
 		next.Normalize()
 		if err := next.Validate(); err != nil {
+			return err
+		}
+		if err := ssoCeilingsAllowed(actor, in.CeilingMapping != nil && len(*in.CeilingMapping) > 0); err != nil {
 			return err
 		}
 		if err := l.ssoRoleCeiling(ctx, actor, next); err != nil {
@@ -424,5 +430,18 @@ func (l *Local) ssoRoleCeiling(ctx context.Context, actor *core.Actor, p core.SS
 	if err := l.roleCeiling(ctx, actor, highestRole(mapped)); err != nil {
 		return core.OnField(err, "role_mapping")
 	}
+	for _, level := range p.CeilingMapping {
+		if err := withinTenantCeiling(actor, level, "ceiling_mapping"); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+// ssoCeilingsAllowed refuses a ceiling mapping named while levels are off.
+func ssoCeilingsAllowed(actor *core.Actor, named bool) error {
+	if !named {
+		return nil
+	}
+	return levelsOnFor(actor, "ceiling_mapping")
 }

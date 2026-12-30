@@ -6513,6 +6513,75 @@ paths:
         the SSH keys it holds there
       tags:
         - member
+  /api/v1/members/{actorID}/ceiling:
+    put:
+      description: |-
+        SetMemberCeiling sets or clears the highest task access level one member, a person or an agent named by handle or ID, reaches in place of their role's. It is refused while task access levels are off.
+
+        Command line: `tix member ceiling`.
+      operationId: member.ceiling
+      parameters:
+        - description: Actor ID of the member.
+          in: path
+          name: actorID
+          required: true
+          schema:
+            type: string
+        - description: 'Client-chosen key, such as a UUID, that makes retrying this
+            write safe: a repeat of the same request replays the first answer. See
+            Retrying safely in docs/api.md.'
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 200
+            minLength: 1
+            pattern: ^[ -~]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberCeilingInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membership'
+          description: Membership grants a human a role within one tenant.
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - tenant:admin
+        - session:
+            - tenant:admin
+      summary: SetMemberCeiling sets or clears the highest task access level one member,
+        a person or an agent named by handle or ID, reaches in place of their role's
+      tags:
+        - member
   /api/v1/openapi.json:
     get:
       description: |-
@@ -9714,6 +9783,23 @@ paths:
             items:
               type: integer
             type: array
+        - description: Level keeps tasks at an access level, public, internal, confidential
+            or restricted; repeat it for several. Ignored while the tenant has task
+            access levels off.
+          in: query
+          name: level
+          schema:
+            items:
+              type: string
+            type: array
+        - description: NotLevel leaves out tasks at an access level; repeat it for
+            several.
+          in: query
+          name: not_level
+          schema:
+            items:
+              type: string
+            type: array
         - description: 'Text is a title or body predicate: title, body or any, then
             : for the whole field or ~ for a substring, then the value, as in title~api.
             A leading - negates it. Case is ignored; repeat it, and every term must
@@ -11314,6 +11400,76 @@ paths:
         - task
       x-tix-openspec:
         - http-api
+  /api/v1/tasks/{ref}/level:
+    put:
+      description: |-
+        SetTaskLevel changes a task's access level, which decides who reads it. It needs a project manager or a tenant admin, refuses a level above the caller's own ceiling in the project, lets an agent lower a level but never raise it, and is refused while task access levels are off.
+
+        Command line: `tix task level`.
+      operationId: task.level
+      parameters:
+        - description: 'Task reference: the project key and number, such as INFRA-42,
+            with the key not case sensitive, or the task''s ID.'
+          in: path
+          name: ref
+          required: true
+          schema:
+            type: string
+        - description: 'Client-chosen key, such as a UUID, that makes retrying this
+            write safe: a repeat of the same request replays the first answer. See
+            Retrying safely in docs/api.md.'
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 200
+            minLength: 1
+            pattern: ^[ -~]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskLevelInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+          description: Task is the central record.
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer:
+            - project:write
+        - session:
+            - project:write
+      summary: SetTaskLevel changes a task's access level, which decides who reads
+        it
+      tags:
+        - task
   /api/v1/tasks/{ref}/move:
     post:
       description: |-
@@ -15741,6 +15897,10 @@ components:
         actor_id:
           description: ActorID is the actor the token acts as.
           type: string
+        ceiling:
+          description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+            a reader whose ceiling is a level reads every task at or below it.'
+          type: string
         created_at:
           description: CreatedAt is when the token was issued, RFC 3339.
           format: date-time
@@ -15917,6 +16077,10 @@ components:
           description: AvatarImage is the digest of the actor's picture, when one
             is set; the picture is read from GET /api/v1/actors/{id}/avatar.
           type: string
+        ceilings:
+          $ref: '#/components/schemas/LevelCeilingReport'
+          description: Ceilings are the highest task access levels the caller reads,
+            on the answer to WhoAmI while the tenant has task access levels on.
         display_name:
           description: DisplayName is the human-readable name, when one is set.
           type: string
@@ -17250,6 +17414,14 @@ components:
         auto_create:
           description: AutoCreate creates an account for a verified email nobody holds.
           type: boolean
+        ceiling_mapping:
+          additionalProperties:
+            description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+              a reader whose ceiling is a level reads every task at or below it.'
+            type: string
+          description: CeilingMapping maps a group to a task access level ceiling,
+            written as the member ceiling at sign-in. Refused while levels are off.
+          type: object
         client_id:
           description: ClientID is the client registered with an oidc or oauth_github
             provider.
@@ -17370,6 +17542,10 @@ components:
           description: Lease is how long a claim on the task holds; zero inherits
             the project's.
           type: string
+        level:
+          description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+            a reader whose ceiling is a level reads every task at or below it.'
+          type: string
         parent_ref:
           description: ParentRef makes the task a subtask of this task reference.
           type: string
@@ -17430,6 +17606,10 @@ components:
         actor_id:
           description: ActorID is the actor the token acts as, by identifier or handle;
             empty means the caller.
+          type: string
+        ceiling:
+          description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+            a reader whose ceiling is a level reads every task at or below it.'
           type: string
         expires_at:
           description: ExpiresAt is when the token stops working, an RFC 3339 timestamp;
@@ -17608,6 +17788,15 @@ components:
             the browser interface. Each surface is set independently and defaults
             to false.
           type: boolean
+        role_ceilings:
+          additionalProperties:
+            description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+              a reader whose ceiling is a level reads every task at or below it.'
+            type: string
+          description: RoleCeilings are the task access level ceilings of the viewer
+            and member roles, the tenant's own or the defaults, present while the
+            tenant has task access levels on. An admin reaches every level.
+          type: object
         session_idle_timeout:
           description: SessionIdleTimeout ends a session unused for this long. It
             can only be shorter than the server's session.idle_timeout; zero inherits.
@@ -19029,6 +19218,10 @@ components:
         actor_id:
           description: ActorID is the actor the token acts as.
           type: string
+        ceiling:
+          description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+            a reader whose ceiling is a level reads every task at or below it.'
+          type: string
         created_at:
           description: CreatedAt is when the token was issued, RFC 3339.
           format: date-time
@@ -19100,9 +19293,18 @@ components:
         active:
           description: Active turns deliveries on. An inactive endpoint receives nothing.
           type: boolean
+        ceiling:
+          description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+            a reader whose ceiling is a level reads every task at or below it.'
+          type: string
         created_at:
           description: CreatedAt is when the endpoint was registered, RFC 3339.
           format: date-time
+          type: string
+        created_by:
+          description: CreatedBy is the endpoint's owner, the actor who registered
+            it or one a tenant admin assigned, whose sight decides which task events
+            it is sent. Empty on an endpoint registered before it was recorded.
           type: string
         event_types:
           description: EventTypes are the event types delivered, exact or with a trailing
@@ -19176,6 +19378,22 @@ components:
         - deployment
         - builtin
       type: string
+    LevelCeilingReport:
+      description: LevelCeilingReport is the caller's own ceilings as WhoAmI answers
+        them.
+      properties:
+        default:
+          description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+            a reader whose ceiling is a level reads every task at or below it.'
+          type: string
+        projects:
+          additionalProperties:
+            description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+              a reader whose ceiling is a level reads every task at or below it.'
+            type: string
+          description: Projects are the projects, by identifier, whose ceiling differs.
+          type: object
+      type: object
     LoginRequest:
       description: LoginRequest carries one step of an interactive sign-in. The first
         step sends the address, the password and the surface; the second sends the
@@ -19244,11 +19462,24 @@ components:
           $ref: '#/components/schemas/Session'
           description: Session is the new session, set when sign-in is complete.
       type: object
+    MemberCeilingInput:
+      description: MemberCeilingInput sets or clears a member's own task access level
+        ceiling.
+      properties:
+        ceiling:
+          description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+            a reader whose ceiling is a level reads every task at or below it.'
+          type: string
+      type: object
     Membership:
       description: Membership grants a human a role within one tenant.
       properties:
         actor_id:
           description: ActorID is the member's actor ID.
+          type: string
+        ceiling:
+          description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+            a reader whose ceiling is a level reads every task at or below it.'
           type: string
         created_at:
           description: CreatedAt is when the membership was granted, RFC 3339.
@@ -19373,6 +19604,10 @@ components:
         created_at:
           description: CreatedAt is when the project was created, RFC 3339.
           format: date-time
+          type: string
+        default_level:
+          description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+            a reader whose ceiling is a level reads every task at or below it.'
           type: string
         description:
           description: Description is free text about the project.
@@ -19500,6 +19735,10 @@ components:
           description: ActorID is the actor a grant to one actor is for. Empty for
             a group.
           type: string
+        ceiling:
+          description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+            a reader whose ceiling is a level reads every task at or below it.'
+          type: string
         created_by:
           description: CreatedBy is the actor who last set the grant.
           type: string
@@ -19525,6 +19764,12 @@ components:
     ProjectGrantInput:
       description: ProjectGrantInput sets the role of one subject in a project.
       properties:
+        ceiling:
+          description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+            a reader whose ceiling is a level reads every task at or below it.'
+          type:
+            - "null"
+            - string
         role:
           description: ProjectRole is what a grant lets its subject do in one project.
           type: string
@@ -19950,6 +20195,10 @@ components:
     SCIMGroupRole:
       description: SCIMGroupRole maps a SCIM group, by display name, to a tenant role.
       properties:
+        ceiling:
+          description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+            a reader whose ceiling is a level reads every task at or below it.'
+          type: string
         created_at:
           description: CreatedAt is when the mapping was made, RFC 3339.
           format: date-time
@@ -19964,6 +20213,10 @@ components:
     SCIMGroupRoleInput:
       description: SCIMGroupRoleInput maps a SCIM group to a role.
       properties:
+        ceiling:
+          description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+            a reader whose ceiling is a level reads every task at or below it.'
+          type: string
         group:
           description: Group is the SCIM group's display name. Required.
           type: string
@@ -20168,6 +20421,15 @@ components:
         auto_create:
           description: AutoCreate creates an account for a verified email nobody holds.
           type: boolean
+        ceiling_mapping:
+          additionalProperties:
+            description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+              a reader whose ceiling is a level reads every task at or below it.'
+            type: string
+          description: CeilingMapping gives the people in a mapped group a task access
+            level ceiling as well, written as their member ceiling at sign-in. It
+            is left out while the tenant has task access levels off.
+          type: object
         client_id:
           description: ClientID is the client registered with the provider.
           type: string
@@ -21571,6 +21833,10 @@ components:
           type:
             - "null"
             - string
+        level:
+          description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+            a reader whose ceiling is a level reads every task at or below it.'
+          type: string
         open_dependencies:
           description: OpenDependencies names the tasks this one still depends on
             that are neither finished nor deleted, when a move has just put it in
@@ -21916,6 +22182,14 @@ components:
           description: Value is the value as the file spells it.
           type: string
       type: object
+    TaskLevelInput:
+      description: TaskLevelInput changes a task's access level.
+      properties:
+        level:
+          description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+            a reader whose ceiling is a level reads every task at or below it.'
+          type: string
+      type: object
     TaskMove:
       description: 'TaskMove is what moving a task did: the task as it landed and
         what changed on the way.'
@@ -22136,6 +22410,15 @@ components:
             the browser interface. Each surface is set independently and defaults
             to false.
           type: boolean
+        role_ceilings:
+          additionalProperties:
+            description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+              a reader whose ceiling is a level reads every task at or below it.'
+            type: string
+          description: RoleCeilings are the task access level ceilings of the viewer
+            and member roles, the tenant's own or the defaults, present while the
+            tenant has task access levels on. An admin reaches every level.
+          type: object
         session_idle_timeout:
           description: SessionIdleTimeout ends a session unused for this long. It
             can only be shorter than the server's session.idle_timeout; zero inherits.
@@ -22512,6 +22795,12 @@ components:
           type:
             - "null"
             - string
+        default_level:
+          description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+            a reader whose ceiling is a level reads every task at or below it.'
+          type:
+            - "null"
+            - string
         description:
           description: Description replaces the description; omitted leaves it.
           type:
@@ -22599,6 +22888,16 @@ components:
           type:
             - "null"
             - boolean
+        ceiling_mapping:
+          additionalProperties:
+            description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+              a reader whose ceiling is a level reads every task at or below it.'
+            type: string
+          description: CeilingMapping replaces the group to ceiling mapping; empty
+            clears it.
+          type:
+            - "null"
+            - object
         client_id:
           description: ClientID is the client registered with the provider.
           type:
@@ -22939,6 +23238,15 @@ components:
           type:
             - "null"
             - boolean
+        role_ceilings:
+          additionalProperties:
+            description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+              a reader whose ceiling is a level reads every task at or below it.'
+            type: string
+          description: RoleCeilings sets the task access level ceiling of the viewer
+            or member role; an empty level returns the role to its default, and a
+            role left out keeps its own. Refused while task access levels are off.
+          type: object
         session_idle_timeout:
           description: SessionIdleTimeout ends sessions unused for this long, such
             as "30m". Zero inherits the server's session.idle_timeout and omitted
@@ -23196,9 +23504,18 @@ components:
         active:
           description: Active turns deliveries on. An inactive endpoint receives nothing.
           type: boolean
+        ceiling:
+          description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+            a reader whose ceiling is a level reads every task at or below it.'
+          type: string
         created_at:
           description: CreatedAt is when the endpoint was registered, RFC 3339.
           format: date-time
+          type: string
+        created_by:
+          description: CreatedBy is the endpoint's owner, the actor who registered
+            it or one a tenant admin assigned, whose sight decides which task events
+            it is sent. Empty on an endpoint registered before it was recorded.
           type: string
         event_types:
           description: EventTypes are the event types delivered, exact or with a trailing
@@ -23232,6 +23549,11 @@ components:
           type: array
         id:
           description: ID names the endpoint to update; empty registers a new one.
+          type: string
+        owner:
+          description: Owner is the actor, by handle or identifier, whose sight decides
+            which task events the endpoint is sent. Empty keeps an existing endpoint's
+            owner and makes the caller the owner of a new one.
           type: string
         secret:
           description: Secret signs each delivery. Empty keeps an existing endpoint's

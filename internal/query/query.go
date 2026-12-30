@@ -27,7 +27,7 @@ var Keys = []string{
 	"project", "status", "tag", "assignee", "creator", "claimed-by",
 	"priority", "due", "due-before", "due-after", "parent", "is", "sort", "limit",
 	"text", "title", "body", "claimed", "blocked", "deleted", "starred",
-	"has", "checklist", "snoozed",
+	"has", "checklist", "snoozed", "level",
 }
 
 // SyntaxHint is the one line that tells somebody the two operators exist. A
@@ -212,6 +212,8 @@ func applyTerm(f *core.TaskFilter, key, value, op string, negate bool, now time.
 		appendTo(&f.ClaimedBy, &f.Exclude.ClaimedBy, value, negate)
 	case "priority", "prio":
 		return applyPriority(f, value, negate)
+	case "level":
+		return applyLevel(f, value, negate)
 	case "due":
 		return applyDueWindow(f, value, now)
 	case "due-before":
@@ -387,6 +389,20 @@ func applyText(f *core.TaskFilter, value string, weak, negate bool) error {
 		return nil
 	}
 	f.Text = append(f.Text, textTerm(core.TextAny, value, weak || negate, negate))
+	return nil
+}
+
+// applyLevel parses an access level name into the filter.
+func applyLevel(f *core.TaskFilter, value string, negate bool) error {
+	l, err := core.ParseAccessLevel(value)
+	if err != nil {
+		return err
+	}
+	if negate {
+		f.Exclude.Levels = append(f.Exclude.Levels, l)
+		return nil
+	}
+	f.Levels = append(f.Levels, l)
 	return nil
 }
 

@@ -54,6 +54,7 @@ func (l *Local) ListStarredProjects(ctx context.Context) ([]core.Project, error)
 			out = append(out, p)
 		}
 	}
+	blankProjectSlice(actor, out)
 	return out, nil
 }
 

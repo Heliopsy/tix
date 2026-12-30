@@ -280,6 +280,13 @@ func (l *Local) describeAccount(ctx context.Context, out *core.Actor) error {
 			return err
 		}
 		out.Features = features
+		levels, on, err := l.levelsIn(ctx, tx, out)
+		if err != nil {
+			return err
+		}
+		if on {
+			out.Ceilings = levels.Report()
+		}
 		if err := ownAvatar(ctx, tx, out); err != nil {
 			return err
 		}

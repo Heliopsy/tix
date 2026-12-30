@@ -82,7 +82,7 @@ func (l *Local) createTask(ctx context.Context, in core.CreateTaskInput) (*core.
 			parentID = parent.ID
 		}
 
-		level, err := levelOfNewTask(ctx, m.tx, actor, project.ID)
+		level, err := levelForNewTask(ctx, m.tx, actor, project.ID, in.Level)
 		if err != nil {
 			return err
 		}
@@ -214,6 +214,9 @@ func (l *Local) listTasks(ctx context.Context, f core.TaskFilter) (core.TaskPage
 	}
 	f.HiddenProjectIDs = actor.Projects.Hidden()
 	f.Ceilings = actor.Levels
+	if !actor.LevelsOn {
+		f.Levels, f.Exclude.Levels = nil, nil
+	}
 	f.StarredBy = actor.ID
 	bindMe(&f, actor.ID)
 	if f.Snoozed == core.Either && !f.IncludeSnoozed {

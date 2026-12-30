@@ -268,6 +268,9 @@ type Actor struct {
 	// Features are the feature flags on for the actor's tenant, sorted, on
 	// the answer to WhoAmI, so a client can hide what is off.
 	Features []Feature `json:"features,omitempty" yaml:"features,omitempty"`
+	// Ceilings are the highest task access levels the caller reads, on the
+	// answer to WhoAmI while the tenant has task access levels on.
+	Ceilings *LevelCeilingReport `json:"ceilings,omitempty" yaml:"ceilings,omitempty"`
 	// SecondFactorDue is when the tenant's second factor policy starts
 	// refusing this person, on the answer to WhoAmI, set while they hold no
 	// factor under it.
@@ -511,8 +514,9 @@ type Membership struct {
 	// Role is the role granted, which decides the member's scopes.
 	Role Role `json:"role" yaml:"role"`
 	// Ceiling is the highest task access level the member reaches, in place
-	// of the role's. Empty means the role's.
-	Ceiling AccessLevel `json:"-" yaml:"-"`
+	// of the role's. Empty means the role's, and it is left out while the
+	// tenant has task access levels off.
+	Ceiling AccessLevel `json:"ceiling,omitempty" yaml:"ceiling,omitempty"`
 	// CreatedAt is when the membership was granted, RFC 3339.
 	CreatedAt time.Time `json:"created_at" yaml:"created_at"`
 }

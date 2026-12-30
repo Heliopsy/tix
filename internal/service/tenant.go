@@ -425,8 +425,11 @@ func (l *Local) GetTenant(ctx context.Context, ref string) (*core.Tenant, error)
 	var out *core.Tenant
 	if err := l.read(ctx, actor, func(tx store.Tx) error {
 		t, err := reachTenant(ctx, tx, actor, ref, global)
+		if err != nil {
+			return err
+		}
 		out = t
-		return err
+		return withRoleCeilings(ctx, tx, actor, t)
 	}); err != nil {
 		return nil, err
 	}
@@ -663,13 +666,70 @@ func (l *Local) UpdateTenant(ctx context.Context, ref string, in core.UpdateTena
 		if before.MFAGrace != t.MFAGrace {
 			meta["mfa_grace"] = t.MFAGrace.String()
 		}
+		if err := withRoleCeilings(ctx, m.tx, actor, &before); err != nil {
+			return err
+		}
+		if err := setRoleCeilings(ctx, m, actor, t, in.RoleCeilings, meta); err != nil {
+			return err
+		}
+		if err := withRoleCeilings(ctx, m.tx, actor, t); err != nil {
+			return err
+		}
 		return m.Record(auditTenantUpdate, eventTenantUpdated, "tenant", t.ID, "", before, t, meta)
 	})
 	if err != nil {
 		return nil, err
 	}
 	l.gates.forget()
+	if len(in.RoleCeilings) > 0 {
+		l.access.forget()
+	}
 	return out, nil
+}
+
+// setRoleCeilings writes the role ceilings an update names. They are set
+// from inside the tenant, where its flag and its people are, and no higher
+// than the caller's own ceiling.
+func setRoleCeilings(ctx context.Context, m *mutation, actor *core.Actor, t *core.Tenant,
+	set map[core.Role]core.AccessLevel, meta map[string]any) error {
+	if len(set) == 0 {
+		return nil
+	}
+	if err := levelsOnFor(actor, "role_ceilings"); err != nil {
+		return err
+	}
+	if t.ID != actor.TenantID {
+		return core.Invalid("role ceilings are set by an admin of the tenant itself").
+			WithDetail(core.DetailField, "role_ceilings")
+	}
+	for _, role := range []core.Role{core.RoleViewer, core.RoleMember} {
+		level, ok := set[role]
+		if !ok {
+			continue
+		}
+		if err := withinTenantCeiling(actor, level, "role_ceilings"); err != nil {
+			return err
+		}
+		if err := m.tx.SetRoleCeiling(ctx, role, level, actor.ID); err != nil {
+			return err
+		}
+		meta["ceiling_"+string(role)] = string(level)
+	}
+	return nil
+}
+
+// withRoleCeilings fills in the tenant's role ceilings for an admin of it
+// while its levels are on.
+func withRoleCeilings(ctx context.Context, tx store.Tx, actor *core.Actor, t *core.Tenant) error {
+	if t == nil || !actor.LevelsOn || t.ID != actor.TenantID {
+		return nil
+	}
+	ceilings, err := roleCeilingsOf(ctx, tx)
+	if err != nil {
+		return err
+	}
+	t.RoleCeilings = ceilings
+	return nil
 }
 
 // DeleteTenant soft deletes a tenant, so its data stops being reachable and its
@@ -762,6 +822,11 @@ func (l *Local) ListMembers(ctx context.Context) ([]core.Membership, error) {
 		return err
 	}); err != nil {
 		return nil, err
+	}
+	if !actor.LevelsOn {
+		for i := range out {
+			out[i].Ceiling = ""
+		}
 	}
 	return out, nil
 }

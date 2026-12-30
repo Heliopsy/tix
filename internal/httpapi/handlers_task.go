@@ -74,6 +74,7 @@ func (rt *Router) registerTaskRoutes() {
 	rt.mux.HandleFunc("DELETE "+wire.RouteTaskStar, rt.handleUnstar)
 	rt.mux.HandleFunc("POST "+wire.RouteTaskChecklist, rt.handleCheckItem)
 	rt.mux.HandleFunc("PUT "+wire.RouteTaskSnooze, rt.handleSnooze)
+	rt.mux.HandleFunc("PUT "+wire.RouteTaskLevel, rt.handleSetTaskLevel)
 	rt.mux.HandleFunc("DELETE "+wire.RouteTaskSnooze, rt.handleUnsnooze)
 	rt.mux.HandleFunc("POST "+wire.RouteSnoozeWake, rt.handleWakeSnoozed)
 
@@ -208,6 +209,9 @@ func taskFilterFrom(r *http.Request) (core.TaskFilter, error) {
 	if f.Priorities, err = priorities(q["priority"]); err != nil {
 		return core.TaskFilter{}, err
 	}
+	if f.Levels, err = levels(q["level"]); err != nil {
+		return core.TaskFilter{}, err
+	}
 	if f.Exclude, err = excludeFrom(q); err != nil {
 		return core.TaskFilter{}, err
 	}
@@ -250,7 +254,23 @@ func excludeFrom(q url.Values) (core.TaskExclude, error) {
 	if e.Priorities, err = priorities(q[NegatedPrefix+"priority"]); err != nil {
 		return core.TaskExclude{}, err
 	}
+	if e.Levels, err = levels(q[NegatedPrefix+"level"]); err != nil {
+		return core.TaskExclude{}, err
+	}
 	return e, nil
+}
+
+// levels parses a repeated access level parameter.
+func levels(raws []string) ([]core.AccessLevel, error) {
+	var out []core.AccessLevel
+	for _, raw := range raws {
+		l, err := core.ParseAccessLevel(raw)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, l)
+	}
+	return out, nil
 }
 
 // priorities parses a repeated priority parameter.
@@ -777,6 +797,25 @@ func (rt *Router) starAction(w http.ResponseWriter, r *http.Request, fn func(con
 		return
 	}
 	writeNoContent(w)
+}
+
+// handleSetTaskLevel changes a task's access level.
+func (rt *Router) handleSetTaskLevel(w http.ResponseWriter, r *http.Request) {
+	ref, err := taskRef(r)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	var in core.TaskLevelInput
+	if !readJSON(w, r, &in) {
+		return
+	}
+	task, err := rt.cfg.Service.SetTaskLevel(r.Context(), ref, in)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, task)
 }
 
 // handleSnooze hides a task until the time the body names.

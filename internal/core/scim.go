@@ -78,6 +78,9 @@ type SCIMGroupRole struct {
 	Group string `json:"group" yaml:"group"`
 	// Role is the role the group's provisioned members are given.
 	Role Role `json:"role" yaml:"role"`
+	// Ceiling is the task access level ceiling the group's members are given,
+	// present while the tenant has task access levels on. Empty sets none.
+	Ceiling AccessLevel `json:"ceiling,omitempty" yaml:"ceiling,omitempty"`
 	// CreatedAt is when the mapping was made, RFC 3339.
 	CreatedAt time.Time `json:"created_at" yaml:"created_at"`
 }
@@ -88,6 +91,9 @@ type SCIMGroupRoleInput struct {
 	Group string `json:"group" yaml:"group"`
 	// Role is viewer, member or admin. Required.
 	Role Role `json:"role" yaml:"role"`
+	// Ceiling is the task access level ceiling the group's members get; empty
+	// gives none, so their role's applies. Refused while levels are off.
+	Ceiling AccessLevel `json:"ceiling,omitempty" yaml:"ceiling,omitempty"`
 }
 
 // MaxSCIMName bounds a SCIM display name, userName or externalId.
@@ -101,6 +107,8 @@ func (in SCIMGroupRoleInput) Validate() error {
 		return Invalid("a group name is required").WithDetail(DetailField, "group")
 	case len(name) > MaxSCIMName:
 		return Invalid("a group name is at most %d bytes", MaxSCIMName).WithDetail(DetailField, "group")
+	case in.Ceiling != "" && !in.Ceiling.Valid():
+		return validCeiling(&in.Ceiling)
 	case !in.Role.Valid():
 		return Invalid("role %q must be %q, %q or %q", in.Role, RoleViewer, RoleMember, RoleAdmin).
 			WithDetail(DetailField, "role")

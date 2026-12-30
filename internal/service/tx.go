@@ -76,11 +76,11 @@ func (m *mutation) withActor(payload map[string]any) map[string]any {
 // Audit queues an audit entry. before is nil for a creation, after is nil for a
 // deletion. Neither may contain a secret.
 func (m *mutation) Audit(action, subjectType, subjectID string, before, after any) error {
-	b, err := redactedJSON(before)
+	b, err := redactedJSON(levelless(m.actor, before))
 	if err != nil {
 		return err
 	}
-	a, err := redactedJSON(after)
+	a, err := redactedJSON(levelless(m.actor, after))
 	if err != nil {
 		return err
 	}

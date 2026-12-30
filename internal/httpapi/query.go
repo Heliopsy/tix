@@ -112,6 +112,12 @@ type TaskListQuery struct {
 	// NotPriority leaves out tasks of a priority from 1 to 5; repeat it for
 	// several.
 	NotPriority []int `query:"not_priority"`
+	// Level keeps tasks at an access level, public, internal, confidential
+	// or restricted; repeat it for several. Ignored while the tenant has task
+	// access levels off.
+	Level []string `query:"level"`
+	// NotLevel leaves out tasks at an access level; repeat it for several.
+	NotLevel []string `query:"not_level"`
 	// Text is a title or body predicate: title, body or any, then : for the
 	// whole field or ~ for a substring, then the value, as in title~api. A
 	// leading - negates it. Case is ignored; repeat it, and every term must

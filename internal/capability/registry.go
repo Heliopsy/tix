@@ -304,6 +304,16 @@ var registry = []Operation{
 		TUI:   "tenant",
 	},
 	{
+		Name: "member.ceiling", Method: "SetMemberCeiling",
+		Scope: core.ScopeTenantAdmin,
+		CLI:   "tix member ceiling",
+		HTTP:  apiPut(wire.RouteMemberCeiling),
+		Web:   webPost(web.RouteMemberCeiling),
+		Exempt: []Exemption{
+			off(SurfaceTUI, "a ceiling is set rarely, by an admin, with tix member ceiling on the same terminal or on the tenant screen in the browser; the terminal's tenant view lists members without editing them"),
+		},
+	},
+	{
 		Name: "member.remove", Method: "RemoveMember",
 		Scope: core.ScopeTenantAdmin,
 		CLI:   "tix member rm",
@@ -792,6 +802,16 @@ var registry = []Operation{
 		HTTP:  apiPut(wire.RouteTaskSnooze),
 		Web:   webPost(web.RouteTaskSnooze),
 		TUI:   "board",
+	},
+	{
+		Name: "task.level", Method: "SetTaskLevel",
+		Scope: core.ScopeProjectWrite,
+		CLI:   "tix task level",
+		HTTP:  apiPut(wire.RouteTaskLevel),
+		Web:   webPost(web.RouteTaskLevel),
+		Exempt: []Exemption{
+			off(SurfaceTUI, "a level is changed by a project manager with tix task level on the same terminal"),
+		},
 	},
 	{
 		Name: "task.unsnooze", Method: "UnsnoozeTask",

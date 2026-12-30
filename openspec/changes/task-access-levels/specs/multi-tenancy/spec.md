@@ -78,3 +78,51 @@ change any stored level or ceiling, so turning it on again restores the same vis
 
 - **WHEN** a task is `restricted`, the flag is turned off and then on again
 - **THEN** a member reads the task while the flag is off and not once it is on again
+
+### Requirement: Changing a task's level
+
+A project manager or a tenant admin SHALL change a task's level with `task.level`, to no level above their own
+ceiling in the project. An agent SHALL lower a level and SHALL NOT raise one. The change SHALL be audited as
+`task.level` and SHALL be refused while the flag is off.
+
+#### Scenario: A manager at their ceiling
+
+- **WHEN** a manager whose ceiling is `confidential` sets a task to `restricted`
+- **THEN** the change is refused as forbidden and the level is unchanged
+
+#### Scenario: An agent
+
+- **WHEN** an agent's token raises a task from `public` to `internal`
+- **THEN** the change is refused, and lowering a `restricted` task is allowed
+
+### Requirement: Setting levels and ceilings
+
+A task's level on create, a project's default level, and the ceilings of a grant, a tenant role, a member, a
+token, an SSO role-map entry and a SCIM group mapping SHALL be settable while the flag is on, none above the
+caller's own ceiling, and SHALL be refused while it is off.
+
+#### Scenario: A level on create
+
+- **WHEN** a member creates a task at `restricted` while their ceiling is `confidential`
+- **THEN** the task is refused as forbidden
+
+### Requirement: Re-granting keeps the ceiling
+
+Granting a subject again SHALL keep the ceiling its grant holds unless the new grant names one, and changing a
+member's tenant role SHALL keep their own ceiling.
+
+#### Scenario: A role change
+
+- **WHEN** a member with ceiling `public` is made a viewer
+- **THEN** their ceiling is still `public`
+
+### Requirement: Levels are shown only while on
+
+While the flag is on, a task SHALL carry its `level`, a project its `default_level`, grants, members, tokens, SSO
+and SCIM mappings their `ceiling`, a tenant its `role_ceilings`, and `whoami` the caller's `ceilings`. While it is
+off none of them SHALL be shown, and a `level` filter term SHALL be ignored.
+
+#### Scenario: Off
+
+- **WHEN** the flag is off and a task is read
+- **THEN** the answer carries no `level`

@@ -129,15 +129,17 @@ func setUserRole(ctx context.Context, tx store.Tx, actorID string, role core.Rol
 	if !role.Valid() {
 		return core.Invalid("role %q must be %q, %q or %q", role, core.RoleViewer, core.RoleMember, core.RoleAdmin)
 	}
-	switch _, err := tx.GetMember(ctx, actorID); {
+	ceiling := core.AccessLevel("")
+	switch mem, err := tx.GetMember(ctx, actorID); {
 	case err == nil:
+		ceiling = mem.Ceiling
 		if err := tx.RemoveMember(ctx, actorID); err != nil {
 			return err
 		}
 	case !core.IsKind(err, core.KindNotFound):
 		return err
 	}
-	return tx.AddMember(ctx, &core.Membership{ActorID: actorID, Role: role})
+	return tx.AddMember(ctx, &core.Membership{ActorID: actorID, Role: role, Ceiling: ceiling})
 }
 
 // userCursor addresses the position just after this user in the ordering.

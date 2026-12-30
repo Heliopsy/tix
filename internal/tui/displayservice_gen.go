@@ -1157,9 +1157,21 @@ func (s displayService) SetGroupPref(a0 context.Context, a1 string, a2 string, a
 	return output.ForDisplayText(r0), r1
 }
 
+// SetMemberCeiling returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) SetMemberCeiling(a0 context.Context, a1 string, a2 core.MemberCeilingInput) (*core.Membership, error) {
+	r0, r1 := s.Service.SetMemberCeiling(a0, a1, a2)
+	return output.ForDisplayText(r0), r1
+}
+
 // SetProjectRestricted returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) SetProjectRestricted(a0 context.Context, a1 string, a2 core.ProjectRestrictionInput) (*core.Project, error) {
 	r0, r1 := s.Service.SetProjectRestricted(a0, a1, a2)
+	return output.ForDisplayText(r0), r1
+}
+
+// SetTaskLevel returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) SetTaskLevel(a0 context.Context, a1 core.TaskRef, a2 core.TaskLevelInput) (*core.Task, error) {
+	r0, r1 := s.Service.SetTaskLevel(a0, a1, a2)
 	return output.ForDisplayText(r0), r1
 }
 
