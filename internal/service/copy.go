@@ -137,6 +137,10 @@ func (c *copier) copyOne(ctx context.Context, src *core.Task, root bool) error {
 	if err != nil {
 		return fmt.Errorf("copying %s: %w", src.Ref, err)
 	}
+	if c.m.actor.Levels.Hides(c.project.ID, src.Level) {
+		return core.Forbidden("task %q is above your access level in project %q, so it cannot be copied there",
+			src.Ref, c.project.Key).WithDetail(core.DetailField, "project_ref")
+	}
 	seq, err := c.m.tx.NextSeq(ctx, c.project.ID)
 	if err != nil {
 		return err
@@ -144,6 +148,7 @@ func (c *copier) copyOne(ctx context.Context, src *core.Task, root bool) error {
 	task := &core.Task{
 		ProjectID:       c.project.ID,
 		Seq:             seq,
+		Level:           src.Level,
 		ParentID:        c.parentOf(src, root),
 		Title:           src.Title,
 		Body:            src.Body,

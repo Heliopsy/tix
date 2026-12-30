@@ -117,6 +117,9 @@ type InboxFilter struct {
 	// HiddenProjectIDs are projects whose tasks' items the reader may not
 	// see. The service sets it from the reader's grants, never from the wire.
 	HiddenProjectIDs []string `json:"-" yaml:"-"`
+	// Ceilings leave out items about a task above the reader's ceiling. The
+	// service sets it, never the wire.
+	Ceilings *LevelCeilings `json:"-" yaml:"-"`
 }
 
 // InboxCount is how many of the caller's items are unread.

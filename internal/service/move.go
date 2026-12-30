@@ -49,6 +49,10 @@ func (l *Local) moveTask(ctx context.Context, ref core.TaskRef, in core.MoveTask
 		if _, err := l.authorize(ctx, authz.ActionTaskCreate, authz.Resource{ProjectID: target.ID}); err != nil {
 			return err
 		}
+		if m.actor.Levels.Hides(target.ID, source.Level) {
+			return core.Forbidden("task %q is above your access level in project %q, so it cannot move there",
+				source.Ref, target.Key).WithDetail(core.DetailField, "project_ref")
+		}
 		if source.ClaimedAtTime(m.now) && source.ClaimedByActorID != m.actor.ID {
 			return core.Conflict("task %q is claimed by somebody else; it moves once the claim is released",
 				source.Ref).WithDetail("claimed_by", source.ClaimedByActorID)

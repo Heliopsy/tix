@@ -151,6 +151,7 @@ func (m *mutation) deliverInbox(ctx context.Context) error {
 	first := notes[best[order[0]]].task
 	m.Event(core.EventInboxUpdated, inboxSubject, first.ID, first.ProjectID,
 		map[string]any{"recipients": recipients, "ref": first.Ref, "task_id": first.ID})
+	m.events[len(m.events)-1].TaskID = first.ID
 	return nil
 }
 
@@ -158,6 +159,7 @@ func (m *mutation) deliverInbox(ctx context.Context) error {
 func (m *mutation) eligibleNotes(ctx context.Context) ([]inboxNote, error) {
 	known := map[string]bool{}
 	sees := map[string]core.ProjectScopes{}
+	levels := map[string]*core.LevelCeilings{}
 	var ids []string
 	for _, n := range m.notes {
 		if n.recipient == m.actor.ID || n.recipient == systemActorID || n.task == nil {
@@ -172,6 +174,9 @@ func (m *mutation) eligibleNotes(ctx context.Context) ([]inboxNote, error) {
 			known[n.recipient] = true
 			ids = append(ids, n.recipient)
 			if sees[n.recipient], err = recipientProjects(ctx, m.tx, a); err != nil {
+				return nil, err
+			}
+			if levels[n.recipient], _, err = m.local.levelsIn(ctx, m.tx, a); err != nil {
 				return nil, err
 			}
 		case core.IsKind(err, core.KindNotFound):
@@ -192,7 +197,7 @@ func (m *mutation) eligibleNotes(ctx context.Context) ([]inboxNote, error) {
 		if (core.InboxPrefs{Muted: mutes[n.recipient]}).Mutes(n.kind) {
 			continue
 		}
-		if sees[n.recipient].Hides(n.task.ProjectID) {
+		if sees[n.recipient].Hides(n.task.ProjectID) || levels[n.recipient].Hides(n.task.ProjectID, n.task.Level) {
 			continue
 		}
 		out = append(out, n)
@@ -279,6 +284,7 @@ func (l *Local) ListInbox(ctx context.Context, f core.InboxFilter) ([]core.Inbox
 	out := []core.InboxItem{}
 	err = l.read(ctx, actor, func(tx store.Tx) error {
 		f.HiddenProjectIDs = actor.Projects.Hidden()
+		f.Ceilings = actor.Levels
 		items, err := tx.ListInbox(ctx, actor.ID, f)
 		if err != nil {
 			return err
@@ -368,7 +374,7 @@ func (l *Local) CountInbox(ctx context.Context) (*core.InboxCount, error) {
 	}
 	out := &core.InboxCount{}
 	err = l.read(ctx, actor, func(tx store.Tx) error {
-		n, err := tx.CountUnreadInbox(ctx, actor.ID, actor.Projects.Hidden())
+		n, err := tx.CountUnreadInbox(ctx, actor.ID, actor.Projects.Hidden(), actor.Levels)
 		out.Unread = n
 		return err
 	})
@@ -401,6 +407,9 @@ func (l *Local) markInboxItem(ctx context.Context, id string, read bool) (*core.
 	err = l.write(ctx, actor, func(m *mutation) error {
 		item, err := m.tx.GetInboxItem(ctx, actor.ID, id)
 		if err != nil {
+			return err
+		}
+		if err := hideUnseenItem(ctx, m.tx, actor, item); err != nil {
 			return err
 		}
 		before := *item
@@ -534,4 +543,21 @@ func sameKinds(a, b []core.InboxKind) bool {
 		}
 	}
 	return true
+}
+
+// hideUnseenItem answers an item about a task the reader may not see now,
+// in a hidden project or above its ceiling, as the not-found an unknown
+// identifier gets.
+func hideUnseenItem(ctx context.Context, tx store.Tx, actor *core.Actor, item *core.InboxItem) error {
+	if item.TaskID == "" || actor.ReadsEveryProject() {
+		return nil
+	}
+	homes, err := tx.TaskHomes(ctx, []string{item.TaskID})
+	if err != nil {
+		return err
+	}
+	if home, ok := homes[item.TaskID]; ok && actor.HidesTask(home.ProjectID, home.Level) {
+		return core.NotFound("inbox item %q", item.ID)
+	}
+	return nil
 }

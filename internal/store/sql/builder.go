@@ -468,7 +468,7 @@ func ScopedTables() []string {
 		"task_templates", "housekeeping_policies", "user_invites", "idempotency_keys",
 		"sso_providers", "user_identities", "sso_assertions", "sso_handoffs", "pairings",
 		"scim_config", "scim_users", "scim_groups", "scim_group_members", "scim_group_roles",
-		"project_grants", "actor_sso_groups", "tenant_features",
+		"project_grants", "actor_sso_groups", "tenant_features", "tenant_role_ceilings",
 	}
 	return all
 }

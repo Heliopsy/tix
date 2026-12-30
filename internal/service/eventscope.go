@@ -43,13 +43,19 @@ func EventConfined(a *core.Actor, e core.Event) bool {
 	return a != nil && !a.ReadsEveryProject() && len(farEnds(e)) > 0
 }
 
+// EventHome is where a task an event names lives, and how sensitive it is.
+type EventHome struct {
+	ProjectID string
+	Level     core.AccessLevel
+}
+
 // EventHomes resolves the project of every task, or task of a comment, the
 // events name beyond their subjects, keyed by the reference or ID as the
 // payload carries it. A name that resolves to nothing is left out, so the
 // field naming it is removed. Each distinct name is read once, and the
 // comments' tasks in one batch.
-func EventHomes(ctx context.Context, tx store.Tx, events []core.Event) (map[string]string, error) {
-	homes := map[string]string{}
+func EventHomes(ctx context.Context, tx store.Tx, events []core.Event) (map[string]EventHome, error) {
+	homes := map[string]EventHome{}
 	commentTask := map[string]string{}
 	for _, e := range events {
 		for _, end := range farEnds(e) {
@@ -75,7 +81,7 @@ func EventHomes(ctx context.Context, tx store.Tx, events []core.Event) (map[stri
 			task, err := taskByRef(ctx, tx, name)
 			switch {
 			case err == nil:
-				homes[name] = task.ProjectID
+				homes[name] = EventHome{ProjectID: task.ProjectID, Level: task.Level}
 			case !core.IsKind(err, core.KindNotFound) && !core.IsKind(err, core.KindInvalid):
 				return nil, err
 			}
@@ -94,7 +100,7 @@ func EventHomes(ctx context.Context, tx store.Tx, events []core.Event) (map[stri
 	}
 	for comment, taskID := range commentTask {
 		if home, ok := tasks[taskID]; ok {
-			homes[comment] = home.ProjectID
+			homes[comment] = EventHome{ProjectID: home.ProjectID, Level: home.Level}
 		}
 	}
 	return homes, nil
@@ -105,7 +111,7 @@ func EventHomes(ctx context.Context, tx store.Tx, events []core.Event) (map[stri
 // event itself is kept, so the history of the task it can read still says
 // what happened, just not to what. e is never modified, since one event is
 // shared by every connection it fans out to.
-func ConfineEvent(a *core.Actor, e core.Event, homes map[string]string) core.Event {
+func ConfineEvent(a *core.Actor, e core.Event, homes map[string]EventHome) core.Event {
 	if !EventConfined(a, e) {
 		return e
 	}
@@ -116,7 +122,7 @@ func ConfineEvent(a *core.Actor, e core.Event, homes map[string]string) core.Eve
 			continue
 		}
 		if s, _ := name.(string); s != "" {
-			if home, found := homes[s]; found && !a.HidesProject(home) {
+			if home, found := homes[s]; found && !a.HidesTask(home.ProjectID, home.Level) {
 				continue
 			}
 		}
@@ -149,7 +155,7 @@ func (l *Local) confineEvents(ctx context.Context, actor *core.Actor, events []c
 	if len(named) == 0 {
 		return nil
 	}
-	var homes map[string]string
+	var homes map[string]EventHome
 	if err := l.read(ctx, actor, func(tx store.Tx) error {
 		var err error
 		homes, err = EventHomes(ctx, tx, named)

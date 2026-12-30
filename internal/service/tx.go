@@ -99,6 +99,61 @@ func (m *mutation) Audit(action, subjectType, subjectID string, before, after an
 		m.audits[len(m.audits)-1].ProjectID = subjectID
 	}
 	m.audits[len(m.audits)-1].TaskID = auditTaskID(subjectType, subjectID, a, b)
+	m.audits[len(m.audits)-1].Level = snapshotLevel(after, before)
+	return nil
+}
+
+// snapshotLevel is the level of the task a snapshot is, empty for anything
+// else. It is what an entry about a task purged in the same change keeps.
+func snapshotLevel(snapshots ...any) core.AccessLevel {
+	for _, v := range snapshots {
+		switch t := v.(type) {
+		case core.Task:
+			return t.Level
+		case *core.Task:
+			if t != nil {
+				return t.Level
+			}
+		}
+	}
+	return ""
+}
+
+// stampLevels gives every queued audit entry and event about a task the
+// level that task holds once this change is made, so a reader below it
+// never reads them. A task gone by then keeps the level of its snapshot.
+func (m *mutation) stampLevels(ctx context.Context) error {
+	var ids []string
+	for _, a := range m.audits {
+		if a.TaskID != "" {
+			ids = append(ids, a.TaskID)
+		}
+	}
+	for _, e := range m.events {
+		if e.TaskID == "" && e.SubjectType == "task" {
+			e.TaskID = e.SubjectID
+		}
+		if e.TaskID != "" {
+			ids = append(ids, e.TaskID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	homes, err := m.tx.TaskHomes(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, a := range m.audits {
+		if home, ok := homes[a.TaskID]; ok {
+			a.Level = home.Level
+		}
+	}
+	for _, e := range m.events {
+		if home, ok := homes[e.TaskID]; ok {
+			e.Level = home.Level
+		}
+	}
 	return nil
 }
 
@@ -127,8 +182,10 @@ func (m *mutation) Record(action string, typ core.EventType, subjectType, subjec
 	if err := m.Audit(action, subjectType, subjectID, before, after); err != nil {
 		return err
 	}
-	m.audits[len(m.audits)-1].ProjectID = projectID
+	entry := m.audits[len(m.audits)-1]
+	entry.ProjectID = projectID
 	m.Event(typ, subjectType, subjectID, projectID, withRef(payload, before, after))
+	m.events[len(m.events)-1].TaskID, m.events[len(m.events)-1].Level = entry.TaskID, entry.Level
 	return nil
 }
 
@@ -179,12 +236,15 @@ func (m *mutation) flush(ctx context.Context) error {
 	if err := m.deliverInbox(ctx); err != nil {
 		return err
 	}
+	if err := m.stampLevels(ctx); err != nil {
+		return err
+	}
 	for _, a := range m.audits {
 		if err := m.tx.AppendAudit(ctx, a); err != nil {
 			return err
 		}
 	}
-	q := &hookQueue{Tx: m.tx}
+	q := &hookQueue{Tx: m.tx, local: m.local}
 	for _, e := range m.events {
 		if err := outbox.Append(ctx, m.tx, m.local.ids, m.now, e); err != nil {
 			return err
@@ -192,7 +252,7 @@ func (m *mutation) flush(ctx context.Context) error {
 		if m.local.hooks == HookOff {
 			continue
 		}
-		n, err := webhook.Enqueue(ctx, q, *e)
+		n, err := webhook.Enqueue(ctx, sightedQueue{hookQueue: q, event: *e}, *e)
 		if err != nil {
 			return err
 		}

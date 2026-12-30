@@ -597,6 +597,10 @@ func (i *taskImport) create(ctx context.Context, m *mutation, row *importRow, f 
 		row.out.Action = core.ImportRowError
 		return nil
 	}
+	level, err := levelOfNewTask(ctx, m.tx, i.actor, i.project.ID)
+	if err != nil {
+		return err
+	}
 	seq, err := m.tx.NextSeq(ctx, i.project.ID)
 	if err != nil {
 		return err
@@ -608,7 +612,7 @@ func (i *taskImport) create(ctx context.Context, m *mutation, row *importRow, f 
 	task := &core.Task{
 		ProjectID: i.project.ID, Seq: seq, Title: d.Title, Body: d.Body, Status: f.status,
 		Priority: priority, AssigneeActorID: f.assignee, CreatorActorID: i.actor.ID,
-		DueAt: d.Due, CustomFields: custom, Recurrence: f.recurrence,
+		DueAt: d.Due, CustomFields: custom, Recurrence: f.recurrence, Level: level,
 	}
 	if i.workflow.IsTerminal(task.Status) {
 		completed := m.now

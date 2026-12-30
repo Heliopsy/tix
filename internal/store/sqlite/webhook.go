@@ -14,7 +14,7 @@ import (
 )
 
 var webhookColumns = []string{
-	"id", "tenant_id", "url", "secret", "event_types", "active", "created_at",
+	"id", "tenant_id", "url", "secret", "event_types", "active", "created_at", "created_by",
 }
 
 func scanWebhook(s scanner) (core.WebhookEndpoint, error) {
@@ -24,7 +24,7 @@ func scanWebhook(s scanner) (core.WebhookEndpoint, error) {
 		active  int64
 		created sql.NullString
 	)
-	if err := s.Scan(&e.ID, &e.TenantID, &e.URL, &e.Secret, &types, &active, &created); err != nil {
+	if err := s.Scan(&e.ID, &e.TenantID, &e.URL, &e.Secret, &types, &active, &created, &e.CreatedBy); err != nil {
 		return core.WebhookEndpoint{}, mapErr(err, "scanning webhook endpoint")
 	}
 	e.Active = sqlb.Bool(active)
@@ -83,6 +83,7 @@ func (t *tx) PutWebhook(ctx context.Context, e *core.WebhookEndpoint) error {
 		Set("secret", secret).
 		Set("event_types", types).
 		Set("active", sqlb.BoolInt(e.Active)).
+		Set("created_by", e.CreatedBy).
 		Set("created_at", sqlb.TimeText(e.CreatedAt))
 	_, err = t.execInsert(ctx, ins, "creating webhook %q", e.URL)
 	return err

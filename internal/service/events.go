@@ -110,6 +110,9 @@ func MayReceiveEvent(a *core.Actor, e core.Event) bool {
 	if need, ok := subjectScope[e.SubjectType]; ok && !a.HasScope(need) {
 		return false
 	}
+	if a.Levels.Hides(e.ProjectID, e.Level) {
+		return false
+	}
 	if a.ScopedToProject() {
 		return a.ProjectID == e.ProjectID
 	}

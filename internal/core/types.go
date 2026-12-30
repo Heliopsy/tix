@@ -277,6 +277,9 @@ type APIToken struct {
 	// standing and current role bound what the token may do. Absent on a
 	// person's own token and on one the shell holding the database minted.
 	IssuedBy string `json:"issued_by,omitempty" yaml:"issued_by,omitempty"`
+	// Ceiling is the highest task access level the token reaches, below
+	// whatever its actor reaches. Empty means no cap of its own.
+	Ceiling AccessLevel `json:"-" yaml:"-"`
 }
 
 // Active reports whether the token may still authenticate at time now.
@@ -321,6 +324,8 @@ type Project struct {
 	Description string `json:"description,omitempty" yaml:"description,omitempty"`
 	// WorkflowID is the ID of the workflow the project's tasks follow.
 	WorkflowID string `json:"workflow_id" yaml:"workflow_id"`
+	// DefaultLevel is the access level the project gives a new task.
+	DefaultLevel AccessLevel `json:"-" yaml:"-"`
 
 	// Color is the project's colour: a palette name or a custom #rrggbb
 	// value. Empty means the project has none.
@@ -713,6 +718,9 @@ type Task struct {
 	// Ref is the human reference, the project key and Seq such as "INFRA-42".
 	// Anywhere a task is named, Ref or ID is accepted.
 	Ref string `json:"ref" yaml:"ref"`
+	// Level is the task's access level. A reader whose ceiling in the
+	// project is lower finds the task missing.
+	Level AccessLevel `json:"-" yaml:"-"`
 
 	// ParentID is the ID of the task this one is a subtask of. Empty for a top-
 	// level task, and when the reader may not read the parent.
@@ -1261,6 +1269,12 @@ type Event struct {
 	// Payload carries event-specific details, including the subject's ref when
 	// it has one.
 	Payload map[string]any `json:"payload,omitempty" yaml:"payload,omitempty"`
+	// TaskID is the task the event is about, when there is one. Never
+	// serialised.
+	TaskID string `json:"-" yaml:"-"`
+	// Level is the access level of that task, so a subscriber below it
+	// never receives the event. Never serialised.
+	Level AccessLevel `json:"-" yaml:"-"`
 	// Via is the access channel the change arrived through: its kind and the
 	// token's name. Network details stay in the audit log.
 	Via *Via `json:"via,omitempty" yaml:"via,omitempty"`
@@ -1301,6 +1315,9 @@ type AuditEntry struct {
 	// TaskID is the task the entry is about: the task itself, or the task a
 	// comment or artifact hangs off. Absent for any other record.
 	TaskID string `json:"task_id,omitempty" yaml:"task_id,omitempty"`
+	// Level is the access level of that task, kept with the entry so a
+	// reader below it never reads the entry.
+	Level AccessLevel `json:"-" yaml:"-"`
 	// Display is the entry as a person reads it, present when the listing
 	// asked for it.
 	Display *AuditDisplay `json:"display,omitempty" yaml:"display,omitempty"`
@@ -1324,6 +1341,10 @@ type WebhookEndpoint struct {
 	Active bool `json:"active" yaml:"active"`
 	// CreatedAt is when the endpoint was registered, RFC 3339.
 	CreatedAt time.Time `json:"created_at" yaml:"created_at"`
+	// CreatedBy is the actor who registered the endpoint, whose sight decides
+	// which task events it is sent. Empty on an endpoint registered before
+	// it was recorded, which is sent every event. Never serialised.
+	CreatedBy string `json:"-" yaml:"-"`
 }
 
 // IssuedWebhook is an endpoint as PutWebhook answers it: the only answer that

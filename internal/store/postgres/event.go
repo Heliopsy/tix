@@ -15,7 +15,7 @@ import (
 
 var eventColumns = []string{
 	"seq", "id", "tenant_id", "type", "project_id", "subject_type", "subject_id",
-	"actor_id", "payload", "via_kind", "via_detail", "occurred_at",
+	"actor_id", "payload", "via_kind", "via_detail", "occurred_at", "task_id", "access_level",
 }
 
 func scanEvent(s scanner) (core.Event, error) {
@@ -26,10 +26,11 @@ func scanEvent(s scanner) (core.Event, error) {
 		payload  string
 		viaKind  string
 		viaJSON  sql.NullString
+		level    int
 		occurred sql.NullTime
 	)
 	if err := s.Scan(&e.Seq, &e.ID, &e.TenantID, &e.Type, &project, &e.SubjectType,
-		&e.SubjectID, &actor, &payload, &viaKind, &viaJSON, &occurred); err != nil {
+		&e.SubjectID, &actor, &payload, &viaKind, &viaJSON, &occurred, &e.TaskID, &level); err != nil {
 		return core.Event{}, mapErr(err, "scanning event")
 	}
 	via, err := sqlb.ScanVia(viaKind, viaJSON)
@@ -37,6 +38,7 @@ func scanEvent(s scanner) (core.Event, error) {
 		return core.Event{}, err
 	}
 	e.Via = &via
+	e.Level = core.LevelAt(level)
 	e.ProjectID = text(project)
 	e.ActorID = text(actor)
 	if err := sqlb.ParseJSON(payload, &e.Payload); err != nil {
@@ -78,6 +80,8 @@ func (t *tx) AppendEvent(ctx context.Context, e *core.Event) error {
 		Set("payload", payload).
 		Set("via_kind", sqlb.ViaKindText(via)).
 		Set("via_detail", viaDetail).
+		Set("task_id", e.TaskID).
+		Set("access_level", e.Level.Rank()).
 		Set("occurred_at", timeArg(e.OccurredAt))
 	if err := t.insertReturning(ctx, ins, "seq", &e.Seq,
 		"appending event %q", string(e.Type)); err != nil {
@@ -187,6 +191,7 @@ func (t *tx) AppendAudit(ctx context.Context, e *core.AuditEntry) error {
 		Set("source", string(e.Source)).
 		Set("via_kind", string(e.Via.Kind)).
 		Set("via_token", e.Via.TokenName).
+		Set("access_level", e.Level.Rank()).
 		Set("via_detail", viaDetail).
 		Set("occurred_at", timeArg(e.OccurredAt)).
 		Set("project_id", e.ProjectID).
@@ -330,8 +335,8 @@ func (t *tx) CountEventsAfter(ctx context.Context, afterSeq int64) (int64, error
 
 // ListAuditValues lists the distinct non-empty values of actor_id or
 // via_token over the entries outside the hidden projects.
-func (t *tx) ListAuditValues(ctx context.Context, column string, hiddenProjectIDs []string, limit int) ([]string, error) {
-	b, err := sqlb.AuditValues(t.builder("audit_entries"), column, hiddenProjectIDs, limit)
+func (t *tx) ListAuditValues(ctx context.Context, column string, hiddenProjectIDs []string, ceilings *core.LevelCeilings, limit int) ([]string, error) {
+	b, err := sqlb.AuditValues(t.builder("audit_entries"), column, hiddenProjectIDs, ceilings, limit)
 	if err != nil {
 		return nil, err
 	}

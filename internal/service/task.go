@@ -82,6 +82,10 @@ func (l *Local) createTask(ctx context.Context, in core.CreateTaskInput) (*core.
 			parentID = parent.ID
 		}
 
+		level, err := levelOfNewTask(ctx, m.tx, actor, project.ID)
+		if err != nil {
+			return err
+		}
 		seq, err := m.tx.NextSeq(ctx, project.ID)
 		if err != nil {
 			return err
@@ -99,6 +103,7 @@ func (l *Local) createTask(ctx context.Context, in core.CreateTaskInput) (*core.
 		task := &core.Task{
 			ProjectID:       project.ID,
 			Seq:             seq,
+			Level:           level,
 			ParentID:        parentID,
 			Title:           in.Title,
 			Body:            in.Body,
@@ -208,6 +213,7 @@ func (l *Local) listTasks(ctx context.Context, f core.TaskFilter) (core.TaskPage
 		f.ProjectIDs = []string{actor.ProjectID}
 	}
 	f.HiddenProjectIDs = actor.Projects.Hidden()
+	f.Ceilings = actor.Levels
 	f.StarredBy = actor.ID
 	bindMe(&f, actor.ID)
 	if f.Snoozed == core.Either && !f.IncludeSnoozed {
@@ -995,6 +1001,7 @@ func (l *Local) authorizeTask(ctx context.Context, action authz.Action, task *co
 		TenantID:  task.TenantID,
 		ProjectID: task.ProjectID,
 		OwnerID:   task.CreatorActorID,
+		Level:     task.Level,
 	})
 	return l.unseenTask(ctx, task, err)
 }
@@ -1010,7 +1017,7 @@ func (l *Local) unseenTask(ctx context.Context, task *core.Task, err error) erro
 	if err2 != nil {
 		return err
 	}
-	if actor.HidesProject(task.ProjectID) {
+	if actor.HidesTask(task.ProjectID, task.Level) {
 		return core.NotFound("task %q", task.Ref)
 	}
 	return err

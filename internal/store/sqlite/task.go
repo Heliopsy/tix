@@ -25,7 +25,7 @@ var taskColumns = []string{
 	"tasks.recurrence", "tasks.recurrence_next_id", "tasks.copied_from_id", "tasks.lease",
 	"tasks.snoozed_until", "tasks.snoozed_by",
 	"tasks.custom_fields", "tasks.version", "tasks.created_at", "tasks.updated_at", "tasks.deleted_at",
-	"projects.key",
+	"tasks.access_level", "projects.key",
 }
 
 const projectJoin = "JOIN projects ON projects.id = tasks.project_id AND projects.tenant_id = tasks.tenant_id"
@@ -99,6 +99,7 @@ func scanTaskWith(s scanner, extra ...any) (core.Task, error) {
 		updated      sql.NullString
 		deleted      sql.NullString
 		projectKey   string
+		level        int
 	)
 	dests := []any{&t.ID, &t.TenantID, &t.ProjectID, &t.Seq, &parent,
 		&t.Title, &t.Body, &t.Status, &t.Priority,
@@ -108,7 +109,7 @@ func scanTaskWith(s scanner, extra ...any) (core.Task, error) {
 		&expiredAt, &expiredBy,
 		&t.Recurrence, &nextID, &copiedFrom, &leaseText,
 		&snoozed, &snoozedBy,
-		&custom, &t.Version, &created, &updated, &deleted, &projectKey}
+		&custom, &t.Version, &created, &updated, &deleted, &level, &projectKey}
 	if err := s.Scan(append(dests, extra...)...); err != nil {
 		return core.Task{}, mapErr(err, "scanning task")
 	}
@@ -121,6 +122,7 @@ func scanTaskWith(s scanner, extra ...any) (core.Task, error) {
 	t.CopiedFromID = sqlb.Text(copiedFrom)
 	t.SnoozedByActorID = sqlb.Text(snoozedBy)
 	t.Ref = projectKey + "-" + strconv.FormatInt(t.Seq, 10)
+	t.Level = core.LevelAt(level)
 
 	if err := sqlb.ParseJSON(custom, &t.CustomFields); err != nil {
 		return core.Task{}, core.Internal("decoding custom fields of task %q", t.ID).Wrap(err)
@@ -222,6 +224,7 @@ func (t *tx) CreateTask(ctx context.Context, task *core.Task) error {
 		Set("version", task.Version).
 		Set("created_at", sqlb.TimeText(task.CreatedAt)).
 		Set("updated_at", sqlb.TimeText(task.UpdatedAt)).
+		Set("access_level", task.Level.Rank()).
 		Set("deleted_at", sqlb.NullTimeText(task.DeletedAt))
 	if _, err := t.execInsert(ctx, ins, "creating task %q", task.Title); err != nil {
 		return err
@@ -459,6 +462,7 @@ func (t *tx) applyTaskFilter(b *sqlb.Builder, f core.TaskFilter) error {
 		b.WhereIn("tasks.project_id", f.ProjectIDs)
 	}
 	b.WhereNotIn("tasks.project_id", f.HiddenProjectIDs)
+	b.WhereWithinCeilings("tasks.access_level", "tasks.project_id", f.Ceilings)
 	if len(f.ProjectKeys) > 0 {
 		b.WhereIn("projects.key", f.ProjectKeys)
 	}
@@ -495,7 +499,7 @@ func (t *tx) applyTaskFilter(b *sqlb.Builder, f core.TaskFilter) error {
 		b.Where("tasks.parent_id = ?", f.ParentID)
 	}
 	if f.ParentIsNull {
-		rootOnly(b, f.RootWithin, f.HiddenProjectIDs)
+		rootOnly(b, f.RootWithin, f.HiddenProjectIDs, f.Ceilings)
 	}
 	switch f.Claimed {
 	case core.Yes:
@@ -662,7 +666,7 @@ func (t *tx) TaskHomes(ctx context.Context, taskIDs []string) (map[string]store.
 		return out, nil
 	}
 	b := t.builder("tasks").
-		Select("tasks.id", "tasks.project_id", "p.key || '-' || CAST(tasks.seq AS TEXT)").
+		Select("tasks.id", "tasks.project_id", "p.key || '-' || CAST(tasks.seq AS TEXT)", "tasks.access_level").
 		Join("JOIN projects p ON p.id = tasks.project_id AND p.tenant_id = tasks.tenant_id")
 	b.WhereIn("tasks.id", taskIDs)
 	rows, err := t.query(ctx, b, "reading task projects")
@@ -673,9 +677,11 @@ func (t *tx) TaskHomes(ctx context.Context, taskIDs []string) (map[string]store.
 	for rows.Next() {
 		var id string
 		var home store.TaskHome
-		if err := rows.Scan(&id, &home.ProjectID, &home.Ref); err != nil {
+		var level int
+		if err := rows.Scan(&id, &home.ProjectID, &home.Ref, &level); err != nil {
 			return nil, mapErr(err, "reading task projects")
 		}
+		home.Level = core.LevelAt(level)
 		out[id] = home
 	}
 	return out, mapRowsErr(rows, "reading task projects")
@@ -829,19 +835,24 @@ func (t *tx) Children(ctx context.Context, parentID string) ([]core.Task, error)
 // rootOnly keeps the tasks with no parent, and, when within names the
 // projects whose tasks count as parents, the tasks whose parent lies outside
 // them: their reader cannot see that parent, so to them the task is a root.
-func rootOnly(b *sqlb.Builder, within, hidden []string) {
+func rootOnly(b *sqlb.Builder, within, hidden []string, ceilings *core.LevelCeilings) {
+	var cond string
+	var args []any
 	switch {
 	case len(within) > 0:
-		b.Where("(tasks.parent_id IS NULL OR NOT EXISTS (SELECT 1 FROM tasks parent"+
-			" WHERE parent.tenant_id = tasks.tenant_id AND parent.id = tasks.parent_id"+
-			" AND parent.project_id IN ("+marksFor(within)+")))", argsFor(within)...)
+		cond, args = " AND parent.project_id IN ("+marksFor(within)+")", argsFor(within)
 	case len(hidden) > 0:
-		b.Where("(tasks.parent_id IS NULL OR NOT EXISTS (SELECT 1 FROM tasks parent"+
-			" WHERE parent.tenant_id = tasks.tenant_id AND parent.id = tasks.parent_id"+
-			" AND parent.project_id NOT IN ("+marksFor(hidden)+")))", argsFor(hidden)...)
-	default:
-		b.Where("tasks.parent_id IS NULL")
+		cond, args = " AND parent.project_id NOT IN ("+marksFor(hidden)+")", argsFor(hidden)
 	}
+	if lc, la := sqlb.CeilingsPredicate("parent.access_level", "parent.project_id", ceilings); lc != "" {
+		cond, args = cond+" AND "+lc, append(args, la...)
+	}
+	if cond == "" {
+		b.Where("tasks.parent_id IS NULL")
+		return
+	}
+	b.Where("(tasks.parent_id IS NULL OR NOT EXISTS (SELECT 1 FROM tasks parent"+
+		" WHERE parent.tenant_id = tasks.tenant_id AND parent.id = tasks.parent_id"+cond+"))", args...)
 }
 
 // marksFor is one placeholder per value, comma separated.

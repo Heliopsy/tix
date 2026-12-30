@@ -46,9 +46,21 @@ type FeatureRegistry struct {
 	flags []FeatureFlag
 }
 
+// FeatureTaskAccessLevels gates task access levels and the ceilings that
+// decide who reads them.
+const FeatureTaskAccessLevels Feature = "task-access-levels"
+
 // Features is every flag the product declares. A step that puts a feature
 // behind a flag adds its entry here, with a Feature constant beside it.
-var Features = MustFeatureRegistry()
+var Features = MustFeatureRegistry(
+	FeatureFlag{
+		Name: FeatureTaskAccessLevels,
+		Description: "Task access levels: each task carries a level, and roles, grants and tokens a ceiling " +
+			"that keeps tasks above it out of sight.",
+		Default: false,
+		Stage:   FeatureExperimental,
+	},
+)
 
 // featureName is the shape of a flag name: lowercase words joined by dashes.
 func featureName(name Feature) bool {

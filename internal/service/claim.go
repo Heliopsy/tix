@@ -257,10 +257,15 @@ func (l *Local) claimNextOnce(ctx context.Context, m *mutation, actor *core.Acto
 		return nil, err
 	}
 
+	ceilings, err := l.claimCeilings(ctx, m.tx, actor, holder)
+	if err != nil {
+		return nil, err
+	}
 	until := lease.Until(m.now, ttl)
 	taskID, ok, err := m.tx.ClaimNextTask(ctx, store.ClaimNextRow{
 		ProjectIDs:       projectIDs,
 		HiddenProjectIDs: excluded,
+		Ceilings:         ceilings,
 		Tags:             in.Tags,
 		Statuses:         statuses,
 		Terminal:         terminal,
@@ -655,6 +660,7 @@ func (l *Local) claimTarget(ctx context.Context, tx store.Tx, ref core.TaskRef) 
 		TenantID:  actor.TenantID,
 		ProjectID: task.ProjectID,
 		OwnerID:   task.CreatorActorID,
+		Level:     task.Level,
 	}); err != nil {
 		noteDenied(ctx, actor, err)
 		return nil, l.unseenTask(ctx, task, err)
@@ -827,4 +833,22 @@ func (l *Local) releasableStatus(ctx context.Context, tx store.Tx, wf *core.Work
 		return core.Forbidden("moving to %q requires scope %q", in.Status, transition.RequiresScope)
 	}
 	return l.requireDependenciesDone(ctx, tx, transition, task)
+}
+
+// claimCeilings are the levels a claim may draw from: the caller's, and the
+// holder's too when the caller claims for somebody else, so nobody is handed
+// a task they could not read.
+func (l *Local) claimCeilings(ctx context.Context, tx store.Tx, actor *core.Actor, holder string) (*core.LevelCeilings, error) {
+	if holder == "" || holder == actor.ID || !actor.LevelsOn {
+		return actor.Levels, nil
+	}
+	other, err := tx.GetActor(ctx, holder)
+	if err != nil {
+		return nil, err
+	}
+	theirs, _, err := l.levelsIn(ctx, tx, other)
+	if err != nil {
+		return nil, err
+	}
+	return actor.Levels.Narrow(theirs), nil
 }

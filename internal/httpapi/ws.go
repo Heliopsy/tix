@@ -338,7 +338,7 @@ func (s *EventStream) replay(ctx context.Context, c *wsConn, sub *subscription) 
 
 // homesFor resolves, in one read, the far-end tasks of the replayed events
 // the connection would be shown less of, and reads nothing when there are none.
-func (s *EventStream) homesFor(ctx context.Context, c *wsConn, events []core.Event) map[string]string {
+func (s *EventStream) homesFor(ctx context.Context, c *wsConn, events []core.Event) map[string]service.EventHome {
 	r, ok := s.log.(EventHomeReader)
 	if !ok {
 		return nil

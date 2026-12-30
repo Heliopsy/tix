@@ -49,7 +49,8 @@ func TestTheFeatureFlagsScreenTurnsAFlagOnAndBack(t *testing.T) {
 
 func TestTheFeatureFlagsScreenSaysWhenNoFlagIsDeclared(t *testing.T) {
 	t.Parallel()
-	page := newFixture(t).as("alice").page("/admin/features")
+	f := newFixtureService(t, []service.Option{service.WithFeatureRegistry(core.MustFeatureRegistry())})
+	page := f.as("alice").page("/admin/features")
 	if body := between(t, page, `<section id="features"`, "</section>"); !strings.Contains(body, "declares no feature flags yet") {
 		t.Errorf("the empty screen says nothing:\n%s", body)
 	}
