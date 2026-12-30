@@ -27,6 +27,7 @@ func init() {
 		"%s updated %s on %s":                  "%s a mis à jour %s de %s",
 		"The claim on %s expired":              "La prise en charge de %s a expiré",
 
+		"Access explain":           "Accès : expliquer",
 		"Actor avatar remove":      "Acteur : retrait de l’avatar",
 		"Actor avatar set":         "Acteur : définition de l’avatar",
 		"Actor create":             "Acteur : création",

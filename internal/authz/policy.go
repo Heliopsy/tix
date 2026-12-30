@@ -29,14 +29,30 @@ func New() Policy { return Policy{} }
 
 // Can returns nil when the actor may perform the action on the resource.
 func (p Policy) Can(actor *core.Actor, action Action, res Resource) error {
+	return p.decide(actor, action, res, nil)
+}
+
+// Explain is Can with the trace of every check it read, in the order it read
+// them. A check after the first refusal is still read and recorded, so the
+// trace lists every factor that would refuse, while the error stays the one
+// Can returns.
+func (p Policy) Explain(actor *core.Actor, action Action, res Resource) Decision {
+	t := &trail{}
+	err := p.decide(actor, action, res, t)
+	return Decision{Err: err, Steps: t.steps}
+}
+
+// decide is the one decision Can and Explain share. With t nil it stops at
+// the first refusal; with a trail it records each check and goes on.
+func (p Policy) decide(actor *core.Actor, action Action, res Resource, t *trail) error {
 	if actor == nil {
 		return core.Unauthenticated("no authenticated actor")
 	}
 	if action == ActionGlobalAdmin {
-		return p.deny(action, res, "global admin is decided by CanGlobal, not by a scope")
+		return t.end(StepAction, p.deny(action, res, "global admin is decided by CanGlobal, not by a scope"))
 	}
 	if action == ActionAccountRead {
-		return p.deny(action, res, "reading an account is decided by CanReadAccount, not by a role")
+		return t.end(StepAction, p.deny(action, res, "reading an account is decided by CanReadAccount, not by a role"))
 	}
 	if res.TenantID != "" && res.TenantID != actor.TenantID {
 		return core.NotFound("resource not found")
@@ -44,42 +60,72 @@ func (p Policy) Can(actor *core.Actor, action Action, res Resource) error {
 	if actor.ScopedToProject() {
 		switch {
 		case !action.ProjectConfinable():
-			return p.deny(action, res, "token is pinned to a project and this action is not confined to one")
+			if err := p.deny(action, res, "token is pinned to a project and this action is not confined to one"); t.refuse(StepPin, err) {
+				return err
+			}
 		case res.ProjectID != "" && res.ProjectID != actor.ProjectID:
-			return p.deny(action, res, "token is restricted to another project")
+			if err := p.deny(action, res, "token is restricted to another project"); t.refuse(StepPin, err) {
+				return err
+			}
+		default:
+			t.pass(StepPin, "the token is pinned to this project")
 		}
 	}
 	scope, ok := action.Scope()
 	if !ok {
-		return p.deny(action, res, "unknown action")
+		return t.end(StepAction, p.deny(action, res, "unknown action"))
 	}
-	if everyProject[action] && !actor.ReadsEveryProject() {
-		return p.deny(action, Resource{TenantID: res.TenantID}, "this reaches every project of the tenant, and some are not visible to this actor")
+	if everyProject[action] {
+		if !actor.ReadsEveryProject() {
+			if err := p.deny(action, Resource{TenantID: res.TenantID},
+				"this reaches every project of the tenant, and some are not visible to this actor"); t.refuse(StepEveryProject, err) {
+				return err
+			}
+		} else {
+			t.pass(StepEveryProject, "nothing in the tenant is hidden from this actor")
+		}
 	}
-	if res.Level != "" && actor.Levels.Hides(res.ProjectID, res.Level) {
-		return p.deny(action, Resource{TenantID: res.TenantID}, "the task is not visible to this actor")
+	switch {
+	case res.Level == "":
+	case actor.Levels.Hides(res.ProjectID, res.Level):
+		if err := p.deny(action, Resource{TenantID: res.TenantID}, "the task is not visible to this actor"); t.refuse(StepLevel, err) {
+			return err
+		}
+	default:
+		t.pass(StepLevel, "the task's level is within the actor's ceiling")
 	}
-	if res.Facts != nil && !actor.Sight.Admits(*res.Facts) {
-		return p.deny(action, Resource{TenantID: res.TenantID}, "the task is outside this actor's visibility mode")
+	switch {
+	case res.Facts == nil:
+	case !actor.Sight.Admits(*res.Facts):
+		if err := p.deny(action, Resource{TenantID: res.TenantID},
+			"the task is outside this actor's visibility mode"); t.refuse(StepVisibility, err) {
+			return err
+		}
+	default:
+		t.pass(StepVisibility, "the actor's visibility mode admits the task")
 	}
 	if held, granted := actor.Projects[res.ProjectID]; granted && res.ProjectID != "" {
 		if actor.Projects.Hides(res.ProjectID) {
-			return p.deny(action, Resource{TenantID: res.TenantID}, "the project is not visible to this actor")
+			if err := p.deny(action, Resource{TenantID: res.TenantID}, "the project is not visible to this actor"); t.refuse(StepProject, err) {
+				return err
+			}
+		} else {
+			t.pass(StepProject, "a grant or restriction decides the project, and it is visible")
 		}
 		if action.ProjectGranted() {
 			if !slices.Contains(held, scope) {
-				return p.deny(action, res, "the actor's role in this project does not carry the required scope")
+				return t.end(StepProjectRole, p.deny(action, res, "the actor's role in this project does not carry the required scope"))
 			}
-			return nil
+			return t.allow(StepProjectRole, "the actor's role in this project carries the required scope")
 		}
 	}
 	if res.ProjectID == "" && action.ProjectGranted() && grantedAnywhere(actor, scope) {
-		return nil
+		return t.allow(StepProjectRole, "a grant carries the required scope in some project")
 	}
 	if !actor.HasScope(scope) {
-		return p.deny(action, res, "missing required scope")
+		return t.end(StepScope, p.deny(action, res, "missing required scope"))
 	}
-	return nil
+	return t.allow(StepScope, "the actor holds the required scope")
 }
 
 // everyProject are the actions that reach every project's work at once and
@@ -405,24 +451,47 @@ type ProjectStanding struct {
 	Granted []core.Scope
 }
 
+// RoleSource is which rule of a standing decides a project's role.
+type RoleSource string
+
+// Role sources, in the order a standing tries them.
+const (
+	// RoleFromAdmin is a tenant admin, whom no grant or restriction decides.
+	RoleFromAdmin RoleSource = "admin"
+	// RoleFromDirect is a grant to the actor itself.
+	RoleFromDirect RoleSource = "direct"
+	// RoleFromGroup is the highest grant to a group the actor is in.
+	RoleFromGroup RoleSource = "group"
+	// RoleFromRestricted is a restricted project nothing grants the actor.
+	RoleFromRestricted RoleSource = "restricted"
+	// RoleFromTenant is a project nothing decides, left to the tenant role.
+	RoleFromTenant RoleSource = "tenant"
+)
+
 // ProjectRole is the role that decides the actor's authority in a project,
 // and whether one does at all: a grant to the actor, else the highest grant
 // to its groups, else none on a restricted project. A tenant admin is never
 // decided by one.
 func (st ProjectStanding) ProjectRole(projectID string) (core.ProjectRole, bool) {
+	role, from := st.Decides(projectID)
+	return role, from != RoleFromAdmin && from != RoleFromTenant
+}
+
+// Decides is ProjectRole together with the rule that decided it.
+func (st ProjectStanding) Decides(projectID string) (core.ProjectRole, RoleSource) {
 	if st.TenantAdmin {
-		return "", false
+		return "", RoleFromAdmin
 	}
 	if r, ok := st.Direct[projectID]; ok {
-		return r, true
+		return r, RoleFromDirect
 	}
 	if r, ok := st.Groups[projectID]; ok {
-		return r, true
+		return r, RoleFromGroup
 	}
 	if slices.Contains(st.Restricted, projectID) {
-		return core.ProjectRoleNone, true
+		return core.ProjectRoleNone, RoleFromRestricted
 	}
-	return "", false
+	return "", RoleFromTenant
 }
 
 // ProjectScopes is what the actor holds in each project a grant or a

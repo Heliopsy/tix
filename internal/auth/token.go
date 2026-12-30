@@ -188,16 +188,7 @@ func (v *TokenVerifier) verify(ctx context.Context, value string, accept func(*c
 			return nil, core.Internal("recording token use").Wrap(err)
 		}
 	}
-	return &core.Actor{
-		ID:        tok.ActorID,
-		TenantID:  tok.TenantID,
-		Kind:      core.ActorAgent,
-		Handle:    tok.Name,
-		Scopes:    slices.Clone(tok.Scopes),
-		TokenID:   tok.ID,
-		TokenName: tok.Name,
-		ProjectID: tok.ProjectID,
-	}, nil
+	return core.TokenActor(tok), nil
 }
 
 // inactiveTokenReason tells a revoked token from an expired one. A token both

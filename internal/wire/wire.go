@@ -21,6 +21,8 @@ const (
 	RouteReady  = "/readyz"
 
 	RouteWhoAmI = APIPrefix + "/whoami"
+	// RouteAccessExplain explains whether a subject may act on a target.
+	RouteAccessExplain = APIPrefix + "/access/explain"
 
 	// RouteRelease reports the running version, the newest published
 	// release and the bundled changelog, as the browser's release screen does.

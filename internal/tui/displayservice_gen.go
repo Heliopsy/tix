@@ -365,6 +365,12 @@ func (s displayService) ExchangeSSOCode(a0 context.Context, a1 core.SSOExchangeI
 	return output.ForDisplayText(r0), r1
 }
 
+// ExplainAccess returns the wrapped service's answer with its text made safe to draw.
+func (s displayService) ExplainAccess(a0 context.Context, a1 core.AccessExplainInput) (*core.AccessExplanation, error) {
+	r0, r1 := s.Service.ExplainAccess(a0, a1)
+	return output.ForDisplayText(r0), r1
+}
+
 // ExportBundle returns the wrapped service's answer with its text made safe to draw.
 func (s displayService) ExportBundle(a0 context.Context, a1 core.BundleExportInput, a2 io.Writer) error {
 	r0 := s.Service.ExportBundle(a0, a1, a2)

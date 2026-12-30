@@ -132,3 +132,45 @@ func TestProjectGrantsRoundTripAndSSOGroups(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestGroupOriginsNameWhereEachGroupCameFrom(t *testing.T) {
+	ctx := context.Background()
+	s, clk := newStore(t)
+	f := seed(t, s, clk, "acme")
+	p := core.SSOProvider{Key: "kc", Kind: core.SSOKindOIDC, DisplayName: "Keycloak", Enabled: true,
+		DefaultRole: core.RoleViewer, Issuer: "https://id.example.com", ClientID: "tix",
+		SealedSecret: "sealed", SecretNonce: "nonce", SecretHint: "abcd"}
+	err := s.Update(ctx, f.scope, func(tx store.Tx) error {
+		if err := tx.CreateSSOProvider(ctx, &p); err != nil {
+			return err
+		}
+		if err := tx.CreateSCIMGroup(ctx, store.SCIMGroupRow{ID: "g1", DisplayName: "Platform",
+			CreatedAt: clk.Now(), UpdatedAt: clk.Now()}); err != nil {
+			return err
+		}
+		if err := tx.SetSCIMGroupMembers(ctx, "g1", []string{f.actor.ID}); err != nil {
+			return err
+		}
+		return tx.SetSSOGroups(ctx, f.actor.ID, p.ID, []string{"platform", "eng"})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []store.GroupOrigin
+	if err := s.View(ctx, f.scope, func(tx store.Tx) error {
+		got, err = tx.GroupOrigins(ctx, f.actor.ID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	want := []store.GroupOrigin{{Key: "platform", Source: "scim"}, {Key: "eng", Source: "sso:" + p.ID},
+		{Key: "platform", Source: "sso:" + p.ID}}
+	if len(got) != len(want) {
+		t.Fatalf("origins = %+v, want %+v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("origin %d = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+}

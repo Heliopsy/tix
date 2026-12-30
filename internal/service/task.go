@@ -1001,14 +1001,19 @@ func appendDescendants(ctx context.Context, tx store.Tx, parentID string, limit,
 // caller pinned to another project is told the task is not there, so a
 // refusal does not confirm the task exists.
 func (l *Local) authorizeTask(ctx context.Context, action authz.Action, task *core.Task) error {
-	_, err := l.authorize(ctx, action, authz.Resource{
+	_, err := l.authorize(ctx, action, l.taskResource(task))
+	return l.unseenTask(ctx, task, err)
+}
+
+// taskResource is the resource the policy decides an action on the task by.
+func (l *Local) taskResource(task *core.Task) authz.Resource {
+	return authz.Resource{
 		TenantID:  task.TenantID,
 		ProjectID: task.ProjectID,
 		OwnerID:   task.CreatorActorID,
 		Level:     task.Level,
 		Facts:     l.factsOf(task),
-	})
-	return l.unseenTask(ctx, task, err)
+	}
 }
 
 // unseenTask turns a refusal of a task the caller may not see, outside the
@@ -1022,10 +1027,17 @@ func (l *Local) unseenTask(ctx context.Context, task *core.Task, err error) erro
 	if err2 != nil {
 		return err
 	}
-	if actor.HidesTask(task.ProjectID, task.Level) || !actor.Sight.AdmitsTask(task) {
+	if hidesTask(actor, task) {
 		return core.NotFound("task %q", task.Ref)
 	}
 	return err
+}
+
+// hidesTask reports whether a refusal of the task to the actor is answered as
+// not found: its project is hidden from the actor, its level is above the
+// actor's ceiling there, or the actor's visibility modes leave it out.
+func hidesTask(actor *core.Actor, task *core.Task) bool {
+	return actor.HidesTask(task.ProjectID, task.Level) || !actor.Sight.AdmitsTask(task)
 }
 
 // taskByRef resolves a task reference in either form.

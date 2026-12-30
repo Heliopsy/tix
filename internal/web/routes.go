@@ -48,6 +48,7 @@ func Bindings() []Binding {
 // each with the justification for its absence.
 func Exemptions() []Exemption {
 	return []Exemption{
+		{"ExplainAccess", "the Why can they see this? view lands in the follow-up change; tix access explain and the API answer it now"},
 		{"ResolveDomain", "hostname resolution runs in the request path before any screen is chosen and is not an operator action"},
 		{"GetUser", "the user administration list already shows every field a single user screen would show"},
 		{"ExchangeSSOCode", "the browser's own provider sign-in sets its session at the callback; the exchange is for the app the browser hands a code to"},

@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"time"
 
 	"github.com/heliopsy/tix/internal/auth"
 	"github.com/heliopsy/tix/internal/core"
@@ -21,7 +22,7 @@ func (m *mutation) requireClaim(ctx context.Context, task *core.Task) error {
 	if m.actor == nil || m.actor.TokenID == "" {
 		return nil
 	}
-	if task.ClaimedAtTime(m.now) && task.ClaimedByActorID == m.actor.ID {
+	if holdsClaim(m.actor, task, m.now) {
 		return nil
 	}
 	tok, err := m.tx.GetToken(ctx, m.actor.TokenID)
@@ -30,10 +31,27 @@ func (m *mutation) requireClaim(ctx context.Context, task *core.Task) error {
 		return nil
 	case err != nil:
 		return err
-	case !tok.RequireClaim:
+	case !claimRequired(m.actor, tok, task, m.now):
 		return nil
 	}
 	noteRefused(ctx, m.actor, auth.RefusedRequireClaim)
+	return claimRefusal(task)
+}
+
+// holdsClaim reports whether the actor holds a live claim on the task.
+func holdsClaim(actor *core.Actor, task *core.Task, now time.Time) bool {
+	return task.ClaimedAtTime(now) && task.ClaimedByActorID == actor.ID
+}
+
+// claimRequired reports whether the token the actor presented refuses it a
+// change to the task: the token was minted with require_claim and the actor
+// holds no live claim on the task.
+func claimRequired(actor *core.Actor, tok *core.APIToken, task *core.Task, now time.Time) bool {
+	return tok != nil && tok.RequireClaim && !holdsClaim(actor, task, now)
+}
+
+// claimRefusal is the refusal a change without the claim it needs gets.
+func claimRefusal(task *core.Task) error {
 	return core.Forbidden("this token requires a claim on %s before changing it; run: tix claim task %s --start",
 		task.Ref, task.Ref).WithDetail("claim_required", task.Ref)
 }

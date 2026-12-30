@@ -391,6 +391,12 @@ a claim on and what you created. A task outside the mode answers like an
 unknown reference too. You cannot change your own mode; ask your owner.
 `docs/agents.md` owns the details.
 
+When an action on a task you can read is refused, `tix access explain REF
+--action update -o json` says which factor refused (a ceiling, a mode, a
+pin, a missing scope, `require_claim`) and what would change it. Tell the
+person you work for the `refusal.fix` rather than retrying. A task you cannot
+read answers not found here too. `docs/access-explain.md` owns the details.
+
 ## Workflows and custom fields
 
 A workflow is the state machine a project's tasks move through. Read one

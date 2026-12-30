@@ -640,11 +640,14 @@ func TestNoCLIGapRemains(t *testing.T) {
 // It came down from 6 to none with the transfer view, which binds the six
 // import and export operations: task.export, task.import, bundle.export,
 // bundle.import, snapshot.export and snapshot.import.
+//
+// Both stand at one while access.explain has its API and command line and
+// waits for the browser and terminal views of the follow-up change.
 func TestGapsStandWhereTheyAreRecorded(t *testing.T) {
 	t.Parallel()
 	want := map[capability.Surface]int{
-		capability.SurfaceTUI: 0,
-		capability.SurfaceWeb: 0,
+		capability.SurfaceTUI: 1,
+		capability.SurfaceWeb: 1,
 		capability.SurfaceCLI: len(recordedCLIGaps),
 	}
 	got := map[capability.Surface]int{}

@@ -268,15 +268,9 @@ func (v *SessionVerifier) Verify(ctx context.Context, token string) (*core.Actor
 		NoteRefusal(ctx, known)
 		return nil, core.Unauthenticated("invalid credentials")
 	}
-	return &core.Actor{
-		ID:        stored.ActorID,
-		TenantID:  stored.TenantID,
-		Kind:      core.ActorUser,
-		Handle:    stored.Handle,
-		Role:      stored.Role,
-		SessionID: SessionRef(stored.TokenHash),
-		Term:      &term,
-	}, nil
+	actor := core.PersonActor(stored.ActorID, stored.TenantID, stored.Handle, stored.Role)
+	actor.SessionID, actor.Term = SessionRef(stored.TokenHash), &term
+	return actor, nil
 }
 
 // SessionRef is the opaque name an audit entry gives a browser session: a

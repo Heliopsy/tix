@@ -208,6 +208,32 @@ func (t *tx) actorGroupKeys(ctx context.Context, actorID string) (map[string]boo
 	return out, nil
 }
 
+// GroupOrigins lists the groups the actor is in and where each came from.
+func (t *tx) GroupOrigins(ctx context.Context, actorID string) ([]store.GroupOrigin, error) {
+	var out []store.GroupOrigin
+	scim := t.builder("scim_group_members").
+		Select("scim_groups.name_key", "scim_group_members.actor_id").
+		Join("JOIN scim_groups ON scim_groups.id = scim_group_members.group_id"+
+			" AND scim_groups.tenant_id = scim_group_members.tenant_id").
+		Where("scim_group_members.actor_id = ?", actorID).
+		OrderBy("scim_groups.name_key", core.Ascending)
+	if err := t.eachPair(ctx, scim, "reading scim groups", func(key, _ string) {
+		out = append(out, store.GroupOrigin{Key: key, Source: "scim"})
+	}); err != nil {
+		return nil, err
+	}
+	sso := t.builder("actor_sso_groups").
+		Select("actor_sso_groups.name_key", "actor_sso_groups.provider_id").
+		Where("actor_sso_groups.actor_id = ?", actorID).
+		OrderBy("actor_sso_groups.name_key", core.Ascending).OrderBy("actor_sso_groups.provider_id", core.Ascending)
+	if err := t.eachPair(ctx, sso, "reading sign-in groups", func(key, provider string) {
+		out = append(out, store.GroupOrigin{Key: key, Source: "sso:" + provider})
+	}); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SetSSOGroups replaces the groups a provider named for an actor.
 func (t *tx) SetSSOGroups(ctx context.Context, actorID, providerID string, keys []string) error {
 	del := t.builder("actor_sso_groups").

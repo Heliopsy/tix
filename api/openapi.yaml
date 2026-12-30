@@ -10,6 +10,7 @@ info:
   title: tix
   version: "1"
 tags:
+  - name: access
   - name: account
   - name: actor
   - name: agent
@@ -58,6 +59,67 @@ tags:
   - name: webhook
   - name: workflow
 paths:
+  /api/v1/access/explain:
+    get:
+      description: |-
+        ExplainAccess answers whether a subject may perform an action on a task or a project, and why: the verdict the real request would get (allowed, refused, or hidden as not found) and every factor the decision read, in order, from the tenant role, restricted project and deciding grant to the ceiling, task level, visibility modes, token scopes and pin, and require_claim. Subject is a handle, token:NAME or a token identifier, empty for the caller; target is a task reference or a project key; action defaults to reading the target. Explaining somebody else needs a tenant admin, a manager of the target's project, or the agent's owner, and is audited; a target the caller cannot read answers not found.
+
+        Command line: `tix access explain`.
+      operationId: access.explain
+      parameters:
+        - description: Subject is a handle, token:NAME or a token identifier; absent
+            is the caller.
+          in: query
+          name: subject
+          schema:
+            type: string
+        - description: Target is a task reference or a project key.
+          in: query
+          name: target
+          schema:
+            type: string
+        - description: Action is an authorization action such as task.update; absent
+            reads the target.
+          in: query
+          name: action
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessExplanation'
+          description: AccessExplanation is whether a subject may perform an action
+            on a target, and why.
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "422":
+          $ref: '#/components/responses/Error422'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "502":
+          $ref: '#/components/responses/Error502'
+        "504":
+          $ref: '#/components/responses/Error504'
+      security:
+        - bearer: []
+        - session: []
+      summary: 'ExplainAccess answers whether a subject may perform an action on a
+        task or a project, and why: the verdict the real request would get (allowed,
+        refused, or hidden as not found) and every factor the decision read, in order,
+        from the tenant role, restricted project and deciding grant to the ceiling,
+        task level, visibility modes, token scopes and pin, and require_claim'
+      tags:
+        - access
   /api/v1/account/log:
     get:
       description: |-
@@ -16055,6 +16117,105 @@ components:
           $ref: '#/components/schemas/Surface'
           description: Surface is the sign-in path the session is for, which decides
             whether a second factor is required; omitted means the command line.
+      type: object
+    AccessExplanation:
+      description: AccessExplanation is whether a subject may perform an action on
+        a target, and why.
+      properties:
+        action:
+          description: Action is the authorization action explained.
+          type: string
+        allowed:
+          description: Allowed is true when the verdict is allowed.
+          type: boolean
+        factors:
+          description: Factors are every factor read, in the order the decision reads
+            them.
+          items:
+            $ref: '#/components/schemas/AccessFactor'
+          type:
+            - array
+            - "null"
+        refusal:
+          $ref: '#/components/schemas/AccessFactor'
+          description: Refusal is the first factor that refused, on a refusal.
+        subject:
+          $ref: '#/components/schemas/AccessSubject'
+        target:
+          $ref: '#/components/schemas/AccessTarget'
+        verdict:
+          description: AccessVerdict is what the request an explanation explains would
+            get.
+          type: string
+      type: object
+    AccessFactor:
+      description: AccessFactor is one thing an access decision read, and what it
+        found.
+      properties:
+        factor:
+          description: 'Factor names what was read: feature, standing, tenant_role,
+            token, restricted, grant, ceiling, level, visibility, token_project, every_project,
+            project, project_role, scope or require_claim.'
+          type: string
+        fix:
+          description: Fix is, on a refusal, what would change it.
+          type: string
+        outcome:
+          description: FactorOutcome is what one factor of an explanation did to the
+            decision.
+          type: string
+        source:
+          description: Source is where the value came from, such as a grant to a group
+            and the provider that named the group.
+          type: string
+        summary:
+          description: Summary says what was found, in a sentence.
+          type: string
+        value:
+          description: Value is the value read, such as a role, a level or a mode.
+          type: string
+      type: object
+    AccessSubject:
+      description: AccessSubject is who an explanation is about.
+      properties:
+        actor_id:
+          description: ActorID and Handle name the actor, the token's actor for a
+            token.
+          type: string
+        credential:
+          description: 'Credential says what the subject was explained as: a session,
+            the named token, or for an agent named by handle the widest token it could
+            hold.'
+          type: string
+        handle:
+          type: string
+        kind:
+          description: Kind is person, agent or token.
+          type: string
+        token_id:
+          description: TokenID and TokenName name the token, for a token.
+          type: string
+        token_name:
+          type: string
+      type: object
+    AccessTarget:
+      description: AccessTarget is what an explanation is about.
+      properties:
+        kind:
+          description: Kind is task or project.
+          type: string
+        level:
+          description: 'AccessLevel is how sensitive a task is. Levels are ordered:
+            a reader whose ceiling is a level reads every task at or below it.'
+          type: string
+        project_id:
+          description: ProjectID and ProjectKey name the project.
+          type: string
+        project_key:
+          type: string
+        ref:
+          description: Ref is the task's reference or the project's key.
+          type: string
       type: object
     AccountLogEntry:
       description: 'AccountLogEntry is one change to an account, recorded in the same
