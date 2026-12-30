@@ -437,3 +437,92 @@ func TestExplainNamesTheInstanceProvider(t *testing.T) {
 		t.Errorf("ceiling source = %q, want it to name instance provider corp", ceiling)
 	}
 }
+
+func TestInstanceSSORefusals(t *testing.T) {
+	f := newInstanceTenants(t)
+	home := authContext(f.homeAdmin)
+	off := false
+	disabled := core.CreateInstanceSSOProviderInput{Key: "dormant", Kind: core.SSOKindOIDC, Issuer: f.idp.Issuer(),
+		ClientID: "dormant", Disabled: true}
+	if _, err := f.l.CreateInstanceSSOProvider(f.global, disabled); err != nil {
+		t.Fatal(err)
+	}
+	secret := "a-replacement-secret-of-some-length"
+	updated, err := f.l.UpdateInstanceSSOProvider(f.global, "corp", core.UpdateInstanceSSOProviderInput{
+		ClientSecret: &secret})
+	if err != nil || !updated.SecretSet || updated.SecretHint != "ngth" {
+		t.Errorf("replacing the secret = %+v, %v", updated, err)
+	}
+	if got, err := f.l.GetInstanceSSOProvider(f.global, "CORP"); err != nil || got.Key != "corp" {
+		t.Errorf("GetInstanceSSOProvider(CORP) = %+v, %v", got, err)
+	}
+	cases := []struct {
+		name string
+		err  error
+		kind core.Kind
+	}{
+		{"a second instance corp", func() error {
+			_, err := f.l.CreateInstanceSSOProvider(f.global, core.CreateInstanceSSOProviderInput{Key: "corp",
+				Kind: core.SSOKindOIDC, Issuer: f.idp.Issuer(), ClientID: "x"})
+			return err
+		}(), core.KindConflict},
+		{"a GitHub instance provider without a secret", func() error {
+			_, err := f.l.CreateInstanceSSOProvider(f.global, core.CreateInstanceSSOProviderInput{Key: "gh",
+				Kind: core.SSOKindGitHub, ClientID: "x"})
+			return err
+		}(), core.KindInvalid},
+		{"opting in to no such provider", func() error {
+			_, err := f.l.SetSSOOptIn(home, "nope", core.SetSSOOptInInput{})
+			return err
+		}(), core.KindNotFound},
+		{"opting in to a provider the operator switched off", func() error {
+			_, err := f.l.SetSSOOptIn(home, "dormant", core.SetSSOOptInInput{})
+			return err
+		}(), core.KindPrecondition},
+		{"mapping a project that does not exist", func() error {
+			_, err := f.l.SetSSOOptIn(home, "corp", core.SetSSOOptInInput{ProjectMapping: &[]core.SSOProjectMapping{
+				{Group: "eng", Project: "nowhere", Role: core.ProjectRoleMember}}})
+			return err
+		}(), core.KindNotFound},
+		{"a project ceiling while levels are off", func() error {
+			_, err := f.l.SetSSOOptIn(home, "corp", core.SetSSOOptInInput{ProjectMapping: &[]core.SSOProjectMapping{
+				{Group: "eng", Project: "web", Role: core.ProjectRoleMember, Ceiling: core.LevelInternal}}})
+			return err
+		}(), core.KindInvalid},
+		{"a project role of none", func() error {
+			_, err := f.l.SetSSOOptIn(home, "corp", core.SetSSOOptInInput{ProjectMapping: &[]core.SSOProjectMapping{
+				{Group: "eng", Project: "web", Role: core.ProjectRoleNone}}})
+			return err
+		}(), core.KindInvalid},
+		{"opting out while not opted in", func() error {
+			_, err := f.l.DeleteSSOOptIn(home, "corp")
+			return err
+		}(), core.KindNotFound},
+		{"a member opting the tenant in", func() error {
+			member := authContext(&core.Actor{ID: f.homePat.ID, TenantID: f.home.TenantID, Kind: core.ActorUser,
+				Role: core.RoleMember})
+			_, err := f.l.SetSSOOptIn(member, "corp", core.SetSSOOptInInput{})
+			return err
+		}(), core.KindForbidden},
+	}
+	for _, tc := range cases {
+		if !core.IsKind(tc.err, tc.kind) {
+			t.Errorf("%s = %v, want %s", tc.name, tc.err, tc.kind)
+		}
+	}
+	list, err := f.l.ListSSOOptIns(home)
+	if err != nil || len(list) != 1 || list[0].Key != "corp" {
+		t.Errorf("the catalog = %+v, %v; want corp only, the switched-off provider left out", list, err)
+	}
+	if _, err := f.l.SetSSOOptIn(home, "corp", core.SetSSOOptInInput{Enabled: &off}); err != nil {
+		t.Fatalf("opting in switched off: %v", err)
+	}
+	opts, err := f.l.SignInOptions(loginContext(f.home))
+	if err != nil || len(opts.Providers) != 0 {
+		t.Errorf("sign-in options with the opt-in off = %+v, %v; want none", opts, err)
+	}
+	if _, err := f.l.UpdateInstanceSSOProvider(home, "corp", core.UpdateInstanceSSOProviderInput{}); !core.IsKind(err,
+		core.KindForbidden) {
+		t.Errorf("a tenant admin editing the instance provider = %v, want forbidden", err)
+	}
+}

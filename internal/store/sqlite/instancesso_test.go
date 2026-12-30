@@ -236,3 +236,34 @@ func TestInstanceGroupsCanBeLeftOut(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestAnInstanceProviderIsRemovedByIdentifier(t *testing.T) {
+	f := seedInstanceSSO(t)
+	ctx := context.Background()
+	spare := core.InstanceSSOProvider{Key: "spare", Kind: core.SSOKindGitHub, DisplayName: "Spare", ClientID: "gh"}
+	if err := f.a.store.Update(ctx, f.a.scope, func(tx store.Tx) error {
+		if err := tx.CreateInstanceSSOProvider(ctx, &spare); err != nil {
+			return err
+		}
+		all, err := tx.ListInstanceSSOProviders(ctx)
+		if err != nil || len(all) != 2 || all[0].Key != "corp" || all[1].Key != "spare" {
+			t.Errorf("ListInstanceSSOProviders = %+v, %v; want corp then spare", all, err)
+		}
+		if err := tx.DeleteInstanceSSOProvider(ctx, spare.ID); err != nil {
+			return err
+		}
+		if _, err := tx.GetInstanceSSOProvider(ctx, "spare"); !core.IsKind(err, core.KindNotFound) {
+			t.Errorf("GetInstanceSSOProvider after removal = %v, want not found", err)
+		}
+		if err := tx.DeleteInstanceSSOProvider(ctx, spare.ID); !core.IsKind(err, core.KindNotFound) {
+			t.Errorf("a second removal = %v, want not found", err)
+		}
+		missing := core.InstanceSSOProvider{ID: "nope", Key: "nope"}
+		if err := tx.UpdateInstanceSSOProvider(ctx, &missing); !core.IsKind(err, core.KindNotFound) {
+			t.Errorf("updating a missing provider = %v, want not found", err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
