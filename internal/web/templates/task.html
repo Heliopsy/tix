@@ -501,6 +501,12 @@
       {{else}}<span class="levelbadge lv-{{$t.Level}}">{{t (print $t.Level)}}</span>{{end}}</dd>
   </div>
   {{end}}
+  {{if .Data.CanExplain}}
+  <div class="prop" data-prop="explain">
+    <dt>{{t "Access"}}</dt>
+    <dd><a class="explainlink" href="{{.Data.ExplainHref}}">{{t "Why can they see this?"}}</a></dd>
+  </div>
+  {{end}}
   {{if snoozed $t}}
   <div class="prop" data-prop="snooze">
     <dt>{{t "Snoozed"}}</dt>

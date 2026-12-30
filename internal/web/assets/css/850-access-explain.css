@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* The access explanation (templates/access.html): the question as a row of
+   fields, the verdict, the refusal with what would change it, and the
+   ordered factors, a refusing one marked in the danger colour. */
+.explainform {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 12px;
+  align-items: center;
+  max-width: 640px;
+}
+.explainform button { grid-column: 2; justify-self: start; }
+.explainverdict .chip { font-weight: 600; }
+.verdict-allowed .chip { border-color: var(--ok); }
+.verdict-refused .chip,
+.verdict-hidden .chip { border-color: var(--danger); color: var(--danger); }
+.explainrefusal {
+  border-left: 3px solid var(--danger);
+  padding: 4px 12px;
+  margin: 8px 0;
+}
+.explainfactors { padding-left: 1.6em; }
+.explainfactors .factor { margin: 4px 0; }
+.explainfactors .factor-refuses > code { color: var(--danger); }
+.explainfactors .factor-off { color: var(--muted); }

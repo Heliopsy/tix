@@ -127,6 +127,13 @@
     { "pattern": "/tasks/{ref}/deps/graph", "params": { "ref": "task" } },
     { "pattern": "/actors" },
     { "pattern": "/actors/{id}", "params": { "id": "actor" } },
+    {
+      "pattern": "/access/explain",
+      "states": [
+        { "name": "answered", "query": "?target=infra-4&action=update" },
+        { "name": "refused", "query": "?target=infra-4&action=level" }
+      ]
+    },
     { "pattern": "/admin/tenant" },
     { "pattern": "/admin/sso" },
     { "pattern": "/admin/domains" },

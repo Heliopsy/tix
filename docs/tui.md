@@ -1117,10 +1117,9 @@ move files over SSH, since the listener never reads or writes a path on your mac
 ## What the terminal does not do
 
 The registry records, for every operation, either a terminal binding or a reason there is none, and marks
-a reason as a gap when the binding ought to exist. As of this writing there is 1 such gap against 235
-operations, the explanation of a task's access, which arrives with its browser view; everything else
-the terminal ought to do, it does, and what it does only in part is recorded as a limitation on the
-binding. A test asserts the exact number, so a new operation that arrives without a
+a reason as a gap when the binding ought to exist. As of this writing there are 0 such gaps against 235
+operations: everything the terminal ought to do, it does, and what it does only in part is recorded as a
+limitation on the binding. A test asserts the exact number, so a new operation that arrives without a
 binding or a written reason fails it rather than growing the count quietly. Treat
 `internal/capability/registry.go` as the live answer rather than any list here:
 

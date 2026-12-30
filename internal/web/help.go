@@ -58,6 +58,7 @@ var helpDocs = map[string]helpDoc{
 	"/admin/users":                       {"tenancy.md", "members-and-roles"},
 	"/admin/scim":                        {"scim.md", "turning-it-on"},
 	"/admin/features":                    {"feature-flags.md", "the-feature-flags-screen"},
+	"/access/explain":                    {"access-explain.md", "in-the-browser"},
 	"/admin/tokens":                      {"agents.md", "tokens-and-scopes"},
 	"/admin/ssh-keys":                    {"deployment.md", "enrolling-a-key"},
 	"/admin/global":                      {"tenancy.md", "global-admins"},

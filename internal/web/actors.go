@@ -67,6 +67,9 @@ type actorView struct {
 	// CanVisibility offers the visibility dialog, to the agent's owner or a
 	// tenant admin while the tenant has agent visibility on.
 	CanVisibility bool
+	// CanExplain offers the explanation of the actor's access, to a tenant
+	// admin, a project manager, or the agent's owner.
+	CanExplain bool
 	// CanRename offers the rename dialog, to a reader holding user:admin, on
 	// any actor but tix's own.
 	CanRename bool
@@ -96,6 +99,15 @@ func actorLabel(a *core.Actor) string {
 	default:
 		return core.FriendlyName(a.ID)
 	}
+}
+
+// ExplainHref is the explanation screen asking about this actor.
+func (v actorView) ExplainHref() string {
+	subject := v.Target.Handle
+	if subject == "" {
+		subject = v.Target.ID
+	}
+	return explainHref(subject, "")
 }
 
 // TasksHref is the task list narrowed to this actor's work.
@@ -149,6 +161,9 @@ func (h *handler) renderActor(w http.ResponseWriter, r *http.Request, id string,
 		}
 	}
 	data.CanRename = renamableBy(reader, target)
+	if data.CanExplain, err = h.mayExplain(r, reader, target, owns); err != nil {
+		return err
+	}
 	data.CanVisibility = visibilityOf(h.whoAmI(r)) != "" && mayChangeAgentMode(reader, target)
 	if data.CanPair = data.CanTokens && target.Kind == core.ActorAgent; data.CanPair {
 		data.Form, data.Expiry = newTokenForm(), tokenExpiryChoices

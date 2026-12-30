@@ -45,7 +45,7 @@ func off(s Surface, reason string) Exemption { return Exemption{Surface: s, Reas
 
 // gap records a binding that ought to exist and does not. None stands today;
 // the next operation that arrives without a binding records it here.
-func gap(s Surface, reason string) Exemption {
+func gap(s Surface, reason string) Exemption { //nolint:unused // kept for the next recorded gap
 	return Exemption{Surface: s, Reason: reason, Gap: true}
 }
 
@@ -120,6 +120,7 @@ const (
 	tplLogin     = "login.html"
 	tplSSO       = "sso.html"
 	tplTOTP      = "totp.html"
+	tplAccess    = "access.html"
 )
 
 // registry declares every operation the product offers. Every exported method
@@ -143,9 +144,11 @@ var registry = []Operation{
 		// who may explain somebody else's.
 		CLI:  "tix access explain",
 		HTTP: apiGet(wire.RouteAccessExplain),
+		// The task screen and the actor screen lead to it.
+		Web: webGet(web.RouteAccessExplain, tplAccess),
 		Exempt: []Exemption{
-			gap(SurfaceWeb, "GAP: the task, member and agent screens' Why can they see this? view lands next"),
-			gap(SurfaceTUI, "GAP: the terminal's explanation of a task's access lands with the browser view"),
+			off(SurfaceTUI, "an explanation is a long ordered trace read once while chasing one refusal; "+
+				"tix access explain, over the same ssh connection too, prints it, and the browser screen draws it"),
 		},
 	},
 	{
