@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.80.0](https://github.com/Heliopsy/tix/compare/v0.79.0...v0.80.0) (2026-12-30)
+
+
+### Features
+
+* **access:** enforce task access levels in the read path behind a flag ([5e844bf](https://github.com/Heliopsy/tix/commit/5e844bf9a2d92c34f317cddbd1039c221250203e))
+* **access:** explain an access decision from the API and the command line ([827b12c](https://github.com/Heliopsy/tix/commit/827b12c99eddd918fcec6e6327c236670594dc3c))
+* **access:** hold agents and tokens to a visibility mode behind a flag ([1b8cc17](https://github.com/Heliopsy/tix/commit/1b8cc17c6dbd588f56f03cd85c4c3876667fd984))
+* **access:** set agent and token visibility modes from every surface ([1a8f2e7](https://github.com/Heliopsy/tix/commit/1a8f2e780caf000e3a46fd46944f351bd76de236))
+* **access:** set task levels and ceilings from the API and the command line ([b87ba18](https://github.com/Heliopsy/tix/commit/b87ba18ca125e93fa551ec8d11ea1cf5ab512825))
+* **access:** show and change access levels in the browser and the terminal ([22d6b56](https://github.com/Heliopsy/tix/commit/22d6b560bdff9b7fc2c26d2b38d5e568bc6b7f73))
+* per-tenant feature flags with an instance default ([402da6e](https://github.com/Heliopsy/tix/commit/402da6e1ef279c793045040c3a7486914e6a3649))
+* **sso:** instance sign-in providers that tenants opt into ([#476](https://github.com/Heliopsy/tix/issues/476)) ([91a925c](https://github.com/Heliopsy/tix/commit/91a925c01e81a19a1a9512322a80ef1d01e6513c))
+* **web:** manage instance providers and opt-ins in the browser ([#477](https://github.com/Heliopsy/tix/issues/477)) ([00d9b18](https://github.com/Heliopsy/tix/commit/00d9b1855f0c40ca85bbf1faa05eaf8b039cec54))
+* **web:** show why somebody can see a task, from the task and actor screens ([11ed817](https://github.com/Heliopsy/tix/commit/11ed817282a6b8f51770b38e7ec5c63f29ef99e4))
+
+
+### Bug Fixes
+
+* **cmd:** print the ceilings in tix whoami -o json ([1986e9e](https://github.com/Heliopsy/tix/commit/1986e9ecc1157e4ea3f6e924ccce76254e3d2e67))
+
 ## [0.79.0](https://github.com/Heliopsy/tix/compare/v0.78.0...v0.79.0) (2026-12-23)
 
 
